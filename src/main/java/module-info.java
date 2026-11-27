@@ -29,5 +29,7 @@ module com.example.javagroupproject {
 
 
     opens com.guessit to javafx.fxml;
+    opens controller to javafx.fxml;
+    exports controller;
 }
 
