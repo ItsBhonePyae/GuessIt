@@ -27,12 +27,13 @@ module com.example.javagroupproject {
     requires jbcrypt;
     requires mysql.connector.j;
 
-    opens com.example.javagroupproject to javafx.fxml;
+    opens com.example.javagroupproject to javafx.graphics, javafx.fxml;
     exports com.example.javagroupproject;
     opens Controller to javafx.graphics, javafx.fxml;
     opens local_test_files to javafx.graphics, javafx.fxml;
-
-//    opens com.guessit.actualapp to javafx.fxml;
+    opens com.guessit.actualapp to javafx.graphics;
+    opens com.guessit.actualapp.test_controller to javafx.graphics, javafx.fxml;
+    opens com.guessit.actualapp.view to javafx.fxml;
 
 }
 
