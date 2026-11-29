@@ -1,17 +1,32 @@
 package Controller;
 
+import Model.User;
+import javafx.animation.PauseTransition;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
-import javafx.scene.control.TextField;
+import javafx.fxml.Initializable;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.util.Duration;
+import org.mindrot.jbcrypt.BCrypt;
 
 import java.io.IOException;
+import java.net.URL;
+import java.sql.*;
+import java.time.LocalDate;
+import java.util.Properties;
+import java.util.ResourceBundle;
 
-public class RegisterController {
+public class RegisterController implements Initializable {
+    User user=new User();
+    DataBaseConnection db=new DataBaseConnection();
+    Connection con;
+    PreparedStatement pstmt;
+    int result;
+    ResultSet rs;
+    boolean isUniqueEmail, validPwd, isUniqueUName;
 
     @FXML
     private Label lblLogin;
@@ -49,6 +64,13 @@ public class RegisterController {
     @FXML
     private Button createButton;
 
+    public static String name="";
+    public static String email="";
+    public static String otp="";
+    private String raw_pwd="";
+    String hash_pwd;
+    String emailFormat="^[\\w.-]+@[\\w.-]+\\.[A-Za-z]{2,}$";
+
     @FXML
     void goToLogIn(MouseEvent event) throws IOException {
         SceneManager.switchScene("/fxml/Login.fxml");
@@ -58,10 +80,144 @@ public class RegisterController {
     void goToRegister(MouseEvent event) throws IOException {
         SceneManager.switchScene("/fxml/Rgister.fxml");
     }
-
     @FXML
-    void handleRegister(ActionEvent event) {
+    void validatingConfirmPassword(KeyEvent event) {
+
+        if(!raw_pwd.equals(confirmField)){
+            Alert alert=new Alert(Alert.AlertType.ERROR);
+            alert.setContentText("Password is wrong");
+            alert.showAndWait();
+            return;
+        }
 
     }
 
+    @FXML
+    void validatingEmail(KeyEvent event) {
+        email = emailField.getText();
+
+        if (!email.matches("^[\\w.-]+@[\\w.-]+\\.[A-Za-z]{2,}$")) {
+            emailField.setStyle("-fx-border-color: red");
+
+        } else {
+            try {
+                con = db.getConnection();
+                pstmt = con.prepareStatement("SELECT * FROM user_tbl WHERE email=?");
+                pstmt.setString(1, email);
+                rs = pstmt.executeQuery();
+
+                if (rs.next()) {
+                    Alert alert = new Alert(Alert.AlertType.ERROR);
+                    alert.setContentText("Email is already exist!");
+
+                    alert.showAndWait();
+                    return;
+                } else {
+                    emailField.setStyle("-fx-border-color: none");
+                    isUniqueEmail = true;
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+            emailField.setStyle("-fx-border-color: none");
+
+        }
+    }
+    @FXML
+    void validatingPassword(KeyEvent event) {
+        raw_pwd=passwordField.getText();
+            if(raw_pwd.length()>=8 && raw_pwd.matches(".*[A-Za-z].*")
+                    && raw_pwd.matches(".*\\d.*") && raw_pwd.matches(".*[!@#$%^&*].*")) {
+                passwordField.setStyle("-fx-border-color: none");
+                validPwd=true;
+            } else {
+                passwordField.setStyle("-fx-border-color: red");
+            }
+    }
+
+    @FXML
+    void validatingUserName(KeyEvent event) throws SQLException, IOException {
+        name=usernameField.getText();
+                try {
+                    con=db.getConnection();
+                    pstmt=con.prepareStatement("SELECT * FROM user_tbl WHERE username=?");
+                    pstmt.setString(1,name);
+                    rs=pstmt.executeQuery();
+
+                    if(rs.next()){
+                        Alert alert = new Alert(Alert.AlertType.ERROR);
+                        alert.setContentText("UserName is already exist!");
+
+                        alert.showAndWait();
+                        return;
+                    } else{
+                        isUniqueUName=true;
+                    }
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+
+
+
+}
+    @FXML
+    void handleRegister(ActionEvent event) throws SQLException, IOException {
+
+
+        con=db.getConnection();
+        pstmt=con.prepareStatement("SELECT * FROM user_tbl WHERE username=?");
+        pstmt.setString(1,name);
+        rs=pstmt.executeQuery();
+
+        if(rs.next()){
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setContentText("UserName is already exist!");
+
+            alert.showAndWait();
+            return;
+        }
+
+        //put record in the user_tbl table
+        pstmt=con.prepareStatement("INSERT INTO user_tbl(username,email,password_hash,role_id,user_status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)");
+        pstmt.setString(1,name);
+        pstmt.setString(2,email);
+        pstmt.setString(3,hash_pwd);
+        pstmt.setInt(4,1);
+        pstmt.setString(5,"suspended");
+        pstmt.setDate(6, Date.valueOf(LocalDate.now()));
+        pstmt.setDate(7, Date.valueOf(LocalDate.now()));
+        result=pstmt.executeUpdate();
+
+        if(result<=0) {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setContentText("Unknow error appears, Try register again!");
+
+            alert.showAndWait();
+
+            return;
+        }
+        //sending OTP
+
+        EmailSender sender=new EmailSender();
+        String to=email;
+        otp=OTPGenerator.generateOTP();
+
+        boolean b=sender.sendOTPEmail(to,otp);
+        if(b){
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setContentText("Email sent successfully!");
+
+            alert.showAndWait();
+        }
+        SceneManager.switchScene("/fxml/OTP");
+
+
+
+
+    }
+
+    @Override
+    public void initialize(URL location, ResourceBundle resources) {
+
+    }
 }
