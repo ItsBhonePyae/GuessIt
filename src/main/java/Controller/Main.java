@@ -18,7 +18,7 @@ public class Main extends Application {
                 new PrimerDark().getUserAgentStylesheet()
         );
         SceneManager.setStage(stage);
-        SceneManager.switchScene("/fxml/MainMenu.fxml");
+        SceneManager.switchScene("/fxml/OTP.fxml");
 
         stage.setTitle("GuessIt - Movie Guessing Game");
 

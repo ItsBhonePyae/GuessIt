@@ -63,7 +63,7 @@ public class RegisterController implements Initializable {
 
     @FXML
     private Button createButton;
-
+    int userid=0;
     public static String name="";
     public static String email="";
     public static String otp="";
@@ -83,12 +83,12 @@ public class RegisterController implements Initializable {
     @FXML
     void validatingConfirmPassword(KeyEvent event) {
 
-        if(!raw_pwd.equals(confirmField)){
+        /*if(!raw_pwd.equals(confirmField)){
             Alert alert=new Alert(Alert.AlertType.ERROR);
             alert.setContentText("Password is wrong");
             alert.showAndWait();
             return;
-        }
+        }*/
 
     }
 
@@ -128,6 +128,7 @@ public class RegisterController implements Initializable {
         raw_pwd=passwordField.getText();
             if(raw_pwd.length()>=8 && raw_pwd.matches(".*[A-Za-z].*")
                     && raw_pwd.matches(".*\\d.*") && raw_pwd.matches(".*[!@#$%^&*].*")) {
+                hash_pwd=BCrypt.hashpw(raw_pwd, BCrypt.gensalt(10));
                 passwordField.setStyle("-fx-border-color: none");
                 validPwd=true;
             } else {
@@ -178,14 +179,11 @@ public class RegisterController implements Initializable {
         }
 
         //put record in the user_tbl table
-        pstmt=con.prepareStatement("INSERT INTO user_tbl(username,email,password_hash,role_id,user_status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)");
+        pstmt=con.prepareStatement("INSERT INTO user_tbl(username,email,password_hash,role_id) VALUES (?,?,?,?)");
         pstmt.setString(1,name);
         pstmt.setString(2,email);
         pstmt.setString(3,hash_pwd);
         pstmt.setInt(4,1);
-        pstmt.setString(5,"suspended");
-        pstmt.setDate(6, Date.valueOf(LocalDate.now()));
-        pstmt.setDate(7, Date.valueOf(LocalDate.now()));
         result=pstmt.executeUpdate();
 
         if(result<=0) {
@@ -196,20 +194,21 @@ public class RegisterController implements Initializable {
 
             return;
         }
-        //sending OTP
-
-        EmailSender sender=new EmailSender();
-        String to=email;
-        otp=OTPGenerator.generateOTP();
-
-        boolean b=sender.sendOTPEmail(to,otp);
-        if(b){
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setContentText("Email sent successfully!");
-
-            alert.showAndWait();
+        con=db.getConnection();
+        pstmt=con.prepareStatement("select user_id from user_tbl where email=?");
+        pstmt.setString(1,email);
+        rs= pstmt.executeQuery();
+        if(rs.next()){
+            userid=rs.getInt(1);
         }
-        SceneManager.switchScene("/fxml/OTP");
+
+        pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values (?,?,?)");
+        pstmt.setInt(1,userid);
+        pstmt.setString(2,email);
+        pstmt.setString(3,"register");
+        pstmt.executeUpdate();
+
+        SceneManager.switchScene("/fxml/OTP.fxml");
 
 
 
