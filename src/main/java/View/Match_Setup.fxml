@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:id="rootPane" fx:controller="Controller.MatchSetupController"
+           prefHeight="760.0" prefWidth="980.0"
+           styleClass="setup-root" stylesheets="@../CSS_Style/MoviePlay.css"
+           xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+
+   <fx:define>
+      <ToggleGroup fx:id="modeGroup" />
+   </fx:define>
+
+   <children>
+      <VBox maxHeight="-Infinity" maxWidth="560.0" spacing="22.0" styleClass="setup-card">
+         <padding>
+            <Insets bottom="30.0" left="30.0" right="30.0" top="30.0" />
+         </padding>
+         <children>
+            <VBox spacing="6.0">
+               <children>
+                  <Label styleClass="setup-title" text="Start a match" />
+                  <Label styleClass="setup-sub" text="One movie per round. Choose your rounds, timer and answer mode." wrapText="true" />
+               </children>
+            </VBox>
+
+            <VBox spacing="8.0">
+               <children>
+                  <Label styleClass="setup-section" text="ANSWER MODE" />
+                  <HBox spacing="10.0">
+                     <children>
+                        <ToggleButton fx:id="choiceToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="Multiple choice" toggleGroup="$modeGroup" />
+                        <ToggleButton fx:id="searchToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Search" toggleGroup="$modeGroup" />
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+
+            <HBox spacing="18.0">
+               <children>
+                  <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="setup-section" text="ROUNDS" />
+                        <Spinner fx:id="roundsSpinner" prefWidth="160.0" />
+                     </children>
+                  </VBox>
+                  <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                     <children>
+                        <Label styleClass="setup-section" text="SECONDS PER ROUND" />
+                        <ComboBox fx:id="secondsBox" prefWidth="180.0" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+
+            <Label fx:id="lblAvailable" styleClass="setup-note" text="Loading catalogue…" wrapText="true" />
+            <Label fx:id="errorLabel" styleClass="report-error" wrapText="true" />
+
+            <HBox alignment="CENTER_RIGHT" spacing="12.0">
+               <children>
+                  <Button mnemonicParsing="false" onAction="#onExit" styleClass="rect-button" text="Exit" />
+                  <Button fx:id="startButton" mnemonicParsing="false" onAction="#onStart" styleClass="accent-button" text="Start match" />
+               </children>
+            </HBox>
+         </children>
+      </VBox>
+   </children>
+</StackPane>

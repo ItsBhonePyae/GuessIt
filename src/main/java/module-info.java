@@ -25,10 +25,12 @@ module com.example.javagroupproject {
     requires java.management;
     requires java.prefs;
     requires jbcrypt;
+    requires mysql.connector.j;
 
     opens com.example.javagroupproject to javafx.fxml;
     exports com.example.javagroupproject;
     opens Controller to javafx.graphics, javafx.fxml;
+    opens local_test_files to javafx.graphics, javafx.fxml;
 
 //    opens com.guessit.actualapp to javafx.fxml;
 

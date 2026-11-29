@@ -1,0 +1,5 @@
+Artwork: Sepia-Film-Strip.svg, by TrinitySquare
+Source: https://commons.wikimedia.org/wiki/File:Sepia-Film-Strip.svg
+Original source: https://openclipart.org/detail/5125/sepia-film-strip
+License: Public domain / CC0 (Open Clipart)
+This project uses the 960px PNG thumbnail of the public-domain SVG.
