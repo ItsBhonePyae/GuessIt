@@ -108,11 +108,14 @@ public class OtpController implements Initializable {
             pstmt.setTimestamp(1,Timestamp.valueOf(LocalDateTime.now()));
             pstmt.setString(2,hashOtp(input));
             pstmt.executeUpdate();
-                    if("password_reset_requested".equals(usedOtpPurpose())){
-                        SceneManager.switchScene("/fxml/ForgetPassword.fxml");
-                    }
-                    // TWO-FACTOR: the user_otp.purpose row decides where to go.
-                    if ("two_factor".equals(usedOtpPurpose())) {
+                    String purpose = usedOtpPurpose();
+                    if ("password_reset".equals(purpose)) {
+                        try {
+                            SceneManager.switchScene("/fxml/ForgetPassword.fxml");
+                        } catch (IOException e) {
+                            throw new RuntimeException(e);
+                        }
+                    } else if ("two_factor".equals(purpose)) {
                         completeTwoFactorLogin(userid);
                     } else {
                         try {
@@ -148,21 +151,24 @@ public class OtpController implements Initializable {
 
         }
     }
-    /** TWO-FACTOR: user_tbl.two_factor_enabled decides the user_otp.purpose. */
     private String currentPurpose() {
+
+        if ("password_reset_requested".equals(eventType)) {
+            return "password_reset";
+        }
         try (Connection c = db.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "select two_factor_enabled from user_tbl where email=?")) {
             ps.setString(1, email);
             try (ResultSet r = ps.executeQuery()) {
-                if(r.next() && eventType.equals("password_reset_requested")){
-                    return "password_reset";
+                if (r.next() && r.getInt(1) == 1) {
+                    return "two_factor";
                 }
-                return r.next() && r.getInt(1) == 1 ? "two_factor" : "email_verify";
             }
         } catch (Exception e) {
-            return "email_verify";
+            System.err.println("[GuessIt] could not read two_factor_enabled: " + e.getMessage());
         }
+        return "email_verify";
     }
 
     /** TWO-FACTOR: read the purpose that was stored with the code that was just used. */

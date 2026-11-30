@@ -44,7 +44,7 @@ public class ForgetPasswordController {
     boolean correct_pwd=false;//check if confirm password is the same as new password
     @FXML
     void ChangePassword(ActionEvent event) throws SQLException {
-        if(correct_pwd){
+        if(password.equals(confirmPwdField.getText())){
             con=db.getConnection();
             PreparedStatement pstmt=con.prepareStatement("select user_id from user_tbl where email=?");
             pstmt.setString(1,email);

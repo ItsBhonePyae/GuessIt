@@ -208,6 +208,9 @@ public class RegisterController implements Initializable {
         pstmt.setString(3,"register");
         pstmt.executeUpdate();
 
+        // Reset the static flow flag so a previous "Forget Password" request
+        // cannot send a registration user to the password-change screen.
+        OtpController.eventType = "email_verified";
         SceneManager.switchScene("/fxml/OTP.fxml");
 
 

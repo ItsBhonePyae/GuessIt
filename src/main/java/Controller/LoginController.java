@@ -94,7 +94,9 @@ public class LoginController implements Initializable {
 
     @FXML
     void clickForgetPassword(ActionEvent event) throws IOException {
-        OtpController.eventType="password_reset_requested";
+        email = txtEmail.getText();
+        RegisterController.email = email;
+        OtpController.eventType = "password_reset_requested";
         SceneManager.switchScene("/fxml/OTP.fxml");
     }
 
@@ -129,6 +131,7 @@ public class LoginController implements Initializable {
         if( BCrypt.checkpw(pwd, dbPwd)){
             uid = rs.getInt("user_id");
             if (twoFactorEnabled == 1) {
+                OtpController.eventType = "otp_verified";
                 try {
                     SceneManager.switchScene("/fxml/OTP.fxml");
                 } catch (IOException e) {
