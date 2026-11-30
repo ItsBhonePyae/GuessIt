@@ -21,6 +21,10 @@ import java.util.ResourceBundle;
 
 
 public class OtpController implements Initializable {
+
+    public static String eventType = "otp_verified";
+    private static final int RESEND_COOLDOWN_SECONDS = 2 * 60 * 60;
+
     int countDown;
     Timeline timeline;
     int differentOtp_attempts=0;
@@ -65,8 +69,9 @@ public class OtpController implements Initializable {
     String email= RegisterController.email;
 
     String otp="";
+
     @FXML
-    void verifyOTP(ActionEvent event, String eventType) throws Exception {
+    void verifyOTP(ActionEvent event) throws Exception {
         String input = otp1.getText() + otp2.getText() + otp3.getText()
                 + otp4.getText() + otp5.getText() + otp6.getText();
 
@@ -91,10 +96,11 @@ public class OtpController implements Initializable {
             pstmt.setString(3,eventType);
             pstmt.executeUpdate();
 
-            if(eventType.equals("email_verified")) {
-                pstmt = con.prepareStatement("update user_tbl set email_verified_at=? where user_id=?");
+            if("email_verified".equals(eventType)) {
+                pstmt = con.prepareStatement("update user_tbl set email_verified_at=?, user_status=? where user_id=?");
                 pstmt.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
-                pstmt.setInt(2, userid);
+                pstmt.setString(2,"active");
+                pstmt.setInt(3, userid);
                 pstmt.executeUpdate();
             }
 
@@ -102,11 +108,18 @@ public class OtpController implements Initializable {
             pstmt.setTimestamp(1,Timestamp.valueOf(LocalDateTime.now()));
             pstmt.setString(2,hashOtp(input));
             pstmt.executeUpdate();
-
-                    try {
-                        SceneManager.switchScene("/fxml/Login.fxml");
-                    } catch (IOException e) {
-                        throw new RuntimeException(e);
+                    if("password_reset_requested".equals(usedOtpPurpose())){
+                        SceneManager.switchScene("/fxml/ForgetPassword.fxml");
+                    }
+                    // TWO-FACTOR: the user_otp.purpose row decides where to go.
+                    if ("two_factor".equals(usedOtpPurpose())) {
+                        completeTwoFactorLogin(userid);
+                    } else {
+                        try {
+                            SceneManager.switchScene("/fxml/Login.fxml");
+                        } catch (IOException e) {
+                            throw new RuntimeException(e);
+                        }
                     }
 
 
@@ -135,6 +148,73 @@ public class OtpController implements Initializable {
 
         }
     }
+    /** TWO-FACTOR: user_tbl.two_factor_enabled decides the user_otp.purpose. */
+    private String currentPurpose() {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "select two_factor_enabled from user_tbl where email=?")) {
+            ps.setString(1, email);
+            try (ResultSet r = ps.executeQuery()) {
+                if(r.next() && eventType.equals("password_reset_requested")){
+                    return "password_reset";
+                }
+                return r.next() && r.getInt(1) == 1 ? "two_factor" : "email_verify";
+            }
+        } catch (Exception e) {
+            return "email_verify";
+        }
+    }
+
+    /** TWO-FACTOR: read the purpose that was stored with the code that was just used. */
+    private String usedOtpPurpose() {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "select purpose from user_otp where code_hash=?")) {
+            ps.setString(1, hash_otp);
+            try (ResultSet r = ps.executeQuery()) {
+                return r.next() ? r.getString(1) : "email_verify";
+            }
+        } catch (Exception e) {
+            return "email_verify";
+        }
+    }
+
+    /** TWO-FACTOR: the OTP was for login, so finish the login without a password retry. */
+    private void completeTwoFactorLogin(int uid) {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "update user_tbl set last_login_at=?, failed_login_attempts=0, "
+                             + "locked_until=NULL where user_id=?")) {
+            ps.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
+            ps.setInt(2, uid);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            System.err.println("[GuessIt] could not update login stats: " + e.getMessage());
+        }
+        logActivity(uid, "login_success", 0);
+        try {
+            SceneManager.switchScene("/fxml/MainMenu.fxml");
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void logActivity(int uid, String event, long sessionId) {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "insert into account_activity_log(user_id,email_attempted,event_type,session_id,device_info) "
+                             + "values (?,?,?,?,?)")) {
+            ps.setInt(1, uid);
+            ps.setString(2, email);
+            ps.setString(3, event);
+            ps.setObject(4, sessionId > 0 ? sessionId : null);
+            ps.setString(5, System.getProperty("os.name"));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            System.err.println("[GuessIt] could not write activity log: " + e.getMessage());
+        }
+    }
+
     public static String hashOtp(String otp) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         byte[] hash = digest.digest(otp.getBytes("UTF-8"));
@@ -169,7 +249,8 @@ public class OtpController implements Initializable {
 
             pstmt=con.prepareStatement("insert into user_otp(user_id,purpose,code_hash,sent_to,attempts,expires_at) values (?,?,?,?,?,?)");
             pstmt.setInt(1,userid);
-            pstmt.setString(2,"email_verify");
+            // TWO-FACTOR: use the DB flag on the account instead of a caller flag.
+            pstmt.setString(2, currentPurpose());
             pstmt.setString(3,hash_otp);
             pstmt.setString(4,email);
             pstmt.setInt(5,otp_attempts);
@@ -194,16 +275,15 @@ public class OtpController implements Initializable {
                             Alert alert=new Alert(Alert.AlertType.CONFIRMATION);
                             alert.setContentText("OTP Expired");
                             alert.showAndWait().ifPresent(response -> {
-                                if (response == ButtonType.OK && differentOtp_attempts<3) {
+                                // COOLDOWN: allow 3 resends, then wait 2 hours.
+                                if (response == ButtonType.OK && differentOtp_attempts<=3) {
                                     try {
                                         sendingOTPWithTimer();
                                     } catch (Exception e) {
                                         throw new RuntimeException(e);
                                     }
-                                }else if(differentOtp_attempts>=3){
-                                    alert.setAlertType(Alert.AlertType.ERROR);
-                                    alert.setContentText("Resend in 2:00:00");
-                                    alert.show();
+                                }else if(differentOtp_attempts>3){
+                                    startResendCooldown();
                                 }
                             });});
                         differentOtp_attempts++;
@@ -216,8 +296,42 @@ public class OtpController implements Initializable {
 
     }
 
+
+    private void startResendCooldown() {
+        if (timeline != null) {
+            timeline.stop();
+        }
+        countDown = RESEND_COOLDOWN_SECONDS;
+        updateCooldownLabel();
+
+        timeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
+            countDown--;
+            updateCooldownLabel();
+            if (countDown <= 0) {
+                timeline.stop();
+                differentOtp_attempts = 0;
+                try {
+                    sendingOTPWithTimer();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }));
+        timeline.setCycleCount(RESEND_COOLDOWN_SECONDS);
+        timeline.playFromStart();
+    }
+
+    private void updateCooldownLabel() {
+        int seconds = Math.max(countDown, 0);
+        countdownLabel.setText(String.format("%02d:%02d:%02d",
+                seconds / 3600, (seconds / 60) % 60, seconds % 60));
+    }
+
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        if(eventType.equals("password_reset_requested")){
+            email=LoginController.email;
+        }
         emailLabel.setText(email);
         try {
             sendingOTPWithTimer();

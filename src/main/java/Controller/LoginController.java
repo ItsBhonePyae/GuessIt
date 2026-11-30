@@ -84,16 +84,18 @@ public class LoginController implements Initializable {
 
     @FXML
     void clickEmail(KeyEvent event) {
+        email=txtEmail.getText();
         if (!email.matches("[\\w.-]+@[\\w.-]+\\.[A-Za-z]{2,}")) {
             txtEmail.setStyle("-fx-border-color: red");
         }else{
-            txtEmail.setStyle("-fx-border-color: red");
+            txtEmail.setStyle("-fx-border-color: none");
         }
     }
 
     @FXML
-    void clickForgetPassword(ActionEvent event) {
-
+    void clickForgetPassword(ActionEvent event) throws IOException {
+        OtpController.eventType="password_reset_requested";
+        SceneManager.switchScene("/fxml/OTP.fxml");
     }
 
     @FXML
@@ -102,13 +104,16 @@ public class LoginController implements Initializable {
         pwd=txtPassword.getText();
         con=db.getConnection();
         String status;
+        int twoFactorEnabled = 0;
         PreparedStatement user=con.prepareStatement(
-                "select user_id, password_hash, user_status from user_tbl where email=?");
+                "select user_id, password_hash, user_status, two_factor_enabled "
+                        + "from user_tbl where email=?");
         user.setString(1,email);
         rs=user.executeQuery();
         if(rs.next()){
             dbPwd=rs.getString("password_hash");
             status=rs.getString("user_status");
+            twoFactorEnabled=rs.getInt("two_factor_enabled");
         } else{
             Alert alert=new Alert(Alert.AlertType.ERROR);
             alert.setContentText("Email is not Found!");
@@ -122,8 +127,16 @@ public class LoginController implements Initializable {
             return;
         }
         if( BCrypt.checkpw(pwd, dbPwd)){
-            // REMEMBER ME: everything below only runs after a successful login.
             uid = rs.getInt("user_id");
+            if (twoFactorEnabled == 1) {
+                try {
+                    SceneManager.switchScene("/fxml/OTP.fxml");
+                } catch (IOException e) {
+                    showError("Could not open the verification screen: " + e.getMessage());
+                }
+                return;
+            }
+            // REMEMBER ME: everything below only runs after a successful login.
             try {
                 markLoginSuccess(uid);
                 long sessionId;
@@ -135,6 +148,10 @@ public class LoginController implements Initializable {
                     revokeRememberMeSession();
                     sessionId = 0;
                 }
+                user=con.prepareStatement("update user_tbl set failed_login_attempts=? where user_id=?");
+                user.setInt(1,0);
+                user.setInt(2,uid);
+                user.executeUpdate();
                 logActivity(uid, "login_success", sessionId);
                 enterMainMenu();
             } catch (Exception e) {
@@ -142,6 +159,10 @@ public class LoginController implements Initializable {
             }
         } else{
             fail_attempts++;
+            user=con.prepareStatement("update user_tbl set failed_login_attempts=? where user_id=?");
+            user.setInt(1,fail_attempts);
+            user.setInt(2,uid);
+            user.executeUpdate();
 
             Alert alert=new Alert(Alert.AlertType.ERROR);
             alert.setContentText("Wrong Password! Try again!");
@@ -200,7 +221,9 @@ public class LoginController implements Initializable {
         String sql = "select s.user_id from user_session s "
                 + "join user_tbl u on u.user_id = s.user_id "
                 + "where s.token_hash=? and s.revoked_at is null "
-                + "and s.expired_at > now() and u.user_status='active'";
+                + "and s.expired_at > now() and u.user_status='active' "
+                // TWO-FACTOR: a remembered token must not bypass the OTP step.
+                + "and coalesce(u.two_factor_enabled,0)=0";
         try (Connection c = db.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, hashToken(rawToken));
@@ -334,83 +357,6 @@ public class LoginController implements Initializable {
         alert.showAndWait();
     }
 
-    private void sendingOTPEmail(String otp_purpose) throws Exception {
-        //sending OTP
-        EmailSender sender=new EmailSender();
-        String to=email;
-        String otp=OTPGenerator.generateOTP();
-        String hash_otp= hashOtp(otp);
-        boolean b=sender.sendOTPEmail(to,otp);
-        if(b){
-            con=db.getConnection();
-            PreparedStatement pstmt=con.prepareStatement("select user_id from user_tbl where email=?");
-            pstmt.setString(1,email);
-            rs= pstmt.executeQuery();
-            if(rs.next()){
-                uid=rs.getInt(1);
-            } else {
-                Alert alert=new Alert(Alert.AlertType.ERROR);
-                alert.setTitle("Email Verification");
-                alert.setContentText("No account found for "+email);
-                alert.showAndWait();
-                return;
-            }
-            pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values (?,?,?)");
-            pstmt.setInt(1,uid);
-            pstmt.setString(2,email);
-            pstmt.setString(3,"otp_sent");
-            pstmt.executeUpdate();
 
-            pstmt=con.prepareStatement("insert into user_otp(user_id,purpose,code_hash,sent_to,attempts,expires_at) values (?,?,?,?,?,?)");
-            pstmt.setInt(1,uid);
-            pstmt.setString(2,otp_purpose);
-            pstmt.setString(3,hash_otp);
-            pstmt.setString(4,email);
-            pstmt.setInt(5,otp_attempts);
-            pstmt.setTimestamp(6,Timestamp.valueOf(LocalDateTime.now().plusMinutes(5)));
-            pstmt.executeUpdate();
-
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setContentText("Email sent successfully!");
-            alert.showAndWait();
-        } else{
-
-        }
-
-        countDown=normal_count;//reset to 300s after every fail
-        int hours=countDown/60;
-        int minutes=(countDown%60)/60;
-        int seconds=(countDown%60)%60;
-        countdownLabel.setText(String.format("%2d:%2d:%2d",hours,minutes,seconds));
-        timeline=new Timeline(//repetitive task for expired otp
-                new KeyFrame(Duration.seconds(1), event -> {
-                    countDown--;
-                    if(countDown<=0){
-                        timeline.stop();
-                        Platform.runLater(()->{
-                            Alert alert=new Alert(Alert.AlertType.CONFIRMATION);
-                            alert.setContentText("OTP Expired");
-                            alert.showAndWait().ifPresent(response -> {
-                                if (response == ButtonType.OK && differentOtp_attempts<3) {
-                                    try {
-                                        sendingOTPWithTimer();
-                                    } catch (Exception e) {
-                                        throw new RuntimeException(e);
-                                    }
-                                }else if(differentOtp_attempts>=3){
-                                    alert.setAlertType(Alert.AlertType.ERROR);
-                                    alert.setContentText("Resend in 2:00:00");
-                                    alert.show();
-                                }
-                            });});
-                        differentOtp_attempts++;
-                    }
-                    countdownLabel.setText(String.format("%2d:%2d",countDown/60,countDown%60));
-                })
-        );
-        timeline.setCycleCount(300);
-        timeline.play();
-
-    }
 
 }
