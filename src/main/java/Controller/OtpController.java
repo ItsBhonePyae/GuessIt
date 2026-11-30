@@ -62,13 +62,16 @@ public class OtpController implements Initializable {
     @FXML
     private Hyperlink resendLink;
 
-    String email=RegisterController.email;
-    String otpInput="";
+    String email= RegisterController.email;
+
     String otp="";
     @FXML
-    void verifyOTP(ActionEvent event) throws Exception {
-        otpInput=otpInput.concat(otp1.getText()).concat(otp2.getText()).concat(otp3.getText()).concat(otp4.getText()).concat(otp5.getText()).concat(otp6.getText());
-        if(hashOtp(otpInput).matches(hash_otp)){
+    void verifyOTP(ActionEvent event, String eventType) throws Exception {
+        String input = otp1.getText() + otp2.getText() + otp3.getText()
+                + otp4.getText() + otp5.getText() + otp6.getText();
+
+        if(hashOtp(input).equals(hash_otp)){
+            otp_attempts++;
             con=db.getConnection();
             pstmt=con.prepareStatement("update user_otp set attempts=?, used_at=? where user_id=?");
             pstmt.setInt(1,otp_attempts);
@@ -79,35 +82,57 @@ public class OtpController implements Initializable {
             pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values (?,?,?)");
             pstmt.setInt(1,userid);
             pstmt.setString(2,email);
-            pstmt.setString(3,"email_verified");
+            pstmt.setString(3,"otp_verified");
             pstmt.executeUpdate();
 
-            Alert alert=new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Email Verification");
-            alert.setContentText("Verify Email Successsfully. Go to LogIn");
-            alert.showAndWait().ifPresent(response->{
-                if(response==ButtonType.OK){
+            pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values (?,?,?)");
+            pstmt.setInt(1,userid);
+            pstmt.setString(2,email);
+            pstmt.setString(3,eventType);
+            pstmt.executeUpdate();
+
+            if(eventType.equals("email_verified")) {
+                pstmt = con.prepareStatement("update user_tbl set email_verified_at=? where user_id=?");
+                pstmt.setTimestamp(1, Timestamp.valueOf(LocalDateTime.now()));
+                pstmt.setInt(2, userid);
+                pstmt.executeUpdate();
+            }
+
+            pstmt=con.prepareStatement("update user_otp set used_at=? where code_hash=?");
+            pstmt.setTimestamp(1,Timestamp.valueOf(LocalDateTime.now()));
+            pstmt.setString(2,hashOtp(input));
+            pstmt.executeUpdate();
+
                     try {
                         SceneManager.switchScene("/fxml/Login.fxml");
                     } catch (IOException e) {
                         throw new RuntimeException(e);
                     }
-                }
-            });
+
 
         } else{
             otp_attempts++;
-            if(otp_attempts>=5){
+            con=db.getConnection();
+            pstmt=con.prepareStatement("select max_attempts from user_otp where code_hash=?");
+            pstmt.setString(1,hashOtp(input));
+            rs=pstmt.executeQuery();
+            int max_atmpt=0;
+            if (rs.next()){
+                max_atmpt=rs.getInt(1);
+            }
+
+            if(otp_attempts>max_atmpt){
+                pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values(?,?,?)");
+                pstmt.setInt(1,userid);
+                pstmt.setString(2,email);
+                pstmt.setString(3,"otp_failed");
+                pstmt.executeUpdate();
                 Alert alert=new Alert(Alert.AlertType.INFORMATION);
                 alert.setTitle("Email Verification");
                 alert.setContentText("Wrong OTP. New OTP is sent");
                 alert.showAndWait();
-            }else{
-                Alert alert=new Alert(Alert.AlertType.INFORMATION);
-                alert.setTitle("Email Verification");
-                alert.setContentText("Wrong OTP. Try Again!");
-                alert.showAndWait();
             }
+
         }
     }
     public static String hashOtp(String otp) throws Exception {
@@ -129,14 +154,26 @@ public class OtpController implements Initializable {
             rs= pstmt.executeQuery();
             if(rs.next()){
                 userid=rs.getInt(1);
+            } else {
+                Alert alert=new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Email Verification");
+                alert.setContentText("No account found for "+email);
+                alert.showAndWait();
+                return;
             }
-            pstmt=con.prepareStatement("insert into user_otp(user_id,purpose,code_hash,sent_to,attempts,expires_at,used_at) values (?,?,?,?,?,?,?)");
+            pstmt=con.prepareStatement("insert into account_activity_log(user_id,email_attempted,event_type) values (?,?,?)");
+            pstmt.setInt(1,userid);
+            pstmt.setString(2,email);
+            pstmt.setString(3,"otp_sent");
+            pstmt.executeUpdate();
+
+            pstmt=con.prepareStatement("insert into user_otp(user_id,purpose,code_hash,sent_to,attempts,expires_at) values (?,?,?,?,?,?)");
             pstmt.setInt(1,userid);
             pstmt.setString(2,"email_verify");
             pstmt.setString(3,hash_otp);
             pstmt.setString(4,email);
             pstmt.setInt(5,otp_attempts);
-            pstmt.setTimestamp(6,Timestamp.valueOf(LocalDateTime.now().plusMinutes(3)));
+            pstmt.setTimestamp(6,Timestamp.valueOf(LocalDateTime.now().plusMinutes(5)));
             pstmt.executeUpdate();
 
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
@@ -171,7 +208,7 @@ public class OtpController implements Initializable {
                             });});
                         differentOtp_attempts++;
                     }
-                    countdownLabel.setText(String.format("%s:%s",countDown/60,countDown%60));
+                    countdownLabel.setText(String.format("%2d:%2d",countDown/60,countDown%60));
                 })
         );
         timeline.setCycleCount(300);

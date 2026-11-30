@@ -10,11 +10,14 @@ public class EmailSender {
     private static String email= EmailConfig.getEmail();
     private static String appPassword= EmailConfig.getAppPassword();
     private static String from=email;
-    private static boolean flag=false;
+    private boolean flag=false;
 
     public boolean sendOTPEmail(String to, String otp){
 
 
+        // .formatted(otp) below is a format call, so a literal percent sign in the
+        // template must be escaped as %% (otherwise it throws
+        // UnknownFormatConversionException: Conversion = '"').
         String html= """
         <html>
         <head>
@@ -24,7 +27,7 @@ public class EmailSender {
                      background-color:#F3F4F8;
                      font-family:Arial,sans-serif;">
         
-        <table width="100%" cellpadding="0" cellspacing="0"
+        <table width="100%%" cellpadding="0" cellspacing="0"
                style="max-width:480px; margin:auto;
                       background-color:#FFFFFF;
                       border-radius:16px;">
