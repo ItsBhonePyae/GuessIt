@@ -52,7 +52,7 @@ public class ForgetPasswordController {
             if(rs.next()){
                 uid=rs.getInt(1);
             }
-            pstmt=con.prepareStatement("select session_id, device_name from user_session where user_id=? && expired_at<=?");
+            pstmt=con.prepareStatement("select session_id, device_name from user_session where user_id=? AND expired_at<=?");
             pstmt.setString(1,email);
             pstmt.setDate(2,Date.valueOf(LocalDate.now()));
             rs=pstmt.executeQuery();
@@ -72,6 +72,7 @@ public class ForgetPasswordController {
                 pstmt.setString(3,"password_changed");
                 pstmt.setInt(4,sessionId);
                 pstmt.setString(5,deviceName);
+                pstmt.executeUpdate();
                 Alert alert=new Alert(Alert.AlertType.INFORMATION);
                 alert.setContentText("Change Password Successfully! Press Back to go back to Log In!");
                 alert.showAndWait();
