@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.lang.String?>
+<?import javafx.collections.FXCollections?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="710.0" prefWidth="1000.0" spacing="24" styleClass="page" stylesheets="@../CSS_Style/Asset_Management.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Controller.Asset_Management_Controller">
+    <padding>
+        <Insets bottom="28.0" left="32.0" right="32.0" top="28.0" />
+    </padding>
+    <children>
+
+        <!-- Header -->
+        <HBox alignment="CENTER_LEFT" spacing="16">
+            <children>
+                <VBox spacing="2">
+                    <children>
+                        <Label styleClass="page-title" text="Assets" />
+                        <Label styleClass="page-subtitle" text="GuessIt Assets Management" />
+                    </children>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS" />
+                <TextField fx:id="searchField" prefWidth="260.0" promptText="Search title or category" styleClass="search-field" />
+                <Button fx:id="addNewButton" onAction="#onAddNew" styleClass="primary-button" text="Add new" />
+            </children>
+        </HBox>
+
+        <!-- Stats strip -->
+        <HBox styleClass="stat-strip">
+            <children>
+                <VBox spacing="4" styleClass="stat" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label styleClass="stat-label" text="Movies" />
+                        <Label fx:id="totalMoviesLabel" styleClass="stat-value" text="120" />
+                    </children>
+                </VBox>
+                <VBox spacing="4" styleClass="stat" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label styleClass="stat-label" text="Songs" />
+                        <Label fx:id="totalSongsLabel" styleClass="stat-value" text="100" />
+                    </children>
+                </VBox>
+                <VBox spacing="4" styleClass="stat" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label styleClass="stat-label" text="Active" />
+                        <Label fx:id="totalActiveLabel" styleClass="stat-value" text="0" />
+                    </children>
+                </VBox>
+                <VBox spacing="4" styleClass="stat stat-last" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label styleClass="stat-label" text="Total assets" />
+                        <Label fx:id="totalAssetsLabel" styleClass="stat-value" text="220" />
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+
+        <!-- Table section -->
+        <VBox spacing="12" VBox.vgrow="ALWAYS">
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="12">
+                    <children>
+                        <Label styleClass="section-title" text="Asset list" />
+                        <Label fx:id="resultCountLabel" styleClass="muted" text="220 items" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <ComboBox fx:id="typeFilter" prefWidth="140.0" promptText="All types" styleClass="field">
+                            <items>
+                                <FXCollections fx:factory="observableArrayList">
+                                    <java.lang.String fx:value="All types" />
+                                    <java.lang.String fx:value="Movie" />
+                                    <java.lang.String fx:value="Song" />
+                                </FXCollections>
+                            </items>
+                        </ComboBox>
+                        <ComboBox fx:id="statusFilter" prefWidth="130.0" promptText="Any status" styleClass="field">
+                            <items>
+                                <FXCollections fx:factory="observableArrayList">
+                                    <java.lang.String fx:value="Any status" />
+                                    <java.lang.String fx:value="Active" />
+                                    <java.lang.String fx:value="Inactive" />
+                                </FXCollections>
+                            </items>
+                        </ComboBox>
+                    </children>
+                </HBox>
+
+                <TableView fx:id="assetTable" styleClass="asset-table" VBox.vgrow="ALWAYS">
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                    </columnResizePolicy>
+                    <placeholder>
+                        <Label styleClass="muted" text="No assets found" />
+                    </placeholder>
+                    <columns>
+                        <TableColumn fx:id="titleColumn" minWidth="140.0" prefWidth="200.0" text="Title" />
+                        <TableColumn fx:id="categoryColumn" minWidth="90.0" prefWidth="110.0" text="Category" />
+                        <TableColumn fx:id="hintColumn" minWidth="120.0" prefWidth="220.0" text="Hint" />
+                        <TableColumn fx:id="levelColumn" minWidth="80.0" prefWidth="100.0" text="Difficulty" />
+                        <TableColumn fx:id="durationColumn" minWidth="80.0" prefWidth="100.0" text="Duration" />
+                        <TableColumn fx:id="statusColumn" minWidth="80.0" prefWidth="90.0" text="Status" />
+                        <TableColumn fx:id="createdAtColumn" minWidth="90.0" prefWidth="110.0" text="Created" />
+                        <TableColumn fx:id="actionColumn" maxWidth="110.0" minWidth="90.0" prefWidth="100.0" sortable="false" text="" />
+                    </columns>
+                </TableView>
+            </children>
+        </VBox>
+    </children>
+</VBox>

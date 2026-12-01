@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Line?>
+<?import javafx.scene.shape.SVGPath?>
+
+<BorderPane fx:id="rootPane" fx:controller="Controller.MoviePlay"
+            minHeight="720.0" minWidth="960.0" prefHeight="800.0" prefWidth="1280.0"
+            styleClass="root" stylesheets="@../CSS_Style/MoviePlay.css"
+            xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+
+   <fx:define>
+      <ToggleGroup fx:id="speedGroup" />
+      <ToggleGroup fx:id="qualityGroup" />
+
+      <!-- ===== SETTINGS POPOVER CONTENT (shown when the gear button is clicked) ===== -->
+      <VBox fx:id="settingsContent" prefWidth="290.0" spacing="14.0" styleClass="settings-panel">
+         <padding>
+            <Insets bottom="16.0" left="16.0" right="16.0" top="14.0" />
+         </padding>
+         <children>
+            <Label styleClass="settings-title" text="Playback settings" />
+
+            <HBox alignment="CENTER_LEFT" spacing="10.0">
+               <children>
+                  <Label styleClass="settings-label" text="Loop clip" />
+                  <Region HBox.hgrow="ALWAYS" />
+                  <ToggleButton fx:id="loopToggle" mnemonicParsing="false" styleClass="chip" text="Off" />
+               </children>
+            </HBox>
+
+            <VBox spacing="6.0">
+               <children>
+                  <Label styleClass="settings-label" text="Speed" />
+                  <FlowPane hgap="6.0" prefWrapLength="256.0" vgap="6.0">
+                     <children>
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="0.5x" toggleGroup="$speedGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="0.75x" toggleGroup="$speedGroup" />
+                        <ToggleButton mnemonicParsing="false" selected="true" styleClass="chip" text="1x" toggleGroup="$speedGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="1.25x" toggleGroup="$speedGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="1.5x" toggleGroup="$speedGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="2x" toggleGroup="$speedGroup" />
+                     </children>
+                  </FlowPane>
+               </children>
+            </VBox>
+
+            <VBox spacing="6.0">
+               <children>
+                  <Label styleClass="settings-label" text="Quality" />
+                  <FlowPane hgap="6.0" prefWrapLength="256.0" vgap="6.0">
+                     <children>
+                        <ToggleButton mnemonicParsing="false" selected="true" styleClass="chip" text="Original" toggleGroup="$qualityGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="1080p" toggleGroup="$qualityGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="720p" toggleGroup="$qualityGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="480p" toggleGroup="$qualityGroup" />
+                        <ToggleButton mnemonicParsing="false" styleClass="chip" text="360p" toggleGroup="$qualityGroup" />
+                     </children>
+                  </FlowPane>
+               </children>
+            </VBox>
+
+            <Separator />
+            <!-- ADD YOUR OWN SETTINGS BELOW THIS LINE -->
+         </children>
+      </VBox>
+   </fx:define>
+
+   <!-- ===================== TOP BAR ===================== -->
+   <top>
+      <BorderPane fx:id="topBar" styleClass="UpperTop" BorderPane.alignment="CENTER">
+         <left>
+            <HBox alignment="CENTER_LEFT" prefWidth="320.0" spacing="10.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Button fx:id="leaveButton" contentDisplay="LEFT" mnemonicParsing="false" onAction="#clickLeave" styleClass="danger-button" text="Leave">
+                     <graphic>
+                        <SVGPath content="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" scaleX="0.8" scaleY="0.8" styleClass="danger-icon" />
+                     </graphic>
+                  </Button>
+                  <VBox alignment="CENTER_LEFT" spacing="2.0">
+                     <children>
+                        <Label fx:id="lblRound" styleClass="RoundLabel" text="Round 1 of 5" />
+                        <Label fx:id="lblGameContent" styleClass="Welcome" text="Movie Guessing" />
+                     </children>
+                     <padding>
+                        <Insets left="5.0" right="5.0" />
+                     </padding>
+                  </VBox>
+               </children>
+               <padding>
+                  <Insets bottom="10.0" left="20.0" top="10.0" />
+               </padding>
+            </HBox>
+         </left>
+         <center>
+            <VBox alignment="CENTER" spacing="2.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Label fx:id="lblPointPerRound" styleClass="UpperTitle" text="10,000 points available" />
+                  <Label fx:id="lblStreak" styleClass="streak-label" text="Streak 0" />
+               </children>
+            </VBox>
+         </center>
+         <right>
+            <HBox alignment="CENTER_RIGHT" prefWidth="320.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Label fx:id="lblTimer" styleClass="Timer" text="1:00" />
+               </children>
+               <padding>
+                  <Insets right="20.0" />
+               </padding>
+            </HBox>
+         </right>
+      </BorderPane>
+   </top>
+
+   <!-- ===================== VIDEO AREA (MIDDLE) ===================== -->
+   <center>
+      <VBox fx:id="stage" alignment="TOP_CENTER" BorderPane.alignment="CENTER">
+         <padding>
+            <Insets left="20.0" right="20.0" top="20.0" />
+         </padding>
+         <children>
+
+            <!-- Clapper bar (stripes are generated in the controller so they fit any width) -->
+            <Pane fx:id="clapperBar" maxHeight="30.0" minHeight="30.0" prefHeight="30.0" styleClass="clapper-bar">
+               <children>
+                  <Region fx:id="clapperBase" prefHeight="28.0" styleClass="clapper-base" />
+                  <SVGPath fx:id="clapperStripes" styleClass="clapper-stripe" />
+                  <Region prefHeight="28.0" prefWidth="120.0" styleClass="clapper-plate" />
+                  <Line endX="120.0" endY="28.0" startX="120.0" startY="0.0" stroke="rgba(0,0,0,0.55)" strokeWidth="1.0" />
+                  <Circle centerX="16.0" centerY="9.0" radius="3.0" styleClass="clapper-rivet" />
+                  <Circle centerX="16.0" centerY="21.0" radius="3.0" styleClass="clapper-rivet" />
+                  <Circle centerX="104.0" centerY="21.0" radius="3.0" styleClass="clapper-rivet" />
+                  <Circle centerX="16.0" centerY="9.0" radius="1.0" styleClass="clapper-rivet-core" />
+                  <Circle centerX="16.0" centerY="21.0" radius="1.0" styleClass="clapper-rivet-core" />
+                  <Circle centerX="104.0" centerY="21.0" radius="1.0" styleClass="clapper-rivet-core" />
+                  <Line fx:id="clapperTopline" endY="0.5" startX="0.0" startY="0.5" styleClass="clapper-topline" />
+                  <Region fx:id="clapperShade" layoutY="25.0" prefHeight="3.0" styleClass="clapper-shade" />
+                  <Region fx:id="clapperFlash" mouseTransparent="true" opacity="0.0" prefHeight="28.0" styleClass="clapper-flash" />
+               </children>
+            </Pane>
+
+            <VBox fx:id="mediaBorder" styleClass="MediaBorder" VBox.vgrow="ALWAYS">
+               <padding>
+                  <Insets bottom="8.0" left="14.0" right="14.0" top="10.0" />
+               </padding>
+               <children>
+
+                  <!-- The video itself -->
+                  <StackPane fx:id="mediaStack" minHeight="360.0" minWidth="0.0" styleClass="MediaBackground" VBox.vgrow="ALWAYS">
+                     <padding>
+                        <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+                     </padding>
+                     <children>
+                        <ImageView fx:id="videoView" pickOnBounds="true" preserveRatio="true" smooth="true" />
+
+                        <StackPane fx:id="loadingBox" maxHeight="28.0" maxWidth="28.0" minHeight="28.0" minWidth="28.0" mouseTransparent="true" prefHeight="28.0" prefWidth="28.0">
+                           <children>
+                              <Circle fx:id="loadingRing" radius="13.0" styleClass="loading-ring" />
+                           </children>
+                        </StackPane>
+
+                        <Label fx:id="lblSceneCount" styleClass="scene-badge" text="SCENE 1 OF 3" StackPane.alignment="TOP_LEFT" />
+                        <Label fx:id="lblPreviewNote" styleClass="preview-note" text="The video clips are being cut by the group members" StackPane.alignment="BOTTOM_RIGHT" />
+
+                        <Label fx:id="lblPenaltyToast" mouseTransparent="true" styleClass="penalty-toast" text="-500" visible="false" StackPane.alignment="TOP_CENTER">
+                           <StackPane.margin>
+                              <Insets top="24.0" />
+                           </StackPane.margin>
+                        </Label>
+                        <Label fx:id="lblLimitHint" mouseTransparent="true" styleClass="limit-hint" text="Clip locked" visible="false" StackPane.alignment="BOTTOM_CENTER">
+                           <StackPane.margin>
+                              <Insets bottom="24.0" />
+                           </StackPane.margin>
+                        </Label>
+
+                        <Label fx:id="lblHint" maxWidth="600.0" mouseTransparent="true" styleClass="hint-banner" text="" visible="false" wrapText="true" StackPane.alignment="BOTTOM_LEFT">
+                           <StackPane.margin>
+                              <Insets bottom="22.0" left="22.0" right="220.0" />
+                           </StackPane.margin>
+                        </Label>
+
+                        <!-- confetti is layered above the answer overlay -->
+
+                        <StackPane fx:id="answerOverlay" managed="false" styleClass="answer-scrim" visible="false">
+                           <children>
+                              <VBox fx:id="answerCard" maxHeight="-Infinity" maxWidth="680.0" spacing="16.0" styleClass="answer-card">
+                                 <padding>
+                                    <Insets bottom="24.0" left="28.0" right="28.0" top="24.0" />
+                                 </padding>
+                                 <children>
+                                    <Label fx:id="lblAnswerPrompt" styleClass="answer-title" text="Which movie is this?" />
+                                    <Label fx:id="lblAnswerSub" styleClass="answer-sub" text="Pick one answer" />
+                                    <GridPane fx:id="choiceGrid" hgap="10.0" vgap="10.0" />
+                                    <HBox fx:id="searchBox" alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <VBox HBox.hgrow="ALWAYS" spacing="2.0">
+                                             <children>
+                                                <TextField fx:id="searchField" onAction="#clickSubmitSearch" promptText="Type the movie title…" styleClass="answer-search" />
+                                                <ListView fx:id="suggestionList" managed="false" maxHeight="-Infinity" styleClass="suggestion-list" visible="false" />
+                                             </children>
+                                          </VBox>
+                                          <Button fx:id="submitSearchButton" mnemonicParsing="false" onAction="#clickSubmitSearch" styleClass="accent-button" text="Guess" />
+                                       </children>
+                                    </HBox>
+                                    <Label fx:id="lblAnswerFeedback" styleClass="answer-feedback" wrapText="true" />
+                                    <HBox alignment="CENTER_RIGHT" spacing="10.0">
+                                       <children>
+                                          <Button fx:id="nextRoundButton" mnemonicParsing="false" onAction="#clickNextRound" styleClass="accent-button" text="Next round" visible="false" />
+                                       </children>
+                                    </HBox>
+                                 </children>
+                              </VBox>
+                           </children>
+                        </StackPane>
+
+                        <Pane fx:id="confettiLayer" mouseTransparent="true" />
+                        <Label fx:id="lblPerfect" mouseTransparent="true" styleClass="perfect-banner round-perfect" text="PERFECT!" visible="false" StackPane.alignment="TOP_CENTER">
+                           <StackPane.margin>
+                              <Insets top="2.0" />
+                           </StackPane.margin>
+                        </Label>
+                     </children>
+                  </StackPane>
+
+                  <!-- Film-strip timeline -->
+                  <Pane fx:id="timelinePane" maxHeight="56.0" minHeight="56.0" prefHeight="56.0" styleClass="timeline-pane">
+                     <VBox.margin>
+                        <Insets top="5.0" />
+                     </VBox.margin>
+                     <children>
+                        <Region fx:id="filmTrack" layoutX="12.0" layoutY="5.0" prefHeight="32.0" styleClass="film-track" />
+                        <SVGPath fx:id="sprocketHoles" mouseTransparent="true" styleClass="sprocket-hole" />
+                        <Region fx:id="filmProgress" layoutY="15.0" mouseTransparent="true" prefHeight="12.0" styleClass="film-progress" />
+                        <Region fx:id="seg3s" layoutY="15.0" prefHeight="12.0" styleClass="film-seg-open" />
+                        <Region fx:id="seg5s" layoutY="15.0" prefHeight="12.0" styleClass="film-seg-locked" />
+                        <Region fx:id="segFull" layoutY="15.0" prefHeight="12.0" styleClass="film-seg-locked" />
+                        <Line fx:id="sep3s" endY="27.0" startY="15.0" styleClass="film-separator" />
+                        <Line fx:id="sep5s" endY="27.0" startY="15.0" styleClass="film-separator" />
+                        <Region fx:id="playheadOuter" layoutY="8.0" mouseTransparent="true" prefHeight="26.0" prefWidth="8.0" styleClass="playhead-outer" />
+                        <Region fx:id="playheadInner" layoutY="8.0" mouseTransparent="true" prefHeight="26.0" prefWidth="4.0" styleClass="playhead-inner" />
+                        <Label fx:id="lbl3s" layoutY="43.0" mouseTransparent="true" styleClass="timeline-label-lit" text="3s" />
+                        <Label fx:id="lbl5s" layoutY="43.0" mouseTransparent="true" styleClass="timeline-label-locked" text="5s" />
+                        <Label fx:id="lblFull" layoutY="43.0" mouseTransparent="true" styleClass="timeline-label-locked" text="FULL CLIP" />
+                     </children>
+                  </Pane>
+
+                  <!-- Controls row -->
+                  <BorderPane fx:id="controlsBar">
+                     <VBox.margin>
+                        <Insets top="10.0" />
+                     </VBox.margin>
+                     <left>
+                        <HBox alignment="CENTER_LEFT" prefWidth="480.0" spacing="10.0" BorderPane.alignment="CENTER_LEFT">
+                           <padding>
+                              <Insets left="10.0" />
+                           </padding>
+                           <children>
+                              <Label fx:id="lblDuration" styleClass="timeline-meta" text="0:00 / 0:00" />
+                              <Button fx:id="moreTimelineButton" mnemonicParsing="false" onAction="#clickMoreTimeline" styleClass="rect-button" text="More Timeline" />
+                              <Button fx:id="changeSceneButton" mnemonicParsing="false" onAction="#clickChangeScene" styleClass="rect-button" text="Change Scene" />
+                           </children>
+                        </HBox>
+                     </left>
+                     <center>
+                        <HBox alignment="CENTER" prefHeight="70.0" spacing="15.0" BorderPane.alignment="CENTER">
+                           <children>
+                              <Button fx:id="backButton" mnemonicParsing="false" onAction="#clickBack" styleClass="skip-button">
+                                 <graphic>
+                                    <SVGPath content="M11 6L2.5 12L11 18Z M20 6V18L11.5 12Z" styleClass="skip-icon" />
+                                 </graphic>
+                              </Button>
+                              <Button fx:id="playButton" mnemonicParsing="false" onAction="#clickPlayPause" styleClass="play-button">
+                                 <graphic>
+                                    <SVGPath fx:id="playIcon" content="M6 4h4v16H6zM14 4h4v16h-4z" styleClass="play-icon" />
+                                 </graphic>
+                              </Button>
+                              <Button fx:id="forwardButton" mnemonicParsing="false" onAction="#clickForward" styleClass="skip-button">
+                                 <graphic>
+                                    <SVGPath content="M4 6L12.5 12L4 18Z M13 6V18L21.5 12Z" styleClass="skip-icon" />
+                                 </graphic>
+                              </Button>
+                           </children>
+                        </HBox>
+                     </center>
+                     <right>
+                        <HBox alignment="CENTER_RIGHT" prefWidth="560.0" spacing="8.0" BorderPane.alignment="CENTER_RIGHT">
+                           <padding>
+                              <Insets right="10.0" />
+                           </padding>
+                           <children>
+                              <Button fx:id="hintButton" mnemonicParsing="false" onAction="#clickHint" styleClass="rect-button" text="Hint (-1,500)" />
+                              <Button fx:id="chooseAnswerButton" mnemonicParsing="false" onAction="#clickChooseAnswer" styleClass="accent-button" text="Choose Answer" />
+                              <Button fx:id="skipTextButton" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#clickSkip" styleClass="skip-text-button" text="Skip">
+                                 <graphic>
+                                    <SVGPath content="M6 6L14.5 12L6 18Z M16 6H18V18H16Z" scaleX="0.7" scaleY="0.7" styleClass="skip-text-icon" />
+                                 </graphic>
+                              </Button>
+                              <Button fx:id="settingsButton" mnemonicParsing="false" onAction="#clickSettings" styleClass="settings-button">
+                                 <graphic>
+                                    <SVGPath content="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" fillRule="EVEN_ODD" styleClass="settings-icon" />
+                                 </graphic>
+                              </Button>
+                              <Label styleClass="vol-label" text="VOL" />
+                              <Slider fx:id="volumeSlider" max="100.0" maxWidth="80.0" minWidth="80.0" prefWidth="80.0" styleClass="volume-slider" value="80.0" />
+                           </children>
+                        </HBox>
+                     </right>
+                  </BorderPane>
+               </children>
+            </VBox>
+         </children>
+      </VBox>
+   </center>
+</BorderPane>

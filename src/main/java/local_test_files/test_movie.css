@@ -1,0 +1,419 @@
+/* =====================================================================
+   MoviePlay.css  -  GuessIt video round screen
+   ===================================================================== */
+
+.root {
+    -fx-background-color: #212121;
+    -fx-font-family: "Segoe UI";
+}
+
+/* ---------- Top bar ---------- */
+.RoundLabel {
+    -fx-font-size: 20;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+.UpperTitle {
+    -fx-font-size: 20;
+    -fx-text-fill: gold;
+    -fx-font-weight: bold;
+}
+.Welcome {
+    -fx-font-size: 15;
+    -fx-text-fill: white;
+}
+.Timer {
+    -fx-font-size: 25;
+    -fx-text-fill: white;
+    -fx-font-style: italic;
+    -fx-font-weight: bold;
+}
+.Timer.timer-urgent {
+    -fx-text-fill: #ff5a5a;
+}
+.UpperTitle.points-hit {
+    -fx-text-fill: #ff5a5a;
+}
+.UpperTop {
+    -fx-border-color: #3a3a3a;
+    -fx-border-width: 0 0 1 0;
+    -fx-border-style: solid;
+}
+
+/* ---------- Clapper bar ---------- */
+.clapper-base {
+    -fx-background-color: #101317;
+}
+.clapper-stripe {
+    -fx-fill: #c4cbd2;
+}
+.clapper-plate {
+    -fx-background-color: linear-gradient(to bottom, #252a30, #101317);
+    -fx-background-radius: 0;
+}
+.clapper-rivet {
+    -fx-fill: #89939d;
+}
+.clapper-rivet-core {
+    -fx-fill: #454d56;
+}
+.clapper-topline {
+    -fx-stroke: rgba(255, 255, 255, 0.12);
+    -fx-stroke-width: 1;
+}
+.clapper-shade {
+    -fx-background-color: rgba(0, 0, 0, 0.32);
+}
+.clapper-flash {
+    -fx-background-color: white;
+}
+
+/* ---------- Media frame ---------- */
+.MediaBackground {
+    -fx-background-color: #0f0e0d, #252a30, #000000;
+    -fx-background-insets: 0, 2, 6;
+    -fx-background-radius: 6, 4, 2;
+}
+.MediaBorder {
+    -fx-border-color: #3a3a3a;
+    -fx-border-width: 0 2 2 2;
+    -fx-border-style: solid;
+    -fx-background-radius: 0 0 6 6;
+    -fx-border-radius: 0 0 6 6;
+}
+.scene-badge {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #edf0f3;
+    -fx-background-color: rgba(18, 16, 15, 0.82);
+    -fx-background-radius: 2;
+    -fx-border-color: #9d3f3f;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 4 9;
+}
+.loading-ring {
+    -fx-fill: transparent;
+    -fx-stroke: #c6a15b;
+    -fx-stroke-width: 2;
+    -fx-stroke-dash-array: 2 5;
+    -fx-stroke-line-cap: round;
+}
+.preview-note {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10;
+    -fx-font-weight: bold;
+    -fx-text-fill: #6f685d;
+}
+.penalty-toast {
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ff5a5a;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.9), 6, 0.4, 0, 1);
+}
+.limit-hint {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5c26b;
+    -fx-background-color: rgba(15, 14, 13, 0.85);
+    -fx-background-radius: 999px;
+    -fx-border-color: rgba(177, 123, 48, 0.6);
+    -fx-border-radius: 999px;
+    -fx-padding: 6 16;
+}
+
+/* ---------- Film-strip timeline ---------- */
+.timeline-pane {
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+}
+.film-track {
+    -fx-background-color: #1b1919;
+    -fx-background-radius: 2;
+    -fx-border-color: #232323;
+    -fx-border-radius: 2;
+    -fx-border-width: 2;
+}
+.sprocket-hole {
+    -fx-fill: #454545;
+}
+.film-seg-open {
+    -fx-background-color: #6b5230;
+}
+.film-seg-locked {
+    -fx-background-color: #34312e;
+}
+.film-progress {
+    -fx-background-color: #b17b30;
+}
+.film-separator {
+    -fx-stroke: #0f0e0d;
+    -fx-stroke-width: 2;
+}
+.playhead-outer {
+    -fx-background-color: rgba(245, 194, 107, 0.25);
+    -fx-background-radius: 4;
+}
+.playhead-inner {
+    -fx-background-color: #f5c26b;
+    -fx-background-radius: 2;
+    -fx-effect: dropshadow(gaussian, rgba(245, 194, 107, 0.7), 6, 0, 0, 0);
+}
+.timeline-meta {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 18;
+    -fx-text-fill: #929ba6;
+}
+.timeline-label-lit {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10px;
+    -fx-text-fill: #ece6da;
+}
+.timeline-label-locked {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10px;
+    -fx-text-fill: #777064;
+}
+
+/* ---------- Round buttons (back / forward) ---------- */
+.skip-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 50%;
+    -fx-padding: 10px;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.skip-button:hover   { -fx-background-color: rgba(255, 255, 255, 0.10); }
+.skip-button:pressed { -fx-background-color: rgba(255, 255, 255, 0.18); }
+.skip-button:disabled { -fx-opacity: 0.4; }
+.skip-icon { -fx-fill: #b17b30; }
+.skip-button:hover .skip-icon { -fx-fill: #ffffff; }
+
+/* ---------- Play / pause ---------- */
+.play-button {
+    -fx-background-color: #b17b30;
+    -fx-background-radius: 50%;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-min-width: 52px;
+    -fx-min-height: 52px;
+    -fx-pref-width: 52px;
+    -fx-pref-height: 52px;
+    -fx-max-width: 52px;
+    -fx-max-height: 52px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 6, 0, 0, 1);
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.play-button:hover {
+    -fx-background-color: #ffffff;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 8, 0, 0, 2);
+}
+.play-button:pressed  { -fx-background-color: #d9d9dc; }
+.play-button:disabled { -fx-opacity: 0.4; }
+.play-icon { -fx-fill: #1c160c; }
+
+/* ---------- Volume ---------- */
+.vol-label {
+    -fx-font-size: 10;
+    -fx-font-weight: bold;
+    -fx-text-fill: #929ba6;
+}
+.volume-slider {
+    -fx-background-color: transparent;
+    -fx-cursor: hand;
+}
+.volume-slider:focused { -fx-background-color: transparent; }
+.volume-slider .track {
+    -fx-background-color: #3a3a40;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2px;
+    -fx-padding: 2px;
+}
+.volume-slider .thumb {
+    -fx-background-color: #f4f4f5;
+    -fx-background-insets: 0;
+    -fx-background-radius: 50%;
+    -fx-padding: 6px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 4, 0, 0, 1);
+}
+.volume-slider:hover .thumb {
+    -fx-background-color: #ffffff;
+    -fx-padding: 7px;
+}
+.volume-slider:disabled { -fx-opacity: 0.4; }
+
+/* ---------- Settings gear ---------- */
+.settings-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 50%;
+    -fx-padding: 8px;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.settings-button:hover   { -fx-background-color: rgba(255, 255, 255, 0.10); }
+.settings-button:pressed { -fx-background-color: rgba(255, 255, 255, 0.18); }
+.settings-button:disabled { -fx-opacity: 0.4; }
+.settings-icon { -fx-fill: #b8b8bf; }
+.settings-button:hover .settings-icon { -fx-fill: #ffffff; }
+
+/* ---------- Skip pill ---------- */
+.skip-text-button {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-background-radius: 999px;
+    -fx-border-color: rgba(255, 255, 255, 0.25);
+    -fx-border-radius: 999px;
+    -fx-border-width: 1px;
+    -fx-padding: 7px 16px;
+    -fx-text-fill: #e4e4e7;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 6px;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.skip-text-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+    -fx-border-color: rgba(255, 255, 255, 0.45);
+    -fx-text-fill: #ffffff;
+}
+.skip-text-button:pressed  { -fx-background-color: rgba(255, 255, 255, 0.26); }
+.skip-text-button:disabled { -fx-opacity: 0.4; }
+.skip-text-icon { -fx-fill: #e4e4e7; }
+.skip-text-button:hover .skip-text-icon { -fx-fill: #ffffff; }
+
+/* ---------- Rect buttons (More Timeline / Change Scene) ---------- */
+.rect-button {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 6;
+    -fx-background-insets: 0;
+    -fx-border-color: rgba(255, 255, 255, 0.20);
+    -fx-border-radius: 6;
+    -fx-border-width: 1px;
+    -fx-padding: 7px 14px;
+    -fx-text-fill: #e4e4e7;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.rect-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.15);
+    -fx-border-color: rgba(255, 255, 255, 0.40);
+    -fx-text-fill: #ffffff;
+}
+.rect-button:pressed  { -fx-background-color: rgba(255, 255, 255, 0.22); }
+.rect-button:disabled { -fx-opacity: 0.4; }
+
+/* ---------- Accent / danger ---------- */
+.accent-button {
+    -fx-background-color: #187a40;
+    -fx-background-radius: 8px;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 8px 18px;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.35), 8, 0, 0, 2);
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.accent-button:hover {
+    -fx-background-color: #1e9150;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.5), 10, 0, 0, 2);
+}
+.accent-button:pressed {
+    -fx-background-color: #126032;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.25), 4, 0, 0, 1);
+}
+.accent-button:disabled {
+    -fx-background-color: #2a2a2e;
+    -fx-text-fill: #77777e;
+    -fx-effect: none;
+    -fx-opacity: 0.7;
+}
+
+.danger-button {
+    -fx-background-color: #b32626;
+    -fx-background-radius: 8px;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 8px 18px;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(179, 38, 38, 0.35), 8, 0, 0, 2);
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.danger-button:hover {
+    -fx-background-color: #cc2f2f;
+    -fx-effect: dropshadow(gaussian, rgba(179, 38, 38, 0.5), 10, 0, 0, 2);
+}
+.danger-button:pressed {
+    -fx-background-color: #8f1c1c;
+    -fx-effect: dropshadow(gaussian, rgba(179, 38, 38, 0.25), 4, 0, 0, 1);
+}
+.danger-button:disabled {
+    -fx-background-color: #2a2a2e;
+    -fx-text-fill: #77777e;
+    -fx-effect: none;
+    -fx-opacity: 0.7;
+}
+.danger-icon { -fx-fill: #ffffff; }
+
+/* ---------- Settings popover content ---------- */
+.settings-panel {
+    -fx-background-color: #1b1a19;
+    -fx-background-radius: 10;
+    -fx-border-color: #3a3a3a;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+.settings-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: gold;
+}
+.settings-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #929ba6;
+}
+.settings-panel .separator .line {
+    -fx-border-color: #3a3a3a;
+    -fx-border-width: 1 0 0 0;
+}
+
+.chip {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 999px;
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+    -fx-border-radius: 999px;
+    -fx-border-width: 1px;
+    -fx-padding: 5px 13px;
+    -fx-text-fill: #d4d4d8;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.chip:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.16);
+    -fx-text-fill: #ffffff;
+}
+.chip:selected {
+    -fx-background-color: #b17b30;
+    -fx-border-color: #f5c26b;
+    -fx-text-fill: #1c160c;
+}

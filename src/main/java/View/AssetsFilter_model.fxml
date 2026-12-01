@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<AnchorPane xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="controller.AssetsFilterController"
+            prefWidth="900.0"
+            prefHeight="300.0">
+
+    <VBox spacing="15.0"
+          AnchorPane.topAnchor="15.0"
+          AnchorPane.leftAnchor="15.0"
+          AnchorPane.rightAnchor="15.0">
+
+        <Label text="Filter Assets"
+               style="-fx-font-size: 18px;"/>
+
+        <GridPane hgap="15.0" vgap="12.0">
+
+            <columnConstraints>
+                <ColumnConstraints percentWidth="50"/>
+                <ColumnConstraints percentWidth="50"/>
+            </columnConstraints>
+
+            <!-- Search Keyword -->
+            <Label text="Search Asset"
+                   GridPane.rowIndex="0"
+                   GridPane.columnIndex="0"/>
+
+            <TextField fx:id="keywordField"
+                       promptText="Search movie, song or celebrity"
+                       GridPane.rowIndex="1"
+                       GridPane.columnIndex="0"/>
+
+            <!-- Asset Type -->
+            <Label text="Asset Type"
+                   GridPane.rowIndex="0"
+                   GridPane.columnIndex="1"/>
+
+            <ComboBox fx:id="assetTypeComboBox"
+                      promptText="Select Asset Type"
+                      maxWidth="Infinity"
+                      GridPane.rowIndex="1"
+                      GridPane.columnIndex="1"/>
+
+            <!-- Category -->
+            <Label text="Category"
+                   GridPane.rowIndex="2"
+                   GridPane.columnIndex="0"/>
+
+            <ComboBox fx:id="categoryComboBox"
+                      promptText="Select Category"
+                      maxWidth="Infinity"
+                      GridPane.rowIndex="3"
+                      GridPane.columnIndex="0"/>
+
+            <!-- Status -->
+            <Label text="Status"
+                   GridPane.rowIndex="2"
+                   GridPane.columnIndex="1"/>
+
+            <ComboBox fx:id="statusComboBox"
+                      promptText="Select Status"
+                      maxWidth="Infinity"
+                      GridPane.rowIndex="3"
+                      GridPane.columnIndex="1"/>
+
+            <!-- Difficulty -->
+            <Label text="Difficulty Level"
+                   GridPane.rowIndex="4"
+                   GridPane.columnIndex="0"/>
+
+            <ComboBox fx:id="difficultyComboBox"
+                      promptText="Select Difficulty"
+                      maxWidth="Infinity"
+                      GridPane.rowIndex="5"
+                      GridPane.columnIndex="0"/>
+
+            <!-- Created Date -->
+            <Label text="Created Date"
+                   GridPane.rowIndex="4"
+                   GridPane.columnIndex="1"/>
+
+            <DatePicker fx:id="createdDatePicker"
+                        promptText="Select Date"
+                        maxWidth="Infinity"
+                        GridPane.rowIndex="5"
+                        GridPane.columnIndex="1"/>
+
+        </GridPane>
+
+        <!-- Buttons -->
+        <HBox spacing="10.0">
+            <Button fx:id="applyFilterButton"
+                    text="Apply Filter"
+                    prefWidth="120.0"/>
+
+            <Button fx:id="resetButton"
+                    text="Reset"
+                    prefWidth="100.0"/>
+        </HBox>
+
+    </VBox>
+
+</AnchorPane>

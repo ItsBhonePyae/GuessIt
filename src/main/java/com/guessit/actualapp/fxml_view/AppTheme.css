@@ -4,7 +4,7 @@
 
 .root {
     -fx-font-family: "Segoe UI";
-    -fx-background-color: #0b0e12;
+    -fx-background-color-fx-background-color: #0b0e12;
 }
 
 .page {
@@ -131,15 +131,6 @@
 
 .ticket-stub {
     -fx-fill: #8f2429;
-}
-
-.stub-dots {
-    -fx-background-color: radial-gradient(center 50% 50%, radius 50%,
-        rgba(0, 0, 0, 0.16) 0%,
-        rgba(0, 0, 0, 0.16) 46%,
-        transparent 55%);
-    -fx-background-size: 18 18;
-    -fx-background-repeat: repeat;
 }
 
 .ticket-seam-line {
@@ -341,6 +332,28 @@
     -fx-font-size: 11px;
     -fx-font-weight: bold;
     -fx-text-fill: #d99a94;
+}
+
+/* live validation feedback for the auth fields */
+.field-wrap.field-valid {
+    -fx-border-color: #3f9d6b;
+    -fx-effect: dropshadow(gaussian, rgba(63, 157, 107, 0.45), 7, 0.15, 0, 0);
+}
+
+.field-wrap.field-invalid {
+    -fx-border-color: #a8504a;
+}
+
+.status-ok {
+    -fx-text-fill: #6fbf8f;
+}
+
+.status-error {
+    -fx-text-fill: #d99a94;
+}
+
+.status-info {
+    -fx-text-fill: #c6a15b;
 }
 
 .link-brass {
@@ -1226,7 +1239,6 @@
     -fx-text-fill: #929ba6;
 }
 
-/* =============================================================== shared */
 
 .scroll-pane,
 .scroll-pane > .viewport {
