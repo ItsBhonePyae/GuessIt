@@ -10,6 +10,13 @@ public final class DBUtil {
     private static final Properties PROPS = new Properties();
 
     static {
+        try {
+            // Makes DriverManager work on the plain classpath too, where the
+            // JDBC service file is not always discovered automatically.
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException ignored) {
+            // The service loader can still find the driver on the module path.
+        }
         try (InputStream in = DBUtil.class.getResourceAsStream("/db.properties")) {
             if (in != null) {
                 PROPS.load(in);
