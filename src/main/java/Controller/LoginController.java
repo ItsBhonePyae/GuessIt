@@ -347,6 +347,7 @@ public class LoginController implements Initializable {
 
     private void enterMainMenu() {
         try {
+            MainMenuController.userType="Login_user";
             SceneManager.switchScene("/fxml/MainMenu.fxml");
         } catch (IOException e) {
             showError("Could not open the main menu: " + e.getMessage());

@@ -53,9 +53,13 @@ public class MainMenuController implements Initializable {
     @FXML
     private Label lblFooterInfo;
 
+    public static String userType="guest";
+
     @FXML
     void goToGameSelection(ActionEvent event) throws IOException {
-        if(btnAccount.getText().equals("LogIn")){
+        if(userType.equals("guest")){
+            SceneManager.switchScene("/fxml/Login.fxml");
+        }else if(userType.equals("Login_user")){
             SceneManager.switchScene("/fxml/Login.fxml");
         }
     }
@@ -72,8 +76,11 @@ public class MainMenuController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        btnAccount.setText("LogIn");
-        btnSetting.setVisible(false);
+        if(userType.equals("guest")){
+            btnAccount.setText("LogIn");
+            btnSetting.setVisible(false);
+        }
+
 
     }
 }

@@ -23,7 +23,7 @@ public class ForgetPasswordController {
     private Label lblErrorNewPwd;
 
     @FXML
-    private TextField confirmPwdField;
+    private PasswordField confirmPwdField;
 
     @FXML
     private Label lblErrorConfirmPwd;
@@ -44,6 +44,12 @@ public class ForgetPasswordController {
     boolean correct_pwd=false;//check if confirm password is the same as new password
     @FXML
     void ChangePassword(ActionEvent event) throws SQLException {
+        if(password.equals(null)){
+            Alert alert=new Alert(Alert.AlertType.ERROR);
+            alert.setContentText("Password Field can't be null!");
+            alert.showAndWait();
+            return;
+        }
         if(password.equals(confirmPwdField.getText())){
             con=db.getConnection();
             PreparedStatement pstmt=con.prepareStatement("select user_id from user_tbl where email=?");

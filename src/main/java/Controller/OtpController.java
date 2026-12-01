@@ -66,9 +66,9 @@ public class OtpController implements Initializable {
     @FXML
     private Hyperlink resendLink;
 
-    String email= RegisterController.email;
+    String email;
 
-    String otp="";
+    String otp;
 
     @FXML
     void verifyOTP(ActionEvent event) throws Exception {
@@ -337,8 +337,10 @@ public class OtpController implements Initializable {
     public void initialize(URL location, ResourceBundle resources) {
         if(eventType.equals("password_reset_requested")){
             email=LoginController.email;
+        }else{
+            email=RegisterController.email;
         }
-        emailLabel.setText(email);
+            emailLabel.setText(email);
         try {
             sendingOTPWithTimer();
         } catch (Exception e) {
