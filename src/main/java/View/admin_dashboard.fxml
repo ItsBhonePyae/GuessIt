@@ -4,7 +4,6 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
@@ -12,102 +11,83 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Circle?>
-<?import javafx.scene.text.Font?>
 
-<BorderPane prefHeight="750" prefWidth="1200" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1">
+<BorderPane prefHeight="750" prefWidth="1200" styleClass="main-root" stylesheets="@../CSS_Style/AdminMainDashborad.css" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1">
 
     <!-- LEFT SIDEBAR -->
     <left>
-        <VBox prefWidth="240" spacing="20" style="-fx-background-color: white;                      -fx-border-color: lightgray;                      -fx-border-width: 0 1 0 0;">
+        <VBox prefWidth="240" spacing="20" styleClass="sidebar">
 
             <padding>
                 <Insets bottom="20" left="18" right="18" top="25" />
             </padding>
 
             <!-- LOGO -->
-            <VBox spacing="8">
-
-                <Label text="GucessIT">
-                    <font>
-                        <Font name="System Bold" size="27" />
-                    </font>
-                </Label>
-
-                <Label text="Admin Dashboard">
-                    <font>
-                        <Font size="14" />
-                    </font>
-                </Label>
-
+            <VBox spacing="6">
+                <Label styleClass="brand-title" text="GucessIT" />
+                <Label styleClass="brand-subtitle" text="Admin Dashboard" />
             </VBox>
 
-            <Separator />
+            <Separator styleClass="custom-separator" />
 
             <!-- SIDEBAR MENU -->
             <VBox spacing="12">
-
-                <Button alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" text="Main Dashboard" />
-
-                <Button alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" text="User Dashboard" />
-
-                <Button alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" text="Assets Dashboard" />
-
+                <Button fx:id="mainDashboardBtn" alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" styleClass="nav-button-active" text="Main Dashboard" />
+                <Button fx:id="userDashboardBtn" alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" styleClass="nav-button" text="User Dashboard" />
+                <Button fx:id="assetsDashboardBtn" alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" styleClass="nav-button" text="Assets Dashboard" />
             </VBox>
 
             <Region VBox.vgrow="ALWAYS" />
 
-            <Separator />
+            <Separator styleClass="custom-separator" />
 
             <!-- LOGOUT -->
-            <Button alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" text="Logout" />
+            <Button fx:id="logoutBtn" alignment="CENTER_LEFT" maxWidth="Infinity" prefHeight="45" prefWidth="123.0" styleClass="logout-button" text="Logout" />
 
         </VBox>
     </left>
 
     <!-- MAIN CONTENT -->
     <center>
-        <VBox spacing="20">
+        <VBox spacing="18" styleClass="main-content">
 
             <padding>
                 <Insets bottom="20" left="25" right="25" top="20" />
             </padding>
 
             <!-- TOP RIGHT ICONS -->
-            <HBox alignment="CENTER_RIGHT" spacing="15">
+            <HBox alignment="CENTER_RIGHT" spacing="14">
 
                 <Region HBox.hgrow="ALWAYS" />
 
                 <!-- NOTIFICATION -->
-                <Button prefHeight="42" prefWidth="42" style="-fx-background-radius: 50%;                                -fx-background-color: white;                                -fx-border-color: lightgray;                                -fx-border-radius: 50%;                                -fx-font-size: 17px;" text="🔔" />
+                <Button fx:id="notificationBtn" prefHeight="42" prefWidth="42" styleClass="notification-button" text="🔔" />
 
                 <!-- SETTINGS -->
-                <Button prefHeight="42" prefWidth="42" style="-fx-background-radius: 50%;                                -fx-background-color: white;                                -fx-border-color: lightgray;                                -fx-border-radius: 50%;                                -fx-font-size: 19px;" text="⚙" />
+                <Button fx:id="settingsBtn" prefHeight="42" prefWidth="42" styleClass="icon-button" text="⚙" />
 
                 <!-- PROFILE PHOTO -->
-                <StackPane maxHeight="45" maxWidth="45" minHeight="45" minWidth="45" prefHeight="45" prefWidth="45">
+                <StackPane fx:id="profileContainer" maxHeight="45" maxWidth="45" minHeight="45" minWidth="45" prefHeight="45" prefWidth="45" styleClass="profile-card">
 
-                    <ImageView fitHeight="45" fitWidth="45" preserveRatio="false" smooth="true">
-
-                        <image>
-                            <Image url="@.." />
-                        </image>
-
+                    <ImageView fx:id="profileImageView" fitHeight="45" fitWidth="45" preserveRatio="false" smooth="true">
+<!--                        <image>-->
+<!--                            <Image url="@../Images/admin-avatar.png" />-->
+<!--                        </image>-->
                         <clip>
                             <Circle centerX="22.5" centerY="22.5" radius="22.5" />
                         </clip>
-
                     </ImageView>
 
                 </StackPane>
 
             </HBox>
 
-            <Separator />
+            <Separator styleClass="custom-separator" />
 
             <!-- DASHBOARD CONTENT -->
-            <StackPane VBox.vgrow="ALWAYS">
+            <StackPane fx:id="contentArea" styleClass="content-stack" VBox.vgrow="ALWAYS">
 
-                <VBox alignment="CENTER" prefHeight="623.0" prefWidth="910.0" spacing="15" />
+                <VBox fx:id="placeholderView" alignment="CENTER" spacing="15" />
 
             </StackPane>
 
