@@ -54,33 +54,53 @@ public class MainMenuController implements Initializable {
     private Label lblFooterInfo;
 
     public static String userType="guest";
+    // Remembered users are upgraded from "guest" to "Login_user" when their
+    // stored session token is still valid.
+    public static int currentUserId = 0;
 
     @FXML
     void goToGameSelection(ActionEvent event) throws IOException {
+        // Button direction depends on the session:
+        // guest -> login screen, logged-in user -> game menu.
         if(userType.equals("guest")){
             SceneManager.switchScene("/fxml/Login.fxml");
-        }else if(userType.equals("Login_user")){
-            SceneManager.switchScene("/fxml/Login.fxml");
+        }else if("Login_user".equals(userType)){
+            SceneManager.switchScene("/fxml/Menu.fxml");
         }
     }
 
     @FXML
     void viewProfile(ActionEvent event) {
-
+        // Guest: open login. Logged-in user: profile (not implemented yet).
+        if ("guest".equals(userType)) {
+            try { SceneManager.switchScene("/fxml/Login.fxml"); }
+            catch (IOException e) { e.printStackTrace(); }
+        }
     }
 
     @FXML
     void viewSetting(ActionEvent event) {
-
     }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        // Remember-me tick: if a valid 30-day session exists, treat this as a
+        // logged-in user even though the app started on the main menu.
+        if ("guest".equals(userType) && LoginController.hasValidRememberedSession()) {
+            userType = "Login_user";
+        }
+
         if(userType.equals("guest")){
             btnAccount.setText("LogIn");
             btnSetting.setVisible(false);
+        } else if("Login_user".equals(userType)){
+            btnAccount.setText("Account");
+            btnSetting.setVisible(true);
+
         }
 
 
+
     }
+
 }

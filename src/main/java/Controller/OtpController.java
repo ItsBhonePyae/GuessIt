@@ -198,6 +198,7 @@ public class OtpController implements Initializable {
             System.err.println("[GuessIt] could not update login stats: " + e.getMessage());
         }
         logActivity(uid, "login_success", 0);
+        MainMenuController.userType = "Login_user";
         try {
             SceneManager.switchScene("/fxml/MainMenu.fxml");
         } catch (IOException e) {

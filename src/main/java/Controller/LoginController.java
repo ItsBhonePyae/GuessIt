@@ -191,7 +191,7 @@ public class LoginController implements Initializable {
     }
 
     /** Recognizes a remembered user without asking for email or password. */
-    private void loginFromRememberMeToken() {
+    public void loginFromRememberMeToken() {
         String raw = PREFS.get(TOKEN_KEY, null);
         if (raw == null || raw.isBlank()) {
             return;   // no remembered session on this device
@@ -351,6 +351,32 @@ public class LoginController implements Initializable {
             SceneManager.switchScene("/fxml/MainMenu.fxml");
         } catch (IOException e) {
             showError("Could not open the main menu: " + e.getMessage());
+        }
+    }
+
+    /** Used by MainMenuController to check a saved 30-day session. */
+    public static boolean hasValidRememberedSession() {
+        String raw = PREFS.get(TOKEN_KEY, null);
+        if (raw == null || raw.isBlank()) {
+            return false;
+        }
+        try {
+            return new LoginController().findValidSessionUser(raw) != 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Returns the user_id behind a valid remembered session, or 0. */
+    public static int rememberedUserId() {
+        String raw = PREFS.get(TOKEN_KEY, null);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return new LoginController().findValidSessionUser(raw);
+        } catch (Exception e) {
+            return 0;
         }
     }
 
