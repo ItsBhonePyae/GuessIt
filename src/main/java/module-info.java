@@ -23,13 +23,14 @@ module com.example.javagroupproject {
     requires java.keyring;
     requires com.sun.jna.platform;
     requires java.management;
+    requires java.prefs;
+    requires jbcrypt;
 
     opens com.example.javagroupproject to javafx.fxml;
     exports com.example.javagroupproject;
+    opens Controller to javafx.graphics, javafx.fxml;
 
+//    opens com.guessit.actualapp to javafx.fxml;
 
-    opens com.guessit to javafx.fxml;
-    opens controller to javafx.fxml;
-    exports controller;
 }
 

@@ -184,6 +184,13 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>26.10.0</version>
+        </dependency>
+
     </dependencies>
 
     <build>
@@ -207,7 +214,11 @@
                         <!-- Default configuration for running with: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.example.javagroupproject/com.guessit.guessitauth.GuessItLauncher
+                            <!-- FIX: the old entry point
+                                 com.guessit.guessitauth.GuessItLauncher did not exist anywhere in
+                                 the project, so "mvnw javafx:run" failed with "Could not find or
+                                 load main class". Point it at the real launcher class. -->
+                            <mainClass>com.example.javagroupproject/Controller.Main
                             </mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
@@ -215,6 +226,14 @@
                             <noManPages>true</noManPages>
                             <stripDebug>true</stripDebug>
                             <noHeaderFiles>true</noHeaderFiles>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Auth test screens: mvn clean javafx:run@auth-test -->
+                        <id>auth-test</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/com.guessit.actualapp.test_controller.AuthDemo
+                            </mainClass>
                         </configuration>
                     </execution>
                 </executions>
