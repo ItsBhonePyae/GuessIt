@@ -50,9 +50,9 @@ public class Main extends Application {
         try {
             int major = Integer.parseInt(dot < 0 ? version : version.substring(0, dot));
             if (major > 21) {
-                throw new IllegalStateException("Unsupported JavaFX runtime " + version
-                    + ". GuessIt targets JavaFX 21; newer runtimes can leak native video"
-                    + " memory. Launch with the 'GuessIt' run configuration and JDK 24.");
+                System.err.println("[GuessIt] WARNING: JavaFX runtime " + version
+                        + " is newer than the targeted JavaFX 21. Video playback may use more"
+                        + " native memory; continuing anyway.");
             }
         } catch (NumberFormatException ignored) {
             // Some JavaFX builds do not expose a numeric version string.

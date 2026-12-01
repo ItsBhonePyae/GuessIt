@@ -73,6 +73,17 @@
             <artifactId>jbcrypt</artifactId>
             <version>0.4</version>
         </dependency>
+        <!-- Jakarta Mail (OTP / forgot-password e-mails) -->
+        <dependency>
+            <groupId>jakarta.mail</groupId>
+            <artifactId>jakarta.mail-api</artifactId>
+            <version>2.1.3</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>angus-mail</artifactId>
+            <version>2.0.3</version>
+        </dependency>
         <dependency>
             <groupId>uk.co.caprica</groupId>
             <artifactId>vlcj-javafx</artifactId>
@@ -205,6 +216,42 @@
                     <release>16</release>
                 </configuration>
             </plugin>
+            <!-- The login-test FXMLs and their stylesheet live under
+                 src/main/java, which Maven does not copy to the classpath.
+                 Copy them to /fxml and /css so controllers can load them. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-login-test-resources</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/java/local_test_files/Login_Test</directory>
+                                    <includes>
+                                        <include>*.fxml</include>
+                                    </includes>
+                                    <targetPath>fxml</targetPath>
+                                </resource>
+                                <resource>
+                                    <directory>src/main/java/CSS_Style</directory>
+                                    <includes>
+                                        <include>otp.css</include>
+                                    </includes>
+                                    <targetPath>css</targetPath>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
@@ -233,6 +280,14 @@
                         <id>auth-test</id>
                         <configuration>
                             <mainClass>com.example.javagroupproject/com.guessit.actualapp.test_controller.AuthDemo
+                            </mainClass>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Login_Test screens: .\mvnw.cmd javafx:run@login-test -->
+                        <id>login-test</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/local_test_files.Login_Test.LoginTestMain
                             </mainClass>
                         </configuration>
                     </execution>
