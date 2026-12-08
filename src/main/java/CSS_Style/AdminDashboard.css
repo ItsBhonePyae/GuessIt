@@ -1,0 +1,105 @@
+/* Main Background & Root */
+.root,
+.main-root,
+.main-content {
+    -fx-background-color: #212121;
+}
+
+/* Left Sidebar */
+.sidebar {
+    -fx-background-color: #262626;
+    -fx-border-color: #363636;
+    -fx-border-width: 0 1 0 0;
+}
+
+.brand-title {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5c26b;
+}
+
+.brand-subtitle {
+    -fx-font-size: 13px;
+    -fx-text-fill: #bdbdbd;
+}
+
+/* Separator */
+.custom-separator .line {
+    -fx-border-color: #3a3a3a;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* Buttons (#b17b30 / #f5c26b / #1c160c) */
+.button,
+.nav-button,
+.nav-button-active,
+.logout-button {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: #f5c26b;
+    -fx-border-width: 1.2;
+    -fx-text-fill: #1c160c;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 0 14;
+    -fx-cursor: hand;
+}
+
+.button:hover,
+.nav-button:hover,
+.logout-button:hover {
+    -fx-background-color: #c78b38;
+}
+
+.button:pressed,
+.nav-button:pressed,
+.logout-button:pressed {
+    -fx-background-color: #966726;
+}
+
+.nav-button-active {
+    -fx-background-color: #d19642;
+    -fx-border-color: #ffe09e;
+    -fx-text-fill: #1c160c;
+}
+
+/* Notification & Top-Right Icon Buttons */
+.notification-button,
+.icon-button {
+    -fx-background-color: #363636;
+    -fx-border-color: #f5c26b;
+    -fx-text-fill: #f5c26b;
+}
+
+.notification-button:hover,
+.icon-button:hover {
+    -fx-background-color:#363636;
+}
+
+.notification-button:pressed,
+.icon-button:pressed {
+    -fx-background-color: #966726;
+}
+
+/* Profile Card */
+.profile-card {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: #f5c26b;
+    -fx-border-width: 1.5;
+    -fx-background-radius: 50%;
+    -fx-border-radius: 50%;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 8, 0, 0, 2);
+}
+
+.profile-card:hover {
+    -fx-border-color: #ffe09e;
+    -fx-background-color: #363636;
+}
+
+/* Dynamic View Container */
+.content-stack {
+    -fx-background-color: #212121;
+}

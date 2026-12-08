@@ -1,0 +1,144 @@
+/* Main Background & Root */
+.root,
+.user-filter-root {
+    -fx-background-color: #212121;
+}
+
+/* Filter Panel */
+.filter-panel {
+    -fx-background-color: #262626;
+    -fx-border-color: #363636;
+    -fx-border-width: 1;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+    -fx-padding: 20;
+}
+
+.filter-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5f5f5;
+}
+
+.field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #dcdcdc;
+}
+
+/* TextField */
+.filter-field {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+    -fx-prompt-text-fill: #9e9e9e;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 12;
+}
+
+.filter-field:focused {
+    -fx-border-color: #f5c26b;
+}
+
+/* ComboBox */
+.filter-combo {
+    -fx-background-color: #2b2b2b;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 2 6;
+}
+
+.filter-combo:focused {
+    -fx-border-color: #f5c26b;
+}
+
+.filter-combo .list-cell {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+}
+
+.filter-combo .prompt-text {
+    -fx-fill: #9e9e9e;
+}
+
+.filter-combo .arrow,
+.filter-combo .arrow-button .arrow {
+    -fx-background-color: #f5c26b;
+}
+
+.filter-combo-popup .list-view {
+    -fx-background-color: #262626;
+    -fx-border-color: #3f3f3f;
+}
+
+.filter-combo-popup .list-cell:hover {
+    -fx-background-color: #363636;
+    -fx-text-fill: #f5c26b;
+}
+
+.filter-combo-popup .list-cell:selected {
+    -fx-background-color: #b17b30;
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+}
+
+/* DatePicker */
+.filter-date-picker {
+    -fx-background-color: #2b2b2b;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+
+.filter-date-picker:focused {
+    -fx-border-color: #f5c26b;
+}
+
+.filter-date-picker .text-field {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+    -fx-prompt-text-fill: #9e9e9e;
+}
+
+.filter-date-picker .arrow-button {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: transparent transparent transparent #3e3e3e;
+    -fx-background-radius: 0 8 8 0;
+}
+
+.filter-date-picker .arrow-button .arrow {
+    -fx-background-color: #f5c26b;
+}
+
+.filter-date-picker .date-picker-popup {
+    -fx-background-color: #262626;
+    -fx-border-color: #3f3f3f;
+}
+
+/* Buttons (#b17b30 / #f5c26b / #1c160c) */
+.button,
+.filter-button,
+.filter-action-button {
+    -fx-background-color: #b17b30;
+    -fx-border-color: #f5c26b;
+    -fx-border-width: 1.2;
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.button:hover,
+.filter-button:hover,
+.filter-action-button:hover {
+    -fx-background-color: #c78b38;
+}
+
+.button:pressed,
+.filter-button:pressed,
+.filter-action-button:pressed {
+    -fx-background-color: #966726;
+}

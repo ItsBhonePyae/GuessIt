@@ -1,0 +1,159 @@
+/* Main Background & Root */
+.root,
+.activity-log-root,
+.top-header-panel,
+.table-container,
+.footer-bar {
+    -fx-background-color: #212121;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5f5f5;
+}
+
+.field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #dcdcdc;
+}
+
+.status-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #bdbdbd;
+}
+
+/* Search Input */
+.search-field {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+    -fx-prompt-text-fill: #9e9e9e;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 12;
+}
+
+.search-field:focused {
+    -fx-border-color: #f5c26b;
+}
+
+/* ComboBox */
+.filter-combo {
+    -fx-background-color: #2b2b2b;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 2 6;
+}
+
+.filter-combo:focused {
+    -fx-border-color: #f5c26b;
+}
+
+.filter-combo .list-cell {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+}
+
+.filter-combo .prompt-text {
+    -fx-fill: #9e9e9e;
+}
+
+.filter-combo .arrow,
+.filter-combo .arrow-button .arrow {
+    -fx-background-color: #f5c26b;
+}
+
+.filter-combo-popup .list-view {
+    -fx-background-color: #262626;
+    -fx-border-color: #3f3f3f;
+}
+
+.filter-combo-popup .list-cell:hover {
+    -fx-background-color: #363636;
+    -fx-text-fill: #f5c26b;
+}
+
+.filter-combo-popup .list-cell:selected {
+    -fx-background-color: #b17b30;
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+}
+
+/* Buttons (#b17b30 / #f5c26b / #1c160c) */
+.button,
+.action-button {
+    -fx-background-color: #b17b30;
+    -fx-border-color: #f5c26b;
+    -fx-border-width: 1.2;
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.button:hover,
+.action-button:hover {
+    -fx-background-color: #c78b38;
+}
+
+.button:pressed,
+.action-button:pressed {
+    -fx-background-color: #966726;
+}
+
+/* Activity TableView */
+.activity-table {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: #3f3f3f;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+
+.activity-table .column-header-background {
+    -fx-background-color: #242424;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.activity-table .column-header,
+.activity-table .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent #383838 transparent transparent;
+}
+
+.activity-table .column-header .label {
+    -fx-text-fill:  #f5f5f5;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.activity-table .table-cell {
+    -fx-text-fill: #f0f0f0;
+    -fx-border-color: transparent #363636 #363636 transparent;
+    -fx-padding: 6 10;
+}
+
+.activity-table .table-row-cell {
+    -fx-background-color: #2e2e2e;
+}
+
+.activity-table .table-row-cell:odd {
+    -fx-background-color: #2a2a2a;
+}
+
+.activity-table .table-row-cell:hover {
+    -fx-background-color: #363636;
+}
+
+.activity-table .table-row-cell:selected {
+    -fx-background-color: #b17b30;
+}
+
+.activity-table .table-row-cell:selected .table-cell {
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+}
