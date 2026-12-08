@@ -40,7 +40,7 @@ public class LoginController implements Initializable {
     private static final String TOKEN_KEY = "rememberMeToken";
     private static final Preferences PREFS = Preferences.userNodeForPackage(LoginController.class);
 
-    DataBaseConnection db=new DataBaseConnection();
+    static DataBaseConnection db=new DataBaseConnection();
     int countDown;
     int normal_count=300;
     int otp_attempts;
@@ -220,7 +220,7 @@ public class LoginController implements Initializable {
     }
 
     /** Returns 0 when no active, unexpired, unrevoked session matches the token. */
-    private int findValidSessionUser(String rawToken) throws Exception {
+    public int findValidSessionUser(String rawToken) throws Exception {
         String sql = "select s.user_id from user_session s "
                 + "join user_tbl u on u.user_id = s.user_id "
                 + "where s.token_hash=? and s.revoked_at is null "
@@ -348,7 +348,7 @@ public class LoginController implements Initializable {
     private void enterMainMenu() {
         try {
             MainMenuController.userType="Login_user";
-            SceneManager.switchScene("/fxml/MainMenu.fxml");
+            SceneManager.switchScene("/fxml/Menu.fxml");
         } catch (IOException e) {
             showError("Could not open the main menu: " + e.getMessage());
         }
@@ -378,6 +378,11 @@ public class LoginController implements Initializable {
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /** Logout: revokes the saved session (best effort) and deletes the local token. */
+    public static void logoutRememberedSession() {
+        new LoginController().revokeRememberMeSession();
     }
 
     private static void showError(String message) {

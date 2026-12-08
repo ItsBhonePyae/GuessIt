@@ -298,7 +298,7 @@ public class OtpController implements Initializable {
                     countdownLabel.setText(String.format("%2d:%2d",countDown/60,countDown%60));
                 })
         );
-        timeline.setCycleCount(300);
+        timeline.setCycleCount(Timeline.INDEFINITE);
         timeline.play();
 
     }
