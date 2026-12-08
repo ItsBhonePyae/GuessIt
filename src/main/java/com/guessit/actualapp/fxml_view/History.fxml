@@ -13,6 +13,7 @@
 
 <BorderPane prefHeight="860.0" prefWidth="1320.0" styleClass="page"
             stylesheets="@AppTheme.css"
+            fx:controller="com.guessit.actualapp.test_controller.MenuController"
             xmlns="http://javafx.com/javafx/21"
             xmlns:fx="http://javafx.com/fxml/1">
     <top>
@@ -133,7 +134,7 @@
                                 </VBox>
                             </children>
                         </HBox>
-                        <Label styleClass="rail-logout" text="Log out"/>
+                        <Label fx:id="logoutLabel" onMouseClicked="#handleLogout" styleClass="rail-logout" text="Log out"/>
                     </children>
                 </VBox>
             </children>

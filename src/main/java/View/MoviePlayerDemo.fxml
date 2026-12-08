@@ -127,9 +127,9 @@
          <top>
             <HBox prefHeight="66.0" spacing="10.0" BorderPane.alignment="CENTER">
                <children>
-                  <Button fx:id="btnNoti" mnemonicParsing="false" onAction="#clickNoti" prefHeight="30.0" text="Noti" />
-                  <Button mnemonicParsing="false" prefHeight="30.0" text="Setting" />
-                  <Button mnemonicParsing="false" prefHeight="30.0" text="Home" />
+                  <Button fx:id="btnNoti" mnemonicParsing="false" onAction="#clickNoti" prefHeight="30.0" text="🔔" />
+                  <Button mnemonicParsing="false" prefHeight="30.0" />
+                  <Button mnemonicParsing="false" prefHeight="30.0" text="🏠" />
                </children>
                <padding>
                   <Insets top="20.0" />

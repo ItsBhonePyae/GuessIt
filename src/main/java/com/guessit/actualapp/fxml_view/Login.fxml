@@ -18,6 +18,7 @@
 
 <StackPane prefHeight="860.0" prefWidth="1320.0" styleClass="page"
            stylesheets="@AppTheme.css"
+           fx:controller="com.guessit.actualapp.test_controller.LoginController"
            xmlns="http://javafx.com/javafx/21"
            xmlns:fx="http://javafx.com/fxml/1">
     <children>
@@ -34,9 +35,6 @@
                                  styleClass="ticket-body"/>
                         <SVGPath content="M 26 18 L 409 18 L 409.25 20.54 L 409.99 22.97 L 411.19 25.22 L 412.81 27.19 L 414.78 28.81 L 417.03 30.01 L 419.46 30.75 L 422 31 L 422 605 L 419.46 605.25 L 417.03 605.99 L 414.78 607.19 L 412.81 608.81 L 411.19 610.78 L 409.99 613.03 L 409.25 615.46 L 409 618 L 26 618 L 18 608.91 L 26 599.82 L 18 590.73 L 26 581.64 L 18 572.55 L 26 563.45 L 18 554.36 L 26 545.27 L 18 536.18 L 26 527.09 L 18 518 L 26 508.91 L 18 499.82 L 26 490.73 L 18 481.64 L 26 472.55 L 18 463.45 L 26 454.36 L 18 445.27 L 26 436.18 L 18 427.09 L 26 418 L 18 408.91 L 26 399.82 L 18 390.73 L 26 381.64 L 18 372.55 L 26 363.45 L 18 354.36 L 26 345.27 L 18 336.18 L 26 327.09 L 18 318 L 26 308.91 L 18 299.82 L 26 290.73 L 18 281.64 L 26 272.55 L 18 263.45 L 26 254.36 L 18 245.27 L 26 236.18 L 18 227.09 L 26 218 L 18 208.91 L 26 199.82 L 18 190.73 L 26 181.64 L 18 172.55 L 26 163.45 L 18 154.36 L 26 145.27 L 18 136.18 L 26 127.09 L 18 118 L 26 108.91 L 18 99.82 L 26 90.73 L 18 81.64 L 26 72.55 L 18 63.45 L 26 54.36 L 18 45.27 L 26 36.18 L 18 27.09 L 26 18 Z"
                                  styleClass="ticket-stub"/>
-                        <Region layoutX="29.0" layoutY="29.0" maxHeight="583.0" maxWidth="385.0"
-                                minHeight="583.0" minWidth="385.0" prefHeight="583.0"
-                                prefWidth="385.0" styleClass="stub-dots"/>
                         <Line endX="422.0" endY="605.0" startX="422.0" startY="31.0"
                               styleClass="ticket-seam-line"/>
                     </children>
@@ -141,10 +139,11 @@
                                         <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0"/>
                                     </columnConstraints>
                                     <children>
-                                        <Label maxHeight="46.0" maxWidth="Infinity" minHeight="46.0"
+                                        <Label fx:id="signInTab" maxHeight="46.0" maxWidth="Infinity" minHeight="46.0"
                                                prefHeight="46.0" styleClass="tab-active" text="Sign In"
                                                GridPane.columnIndex="0" GridPane.hgrow="ALWAYS"/>
-                                        <Label maxHeight="46.0" maxWidth="Infinity" minHeight="46.0"
+                                        <Label fx:id="registerTab" maxHeight="46.0" maxWidth="Infinity" minHeight="46.0"
+                                               onMouseClicked="#openRegister"
                                                prefHeight="46.0" styleClass="tab" text="Register"
                                                GridPane.columnIndex="1" GridPane.hgrow="ALWAYS"/>
                                     </children>
@@ -156,7 +155,7 @@
                                     </VBox.margin>
                                     <children>
                                         <Label styleClass="field-label" text="EMAIL ADDRESS"/>
-                                        <HBox alignment="CENTER_LEFT" maxHeight="44.0" minHeight="44.0"
+                                        <HBox fx:id="identifierWrap" alignment="CENTER_LEFT" maxHeight="44.0" minHeight="44.0"
                                               prefHeight="44.0" spacing="10.0" styleClass="field-wrap">
                                             <padding>
                                                 <Insets left="13.0" right="14.0"/>
@@ -170,7 +169,8 @@
                                                                  styleClass="icon-stroke"/>
                                                     </children>
                                                 </StackPane>
-                                                <TextField maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                                <TextField fx:id="identifierField" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                                           onAction="#handleLogin"
                                                            promptText="name@cinema.com" styleClass="field-input"/>
                                             </children>
                                             <VBox.margin>
@@ -179,7 +179,7 @@
                                         </HBox>
 
                                         <Label styleClass="field-label" text="PASSWORD"/>
-                                        <HBox alignment="CENTER_LEFT" maxHeight="44.0" minHeight="44.0"
+                                        <HBox fx:id="passwordWrap" alignment="CENTER_LEFT" maxHeight="44.0" minHeight="44.0"
                                               prefHeight="44.0" spacing="10.0" styleClass="field-wrap">
                                             <padding>
                                                 <Insets left="13.0" right="14.0"/>
@@ -193,7 +193,8 @@
                                                                  styleClass="icon-stroke"/>
                                                     </children>
                                                 </StackPane>
-                                                <PasswordField maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                                <PasswordField fx:id="passwordField" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                                                               onAction="#handleLogin"
                                                                promptText="Password" styleClass="field-input"/>
                                             </children>
                                             <VBox.margin>
@@ -201,7 +202,7 @@
                                             </VBox.margin>
                                         </HBox>
 
-                                        <Label minHeight="18.0" styleClass="status" text=" ">
+                                        <Label fx:id="statusLabel" minHeight="18.0" styleClass="status" text=" ">
                                             <VBox.margin>
                                                 <Insets bottom="10.0"/>
                                             </VBox.margin>
@@ -209,7 +210,7 @@
 
                                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                                             <children>
-                                                <CheckBox mnemonicParsing="false" styleClass="remember"
+                                                <CheckBox fx:id="rememberBox" mnemonicParsing="false" styleClass="remember"
                                                           text="Remember ticket"/>
                                                 <Region HBox.hgrow="ALWAYS"/>
                                                 <Label styleClass="link-brass" text="Forgot password?"/>
@@ -219,7 +220,8 @@
                                             </VBox.margin>
                                         </HBox>
 
-                                        <Button maxWidth="Infinity" mnemonicParsing="false"
+                                        <Button fx:id="loginButton" maxWidth="Infinity" mnemonicParsing="false"
+                                                onAction="#handleLogin"
                                                 styleClass="auth-btn" text="ENTER THEATER">
                                             <graphic>
                                                 <SVGPath content="M5 12h14 M12 5l7 7-7 7" scaleX="0.58"

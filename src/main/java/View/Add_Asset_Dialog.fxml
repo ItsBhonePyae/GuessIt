@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="dialogRoot" prefHeight="720.0" prefWidth="780.0" styleClass="dialog" stylesheets="@../CSS_Style/Asset_Management.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Controller.AddAssetDialogController">
+
+    <!-- Dialog header -->
+    <HBox fx:id="headerBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="dialog-header">
+        <children>
+            <VBox spacing="3.0">
+                <children>
+                    <Label fx:id="dialogTitleLabel" styleClass="dialog-title" text="Add asset" />
+                    <Label fx:id="dialogSubtitleLabel" styleClass="muted" text="Add a movie or a song to the guessing game" />
+                </children>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="closeButton" onAction="#onClose" styleClass="row-action" text="✕" />
+        </children>
+    </HBox>
+
+    <!-- Scrollable form body -->
+    <ScrollPane fx:id="formScroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="dialog-scroll" VBox.vgrow="ALWAYS">
+        <content>
+            <VBox spacing="18.0" styleClass="dialog-body">
+                <children>
+
+                    <!-- Type + title -->
+                    <HBox alignment="BOTTOM_LEFT" spacing="18.0">
+                        <children>
+                            <VBox spacing="6.0">
+                                <children>
+                                    <Label styleClass="field-label" text="Content type" />
+                                    <HBox spacing="0.0" styleClass="segmented">
+                                        <children>
+                                            <ToggleButton fx:id="movieToggle" onAction="#onMovieSelected" selected="true" styleClass="seg-left" text="Movie" />
+                                            <ToggleButton fx:id="songToggle" onAction="#onSongSelected" styleClass="seg-right" text="Song" />
+                                        </children>
+                                    </HBox>
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                <children>
+                                    <Label styleClass="field-label" text="Title" />
+                                    <TextField fx:id="titleField" promptText="e.g. The Lord of the Rings" styleClass="field" />
+                                </children>
+                            </VBox>
+                        </children>
+                    </HBox>
+
+                    <!-- Category / genre / status -->
+                    <GridPane hgap="18.0" vgap="14.0">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="50.0" />
+                            <ColumnConstraints percentWidth="50.0" />
+                        </columnConstraints>
+                        <children>
+                            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <children>
+                                    <Label styleClass="field-label" text="Category" />
+                                    <ComboBox fx:id="categoryBox" maxWidth="Infinity" styleClass="field" />
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <children>
+                                    <Label styleClass="field-label" text="Genre (optional)" />
+                                    <ComboBox fx:id="genreBox" editable="true" maxWidth="Infinity" promptText="e.g. Fantasy" styleClass="field" />
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="2">
+                                <children>
+                                    <Label styleClass="field-label" text="Status" />
+                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active — available in the guessing game" />
+                                </children>
+                            </VBox>
+                        </children>
+                    </GridPane>
+
+                    <!-- Hints -->
+                    <VBox spacing="8.0">
+                        <children>
+                            <Label styleClass="group-title" text="Hints" />
+                            <Label styleClass="muted" text="Shown to the player from easiest to hardest. Leave a hint blank to skip it." wrapText="true" />
+                            <TextField fx:id="hint1Field" promptText="Hint 1 (easiest)" styleClass="field" />
+                            <TextField fx:id="hint2Field" promptText="Hint 2" styleClass="field" />
+                            <TextField fx:id="hint3Field" promptText="Hint 3 (hardest)" styleClass="field" />
+                        </children>
+                    </VBox>
+
+                    <!-- Scenes / audio -->
+                    <VBox spacing="10.0">
+                        <children>
+                            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                <children>
+                                    <Label fx:id="scenesTitleLabel" styleClass="group-title" text="Scenes" />
+                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips — duration is read from the file." wrapText="true" />
+                                </children>
+                            </HBox>
+
+                            <HBox fx:id="scene1Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                <children>
+                                    <Label styleClass="scene-index" text="1" />
+                                    <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                        <children>
+                                            <Label fx:id="scene1NameLabel" styleClass="scene-name" text="No file selected" />
+                                            <Label fx:id="scene1MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                        </children>
+                                    </VBox>
+                                    <ComboBox fx:id="scene1DifficultyBox" prefWidth="120.0" styleClass="field" />
+                                    <Button fx:id="scene1BrowseButton" onAction="#onBrowse1" styleClass="secondary-button" text="Choose file" />
+                                </children>
+                            </HBox>
+
+                            <HBox fx:id="scene2Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                <children>
+                                    <Label styleClass="scene-index" text="2" />
+                                    <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                        <children>
+                                            <Label fx:id="scene2NameLabel" styleClass="scene-name" text="No file selected" />
+                                            <Label fx:id="scene2MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                        </children>
+                                    </VBox>
+                                    <ComboBox fx:id="scene2DifficultyBox" prefWidth="120.0" styleClass="field" />
+                                    <Button fx:id="scene2BrowseButton" onAction="#onBrowse2" styleClass="secondary-button" text="Choose file" />
+                                </children>
+                            </HBox>
+
+                            <HBox fx:id="scene3Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                <children>
+                                    <Label styleClass="scene-index" text="3" />
+                                    <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                        <children>
+                                            <Label fx:id="scene3NameLabel" styleClass="scene-name" text="No file selected" />
+                                            <Label fx:id="scene3MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                        </children>
+                                    </VBox>
+                                    <ComboBox fx:id="scene3DifficultyBox" prefWidth="120.0" styleClass="field" />
+                                    <Button fx:id="scene3BrowseButton" onAction="#onBrowse3" styleClass="secondary-button" text="Choose file" />
+                                </children>
+                            </HBox>
+                        </children>
+                    </VBox>
+
+                </children>
+            </VBox>
+        </content>
+    </ScrollPane>
+
+    <!-- Footer -->
+    <HBox alignment="CENTER_RIGHT" spacing="12.0" styleClass="dialog-footer">
+        <children>
+            <Label fx:id="errorLabel" maxWidth="400.0" styleClass="error-text" wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" onAction="#onClose" styleClass="secondary-button" text="Cancel" />
+            <Button fx:id="saveButton" onAction="#onSave" styleClass="primary-button" text="Save asset" />
+        </children>
+    </HBox>
+</VBox>
