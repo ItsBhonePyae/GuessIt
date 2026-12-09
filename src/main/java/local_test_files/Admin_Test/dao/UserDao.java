@@ -1,0 +1,192 @@
+package local_test_files.Admin_Test.dao;
+
+import com.guessit.actualapp.util.DBUtil;
+import local_test_files.Admin_Test.model.UserRow;
+import org.mindrot.jbcrypt.BCrypt;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** All user_tbl operations used by the admin console. Controllers never build SQL. */
+public final class UserDao {
+
+    private UserDao() {
+    }
+
+    public static List<UserRow> list(String search, String role, String status)
+            throws SQLException {
+        StringBuilder sql = new StringBuilder("""
+                SELECT u.user_id, u.username, u.email, r.role_name, u.user_status,
+                       u.last_login_at, u.created_at, u.updated_at
+                  FROM user_tbl u
+                  JOIN role r ON r.role_id = u.role_id
+                 WHERE 1 = 1
+                """);
+        if (has(search)) {
+            sql.append(" AND (u.username LIKE ? OR u.email LIKE ?)");
+        }
+        if (has(role) && !"All roles".equals(role)) {
+            sql.append(" AND r.role_name = ?");
+        }
+        if (has(status) && !"All statuses".equals(status)) {
+            sql.append(" AND u.user_status = ?");
+        }
+        sql.append(" ORDER BY u.user_id");
+
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            int i = 1;
+            if (has(search)) {
+                String like = "%" + search.trim() + "%";
+                ps.setString(i++, like);
+                ps.setString(i++, like);
+            }
+            if (has(role) && !"All roles".equals(role)) {
+                ps.setString(i++, role);
+            }
+            if (has(status) && !"All statuses".equals(status)) {
+                ps.setString(i++, status);
+            }
+            List<UserRow> rows = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new UserRow(
+                            rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                            rs.getString(5), LogDao.text(rs.getTimestamp(6)),
+                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8))));
+                }
+            }
+            return rows;
+        }
+    }
+
+    public static List<String> roles() throws SQLException {
+        List<String> values = new ArrayList<>();
+        values.add("All roles");
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT role_name FROM role ORDER BY role_id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                values.add(rs.getString(1));
+            }
+        }
+        return values;
+    }
+
+    public static List<String> rolesSafe() {
+        try {
+            return roles();
+        } catch (SQLException e) {
+            return List.of("All roles", "player", "admin");
+        }
+    }
+
+    public static List<String> statuses() {
+        return List.of("All statuses", "pending", "active", "suspended", "banned", "deleted");
+    }
+
+    public static boolean setStatus(int userId, String status, int adminId, String username)
+            throws SQLException {
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE user_tbl SET user_status = ?, updated_at = NOW() WHERE user_id = ?")) {
+            ps.setString(1, status);
+            ps.setInt(2, userId);
+            int changed = ps.executeUpdate();
+            if (changed > 0) {
+                LogDao.insert(adminId, "status_change", "user",
+                        "User #" + userId + " (" + username + ") set to " + status);
+                String activity = "suspended".equals(status) || "banned".equals(status)
+                        || "deleted".equals(status) ? "account_locked" : "account_unlocked";
+                LogDao.insertActivity(userId, activity, "Changed by admin #" + adminId);
+            }
+            return changed > 0;
+        }
+    }
+
+    public static boolean setRole(int userId, String roleName, int adminId, String username)
+            throws SQLException {
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE user_tbl SET role_id = (SELECT role_id FROM role WHERE role_name = ?), "
+                             + "updated_at = NOW() WHERE user_id = ?")) {
+            ps.setString(1, roleName);
+            ps.setInt(2, userId);
+            int changed = ps.executeUpdate();
+            if (changed > 0) {
+                LogDao.insert(adminId, "role_change", "user",
+                        "User #" + userId + " (" + username + ") role set to " + roleName);
+            }
+            return changed > 0;
+        }
+    }
+
+    public static boolean unlock(int userId, int adminId, String username) throws SQLException {
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE user_tbl SET failed_login_attempts = 0, locked_until = NULL, "
+                             + "user_status = 'active', updated_at = NOW() WHERE user_id = ?")) {
+            ps.setInt(1, userId);
+            int changed = ps.executeUpdate();
+            if (changed > 0) {
+                LogDao.insert(adminId, "account_unlocked", "user",
+                        "Unlocked user #" + userId + " (" + username + ")");
+                LogDao.insertActivity(userId, "account_unlocked", "Unlocked by admin #" + adminId);
+            }
+            return changed > 0;
+        }
+    }
+
+    public static boolean resetPassword(int userId, String newPlain, int adminId, String username)
+            throws SQLException {
+        String hash = BCrypt.hashpw(newPlain, BCrypt.gensalt(10));
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE user_tbl SET password_hash = ?, password_changed_at = NOW(), "
+                             + "failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() "
+                             + "WHERE user_id = ?")) {
+            ps.setString(1, hash);
+            ps.setInt(2, userId);
+            int changed = ps.executeUpdate();
+            if (changed > 0) {
+                LogDao.insert(adminId, "password_reset", "user",
+                        "Password reset for user #" + userId + " (" + username + ")");
+                LogDao.insertActivity(userId, "password_changed", "Reset by admin #" + adminId);
+            }
+            return changed > 0;
+        }
+    }
+
+    public static boolean create(String username, String email, String plain, String roleName,
+                                 int adminId) throws SQLException {
+        String hash = BCrypt.hashpw(plain, BCrypt.gensalt(10));
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     INSERT INTO user_tbl
+                         (username, email, password_hash, role_id, user_status,
+                          email_verified_at, created_at, updated_at)
+                     VALUES (?, ?, ?, (SELECT role_id FROM role WHERE role_name = ?),
+                             'active', NOW(), NOW(), NOW())
+                     """)) {
+            ps.setString(1, username);
+            ps.setString(2, email);
+            ps.setString(3, hash);
+            ps.setString(4, roleName);
+            int changed = ps.executeUpdate();
+            if (changed > 0) {
+                LogDao.insert(adminId, "user_created", "user",
+                        "Created " + username + " (" + email + ") as " + roleName);
+            }
+            return changed > 0;
+        }
+    }
+
+    private static boolean has(String value) {
+        return value != null && !value.isBlank();
+    }
+}

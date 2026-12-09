@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.geometry.Pos?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.SVGPath?>
+
+<StackPane prefHeight="860.0" prefWidth="1320.0" styleClass="root"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.controller.MainMenuController">
+    <children>
+        <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+                styleClass="imgBackground" />
+        <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+                styleClass="menu-photo-shade" />
+        <BorderPane styleClass="menu-frame">
+            <top>
+                <HBox alignment="CENTER_LEFT" prefHeight="54.0" spacing="14.0"
+                      styleClass="menu-header">
+                    <padding>
+                        <Insets left="32.0" right="32.0" />
+                    </padding>
+                    <children>
+                        <HBox alignment="CENTER_LEFT" spacing="5.0">
+                            <children>
+                                <Circle radius="3.0" styleClass="menu-brand-dot" />
+                                <Label fx:id="lblLogo" styleClass="menu-brand" text="GuessIt" />
+                            </children>
+                        </HBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <HBox alignment="CENTER" spacing="8.0">
+                            <children>
+                                <Button fx:id="btnAccount" contentDisplay="LEFT" mnemonicParsing="false"
+                                        onAction="#viewProfile" styleClass="menu-action" text="Account">
+                                    <graphic>
+                                        <SVGPath content="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"
+                                                 styleClass="menu-action-icon" />
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="btnSetting" contentDisplay="LEFT" mnemonicParsing="false"
+                                        onAction="#viewSetting" styleClass="menu-action" text="Settings">
+                                    <graphic>
+                                        <SVGPath content="M19.4 13a7.8 7.8 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3h-4l-.4 3a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.8 7.8 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 3h4l.4-3a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"
+                                                 styleClass="menu-action-icon" />
+                                    </graphic>
+                                </Button>
+                            </children>
+                        </HBox>
+                    </children>
+                </HBox>
+            </top>
+            <center>
+                <VBox alignment="CENTER" spacing="18.0" styleClass="menu-hero">
+                    <children>
+                        <Label fx:id="lblDescription" styleClass="menu-kicker"
+                               text="The Ultimate guessing Game" />
+                        <VBox alignment="CENTER" spacing="0.0">
+                            <children>
+                                <Label fx:id="lblMainHeadLine" styleClass="menu-headline"
+                                       text="Think You know It All?" />
+                                <Label fx:id="lblSubHeadline" styleClass="menu-headline"
+                                       text="Prove It" />
+                            </children>
+                        </VBox>
+                        <Label fx:id="lblContent" styleClass="menu-copy"
+                               text="Movie, Songs And Celebrity" />
+                        <Button fx:id="btnPlay" contentDisplay="LEFT" mnemonicParsing="false"
+                                onAction="#goToGameSelection" styleClass="menu-play-button"
+                                text="Start Playing">
+                            <graphic>
+                                <SVGPath content="M3 5h18v14H3zM3 9h18M7 5l3 4m3-4 3 4m3-4-3 4"
+                                         styleClass="menu-play-icon" />
+                            </graphic>
+                            <VBox.margin>
+                                <Insets top="1.0" />
+                            </VBox.margin>
+                        </Button>
+                    </children>
+                </VBox>
+            </center>
+            <bottom>
+                <HBox alignment="CENTER" prefHeight="40.0" styleClass="menu-footer">
+                    <children>
+                        <Label fx:id="lblFooterInfo" styleClass="menu-footer-label"
+                               text="© All rights reserved to Group1" />
+                    </children>
+                </HBox>
+            </bottom>
+        </BorderPane>
+    </children>
+</StackPane>

@@ -1,0 +1,175 @@
+package MainApp.controller;
+
+import MainApp.dao.AuthDao;
+import MainApp.model.User;
+import MainApp.util.Anim;
+import MainApp.util.AuthDialogs;
+import MainApp.util.GoogleAuthService;
+import MainApp.util.Navigator;
+import MainApp.util.Session;
+import javafx.event.ActionEvent;
+import javafx.fxml.FXML;
+import javafx.concurrent.Task;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
+
+/** Login page — logic ported from local_test_files/Login_Test. */
+public class LoginController {
+
+    @FXML private Label signInTab;
+    @FXML private Label registerTab;
+    @FXML private HBox identifierWrap;
+    @FXML private TextField identifierField;
+    @FXML private HBox passwordWrap;
+    @FXML private PasswordField passwordField;
+    @FXML private Label statusLabel;
+    @FXML private CheckBox rememberBox;
+    @FXML private Button loginButton;
+    @FXML private Button googleButton;
+
+    @FXML
+    void handleLogin(ActionEvent event) {
+        String identifier = identifierField.getText() == null
+                ? "" : identifierField.getText().trim();
+        String password = passwordField.getText() == null ? "" : passwordField.getText();
+        if (identifier.isBlank()) {
+            statusLabel.setText("Enter your e-mail or username.");
+            Anim.pulse(identifierWrap);
+            return;
+        }
+        if (password.isEmpty()) {
+            statusLabel.setText("Enter your password.");
+            Anim.pulse(passwordWrap);
+            return;
+        }
+        try {
+            User user = AuthDao.login(identifier, password);
+            if (user == null) {
+                statusLabel.setText("Wrong e-mail or password.");
+                Anim.pulse(passwordWrap);
+                return;
+            }
+            finishAuthentication(user, rememberBox.isSelected());
+        } catch (Exception e) {
+            statusLabel.setText(e.getMessage() == null
+                    ? "Could not sign in. Please try again." : e.getMessage());
+        }
+    }
+
+    @FXML
+    void googleSignIn(ActionEvent event) {
+        googleButton.setDisable(true);
+        loginButton.setDisable(true);
+        statusLabel.setText("Opening Google sign-in in your browser…");
+        Task<User> signIn = new Task<>() {
+            @Override
+            protected User call() throws Exception {
+                return GoogleAuthService.signIn();
+            }
+        };
+        signIn.setOnSucceeded(done -> {
+            googleButton.setDisable(false);
+            loginButton.setDisable(false);
+            finishAuthentication(signIn.getValue(), rememberBox.isSelected());
+        });
+        signIn.setOnFailed(failed -> {
+            googleButton.setDisable(false);
+            loginButton.setDisable(false);
+            Throwable cause = signIn.getException();
+            statusLabel.setText(cause == null || cause.getMessage() == null
+                    ? "Google sign-in could not be completed." : cause.getMessage());
+        });
+        Thread worker = new Thread(signIn, "guessit-google-sign-in");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void finishAuthentication(User pendingUser, boolean remember) {
+        try {
+            User user = pendingUser;
+            if ("pending".equals(user.status())) {
+                if (!EmailVerificationController.show(
+                        user, "email_verify", user.email(), false)) {
+                    statusLabel.setText("Verify your email to activate this account.");
+                    return;
+                }
+                AuthDao.verifyEmail(user.id());
+                user = new User(user.id(), user.username(), user.email(), "active",
+                        user.role(), user.level(), user.totalExp(), user.twoFactorEnabled());
+            }
+            if (!"active".equals(user.status())) {
+                statusLabel.setText("This account is not active.");
+                return;
+            }
+            if (user.twoFactorEnabled()
+                    && !EmailVerificationController.show(user, "two_factor")) {
+                statusLabel.setText("Two-step verification is required to sign in.");
+                return;
+            }
+
+            AuthDao.completeLogin(user);
+            if (remember && !user.twoFactorEnabled()) {
+                try {
+                    AuthDao.saveRememberToken(user.id());
+                } catch (Exception e) {
+                    AuthDialogs.showError("Remember me",
+                            "You are signed in, but this device could not be remembered.");
+                }
+            } else {
+                AuthDao.revokeRememberToken();
+            }
+            Session.signIn(user);
+            statusLabel.setText("Welcome, " + user.username() + "!");
+            Navigator.clear("menu");
+            Navigator.go("menu");
+        } catch (Exception e) {
+            statusLabel.setText(e.getMessage() == null
+                    ? "Could not complete sign-in. Please try again." : e.getMessage());
+        }
+    }
+
+    @FXML
+    void openRegister(MouseEvent event) {
+        Navigator.go("register");
+    }
+
+    @FXML
+    void forgotPassword(MouseEvent event) {
+        String email = ForgotPasswordEmailDialog.show();
+        if (email == null) {
+            return;
+        }
+        email = email.trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            User account = AuthDao.activeAccount(email);
+            if (account == null) {
+                AuthDialogs.showInfo("Reset password",
+                        "If an active account uses that email, a reset code will be sent.");
+                return;
+            }
+            AuthDao.activity(account.id(), "password_reset_requested", null);
+            if (!EmailVerificationController.show(account, "password_reset")) {
+                return;
+            }
+            if (PasswordResetDialog.show(account)) {
+                statusLabel.setText("Password updated. You can sign in now.");
+            }
+        } catch (Exception e) {
+            AuthDialogs.showError("Reset password", e.getMessage() == null
+                    ? "Could not reset the password. Please try again." : e.getMessage());
+        }
+    }
+
+    @FXML
+    void guestPlay(ActionEvent event) {
+        Session.asGuest();
+        Navigator.clear("menu");
+        Navigator.go("menu");
+    }
+
+}

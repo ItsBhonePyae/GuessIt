@@ -18,6 +18,9 @@ module com.example.javagroupproject {
     requires javafx.media;
     requires com.sun.jna;
     requires java.sql;
+    requires java.desktop;
+    requires java.net.http;
+    requires jdk.httpserver;
     requires atlantafx.base;
     requires animatefx;
     requires java.keyring;
@@ -33,6 +36,12 @@ module com.example.javagroupproject {
     opens Controller to javafx.graphics, javafx.fxml;
     opens local_test_files to javafx.graphics, javafx.fxml;
     opens local_test_files.Login_Test to javafx.graphics, javafx.fxml;
+    opens MainApp to javafx.graphics;
+    opens MainApp.app to javafx.graphics;
+    opens MainApp.controller to javafx.graphics, javafx.fxml;
+
+    opens local_test_files.Admin_Test.app to javafx.graphics;
+    opens local_test_files.Admin_Test.controller to javafx.graphics, javafx.fxml;
     opens com.guessit.actualapp to javafx.graphics;
     opens com.guessit.actualapp.test_controller to javafx.graphics, javafx.fxml;
     opens com.guessit.actualapp.view to javafx.fxml;

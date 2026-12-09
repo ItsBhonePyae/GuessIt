@@ -1,0 +1,190 @@
+.page.menu-page {
+    -fx-background-color: #212121;
+}
+
+.header-bar {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: transparent transparent #333333 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 15 30 15 24;
+}
+
+.film-badge {
+    -fx-background-color: #c6a15b;
+    -fx-background-radius: 10;
+}
+
+.film-badge-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #17130d;
+    -fx-stroke-width: 0.95;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.header-brand {
+    -fx-font-size: 19px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #ececec;
+}
+
+.header-brand-sub {
+    -fx-font-size: 10px;
+    -fx-text-fill: #9a9a9a;
+}
+
+.header-note {
+    -fx-font-size: 12px;
+    -fx-text-fill: #bdbdbd;
+}
+
+.ghost-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: #4a4a4a;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-text-fill: #eeeeee;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-padding: 10 18;
+    -fx-cursor: hand;
+}
+
+.ghost-btn:hover {
+    -fx-background-color: rgba(198, 161, 91, 0.10);
+    -fx-border-color: rgba(198, 161, 91, 0.60);
+    -fx-text-fill: #ffffff;
+}
+
+.ghost-btn:pressed { -fx-background-color: rgba(198, 161, 91, 0.20); }
+.ghost-btn:disabled { -fx-opacity: 0.40; }
+
+.menu-intro { -fx-padding: 24 140 6 140; }
+
+.section-heading {
+    -fx-font-size: 26px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #ececec;
+}
+
+.menu-hint { -fx-font-size: 13px; -fx-text-fill: #9a9a9a; }
+
+.menu-scroll,
+.menu-scroll:focused,
+.menu-scroll > .viewport {
+    -fx-background: transparent;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.menu-row { -fx-padding: 14 140 36 140; }
+
+.game-card, .game-card-movie, .game-card-song, .game-card-celebrity {
+    -fx-background-radius: 18;
+    -fx-pref-width: 1000px;
+    -fx-pref-height: 540px;
+    -fx-cursor: hand;
+}
+
+.game-card-movie { -fx-background-color: #35211f; }
+.game-card-song { -fx-background-color: #302a20; }
+.game-card-celebrity { -fx-background-color: #30242a; }
+
+.card-border {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+}
+
+.game-card-movie:hover > .card-border {
+    -fx-border-color: rgba(198, 161, 91, 0.85);
+}
+
+.game-card-song:hover > .card-border,
+.game-card-celebrity:hover > .card-border {
+    -fx-border-color: rgba(255, 255, 255, 0.34);
+}
+
+.game-card-movie:focused > .card-border,
+.game-card-song:focused > .card-border,
+.game-card-celebrity:focused > .card-border {
+    -fx-border-color: #c6a15b;
+}
+
+.card-fade {
+    -fx-border-radius: 18;
+    -fx-background-radius: 18;
+    -fx-background-color: linear-gradient(to right,
+            rgba(20, 20, 20, 0.95) 0%,
+            rgba(20, 20, 20, 0.74) 55%,
+            rgba(53, 33, 31, 0.22) 100%);
+}
+
+.card-fade-song {
+    -fx-background-radius: 18;
+    -fx-background-color: linear-gradient(to right,
+            rgba(20, 20, 20, 0.95) 0%,
+            rgba(20, 20, 20, 0.74) 55%,
+            rgba(48, 42, 32, 0.22) 100%);
+}
+
+.card-fade-celebrity {
+    -fx-background-radius: 18;
+    -fx-background-color: linear-gradient(to right,
+            rgba(20, 20, 20, 0.95) 0%,
+            rgba(20, 20, 20, 0.74) 55%,
+            rgba(48, 36, 42, 0.22) 100%);
+}
+
+.menu-availability {
+    -fx-font-size: 10px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #c9c9c9;
+    -fx-padding: 4 11;
+    -fx-background-color: rgba(0, 0, 0, 0.38);
+    -fx-background-radius: 99;
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+    -fx-border-radius: 99;
+    -fx-border-width: 1;
+}
+
+.menu-availability-live {
+    -fx-text-fill: #d8b878;
+    -fx-background-color: rgba(198, 161, 91, 0.14);
+    -fx-border-color: rgba(198, 161, 91, 0.55);
+}
+
+.icon-box {
+    -fx-background-color: rgba(0, 0, 0, 0.30);
+    -fx-background-radius: 8;
+    -fx-border-color: rgba(255, 255, 255, 0.16);
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+}
+
+.menu-title {
+    -fx-font-size: 40px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #ffffff;
+}
+
+.menu-tagline {
+    -fx-font-size: 15px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #d0d0d0;
+}
+
+.menu-copy { -fx-font-size: 13px; -fx-text-fill: #c4c4c4; }
+.menu-details { -fx-font-size: 12px; -fx-line-spacing: 2px; -fx-text-fill: #9e9e9e; }
+.menu-open { -fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #c6a15b; }
+.menu-soon { -fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #9a9a9a; }
+
+.dot {
+    -fx-background-radius: 99;
+    -fx-min-height: 6;
+    -fx-pref-height: 6;
+    -fx-max-height: 6;
+}

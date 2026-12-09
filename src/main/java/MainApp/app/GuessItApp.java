@@ -1,0 +1,57 @@
+package MainApp.app;
+
+import MainApp.dao.AuthDao;
+import MainApp.model.User;
+import MainApp.util.AuthDialogs;
+import MainApp.util.Navigator;
+import MainApp.util.Session;
+import javafx.application.Application;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.stage.Stage;
+
+/** Entry point: remembers the signed-in user, then opens login or the main menu. */
+public class GuessItApp extends Application {
+
+    @Override
+    public void start(Stage stage) {
+        Navigator.bind(stage);
+        stage.setTitle("GuessIt");
+        stage.setResizable(true);
+        stage.setMinWidth(960);
+        stage.setMinHeight(720);
+
+        User remembered = null;
+        String rememberError = null;
+        try {
+            remembered = AuthDao.loginFromToken();
+        } catch (IllegalStateException e) {
+            rememberError = "Could not restore the remembered session. Sign in again.";
+        }
+        if (remembered != null) {
+            Session.signIn(remembered);
+            Navigator.go("menu");
+        } else {
+            Navigator.go("login");
+        }
+        Scene scene = stage.getScene();
+        if (scene != null) {
+            scene.getAccelerators().put(
+                    new KeyCodeCombination(KeyCode.F11),
+                    () -> stage.setFullScreen(!stage.isFullScreen()));
+            scene.getAccelerators().put(
+                    new KeyCodeCombination(KeyCode.ENTER, KeyCombination.ALT_DOWN),
+                    () -> stage.setFullScreen(!stage.isFullScreen()));
+        }
+        stage.show();
+        if (rememberError != null) {
+            AuthDialogs.showError("Remember me", rememberError);
+        }
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}

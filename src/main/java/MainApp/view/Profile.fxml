@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.geometry.Pos?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:controller="MainApp.controller.ProfileController"
+           prefHeight="560.0" prefWidth="620.0" styleClass="profile-modal-root"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+    <children>
+        <VBox maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
+            <padding>
+                <Insets bottom="28.0" left="32.0" right="32.0" top="28.0" />
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="15.0">
+                    <children>
+                        <StackPane minHeight="58.0" minWidth="58.0" styleClass="profile-avatar">
+                            <children>
+                                <Label fx:id="avatarLetter" styleClass="profile-avatar-letter"
+                                       text="G" />
+                            </children>
+                        </StackPane>
+                        <VBox spacing="4.0">
+                            <children>
+                                <Label styleClass="profile-title" text="Your profile" />
+                                <Label styleClass="profile-subtitle"
+                                       text="Manage your GuessIt account details." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button mnemonicParsing="false" onAction="#onCancel"
+                                styleClass="profile-close" text="×" />
+                    </children>
+                </HBox>
+
+                <Separator />
+
+                <VBox spacing="8.0">
+                    <children>
+                        <Label styleClass="profile-section-title" text="ACCOUNT DETAILS" />
+                        <Label styleClass="profile-field-label" text="Username" />
+                        <TextField fx:id="usernameField" styleClass="profile-field"
+                                   promptText="Username" />
+                        <Label styleClass="profile-field-label" text="E-mail address" />
+                        <TextField fx:id="emailField" styleClass="profile-field"
+                                   promptText="name@example.com" />
+                        <Label styleClass="profile-help"
+                               text="A new e-mail address must be verified before it is saved."
+                               wrapText="true" />
+                    </children>
+                </VBox>
+
+                <VBox spacing="10.0">
+                    <children>
+                        <Label styleClass="profile-section-title" text="ACCOUNT INFORMATION" />
+                        <GridPane hgap="12.0" vgap="10.0" styleClass="profile-info-grid">
+                            <columnConstraints>
+                                <ColumnConstraints hgrow="ALWAYS" />
+                                <ColumnConstraints halignment="RIGHT" hgrow="ALWAYS" />
+                            </columnConstraints>
+                            <children>
+                                <Label styleClass="profile-info-key" text="Status"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                                <Label fx:id="statusLabel" styleClass="profile-info-value"
+                                       text="Active" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                                <Label styleClass="profile-info-key" text="Role"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                                <Label fx:id="roleLabel" styleClass="profile-info-value"
+                                       text="Player" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                <Label styleClass="profile-info-key" text="Level"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                                <Label fx:id="levelLabel" styleClass="profile-info-value"
+                                       text="1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                <Label styleClass="profile-info-key" text="Total EXP"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                                <Label fx:id="expLabel" styleClass="profile-info-value"
+                                       text="0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                            </children>
+                        </GridPane>
+                    </children>
+                </VBox>
+
+                <Label fx:id="errorLabel" minHeight="18.0" styleClass="profile-error"
+                       wrapText="true" />
+
+                <HBox alignment="CENTER_RIGHT" spacing="10.0">
+                    <children>
+                        <Button mnemonicParsing="false" onAction="#onCancel"
+                                styleClass="profile-secondary-button" text="Cancel" />
+                        <Button mnemonicParsing="false" onAction="#onSave"
+                                styleClass="profile-save-button" text="Save changes" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</StackPane>

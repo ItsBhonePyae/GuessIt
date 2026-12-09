@@ -250,6 +250,56 @@
                             </resources>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>copy-main-app-resources</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/fxml/MainApp</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/java/MainApp/view</directory>
+                                    <includes>
+                                        <include>*.fxml</include>
+                                        <include>*.css</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>src/main/java/CSS_Style</directory>
+                                    <includes>
+                                        <include>MoviePlay.css</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>copy-admin-test-resources</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/fxml/admin</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/java/local_test_files/Admin_Test/view</directory>
+                                    <includes>
+                                        <include>*.fxml</include>
+                                        <include>*.css</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>src/main/java/CSS_Style</directory>
+                                    <includes>
+                                        <include>Asset_Management.css</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
@@ -288,6 +338,22 @@
                         <id>login-test</id>
                         <configuration>
                             <mainClass>com.example.javagroupproject/local_test_files.Login_Test.LoginTestMain
+                            </mainClass>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Full app: .\mvnw.cmd javafx:run@main-app -->
+                        <id>main-app</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/MainApp.Main
+                            </mainClass>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Admin console: .\mvnw.cmd javafx:run@admin-test -->
+                        <id>admin-test</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/local_test_files.Admin_Test.Main
                             </mainClass>
                         </configuration>
                     </execution>

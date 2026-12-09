@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane prefHeight="410.0" prefWidth="520.0" styleClass="otp-modal-root"
+           stylesheets="@AppTheme.css"
+           fx:controller="MainApp.controller.EmailVerificationController"
+           xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1">
+    <children>
+        <VBox alignment="CENTER_LEFT" maxHeight="394.0" maxWidth="496.0"
+              prefHeight="394.0" prefWidth="496.0" spacing="12.0"
+              styleClass="otp-modal-card">
+            <padding>
+                <Insets bottom="22.0" left="24.0" right="24.0" top="22.0"/>
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <Label fx:id="titleLabel" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                               styleClass="otp-modal-title" text="ENTER YOUR TICKET CODE"/>
+                        <Label fx:id="timerLabel" styleClass="otp-timer" text="01:00"/>
+                        <Button fx:id="closeButton" onAction="#cancelVerification"
+                                styleClass="otp-close-button" text="X"/>
+                    </children>
+                </HBox>
+
+                <HBox alignment="CENTER_LEFT" spacing="4.0">
+                    <children>
+                        <Label fx:id="instructionLabel" styleClass="otp-modal-copy"
+                               text="We sent a 6-digit screening code to"/>
+                        <Label fx:id="emailLabel" styleClass="otp-modal-email"/>
+                    </children>
+                </HBox>
+
+                <VBox alignment="CENTER" spacing="11.0" styleClass="otp-filmstrip">
+                    <padding>
+                        <Insets bottom="9.0" left="12.0" right="12.0" top="9.0"/>
+                    </padding>
+                    <children>
+                        <HBox fx:id="topPerforations" alignment="CENTER" spacing="7.0"/>
+                        <HBox alignment="CENTER" spacing="7.0">
+                            <children>
+                                <TextField fx:id="digit1" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                                <TextField fx:id="digit2" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                                <TextField fx:id="digit3" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                                <TextField fx:id="digit4" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                                <TextField fx:id="digit5" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                                <TextField fx:id="digit6" onKeyPressed="#handleDigitKeyPressed"
+                                           styleClass="otp-digit"/>
+                            </children>
+                        </HBox>
+                        <HBox fx:id="bottomPerforations" alignment="CENTER" spacing="7.0"/>
+                    </children>
+                </VBox>
+
+                <Label fx:id="statusLabel" maxWidth="Infinity" minHeight="20.0"
+                       styleClass="otp-modal-status"
+                       text="Type or paste your 6-digit filmstrip code."/>
+
+                <HBox alignment="CENTER" spacing="10.0">
+                    <children>
+                        <Button fx:id="verifyButton" defaultButton="true" maxWidth="Infinity"
+                                onAction="#verifyCode" styleClass="otp-verify-button"
+                                text="▶  VERIFY &amp; PLAY" HBox.hgrow="ALWAYS"
+                                prefWidth="252.0"/>
+                        <Button fx:id="resendButton" maxWidth="Infinity"
+                                onAction="#resendCode" styleClass="otp-resend-button"
+                                text="↻  RESEND" prefWidth="174.0"/>
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</StackPane>
