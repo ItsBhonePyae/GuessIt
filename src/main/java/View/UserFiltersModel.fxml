@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox prefHeight="484.0" prefWidth="801.0" spacing="14.0" styleClass="user-filter-root" stylesheets="@../CSS_Style/UserFilter.css" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1">
+    <padding>
+        <Insets bottom="16.0" left="16.0" right="16.0" top="16.0" />
+    </padding>
+
+    <VBox prefHeight="456.0" prefWidth="862.0" spacing="14.0" styleClass="filter-panel">
+
+        <!-- Header -->
+        <Label styleClass="filter-title" text="User Filter" />
+
+        <!-- Search User -->
+        <VBox spacing="6.0">
+            <Label styleClass="field-label" text="Search User" />
+            <TextField fx:id="searchUserField" maxWidth="Infinity" promptText="Enter username or email" styleClass="filter-field" />
+        </VBox>
+
+        <!-- Status, Role, Registered From & To -->
+        <GridPane hgap="16.0" vgap="12.0">
+            <columnConstraints>
+                <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+            </columnConstraints>
+            <rowConstraints>
+                <RowConstraints vgrow="SOMETIMES" />
+                <RowConstraints vgrow="SOMETIMES" />
+            </rowConstraints>
+
+            <!-- User Status -->
+            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                <Label styleClass="field-label" text="User Status" />
+                <ComboBox fx:id="userStatusComboBox" maxWidth="Infinity" promptText="Select Status" styleClass="filter-combo" />
+            </VBox>
+
+            <!-- User Role -->
+            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                <Label styleClass="field-label" text="User Role" />
+                <ComboBox fx:id="userRoleComboBox" maxWidth="Infinity" promptText="Select Role" styleClass="filter-combo" />
+            </VBox>
+
+            <!-- Registered From -->
+            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                <Label styleClass="field-label" text="Registered From" />
+                <DatePicker fx:id="registeredFromPicker" maxWidth="Infinity" promptText="Start Date" styleClass="filter-date-picker" />
+            </VBox>
+
+            <!-- Registered To -->
+            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                <Label styleClass="field-label" text="Registered To" />
+                <DatePicker fx:id="registeredToPicker" maxWidth="Infinity" promptText="End Date" styleClass="filter-date-picker" />
+            </VBox>
+        </GridPane>
+
+        <!-- Action Buttons -->
+        <HBox alignment="CENTER_RIGHT" prefHeight="72.0" prefWidth="446.0" spacing="10.0">
+            <padding>
+                <Insets top="4.0" />
+            </padding>
+            <Button fx:id="resetFilterButton" prefHeight="30.0" prefWidth="105.0" styleClass="filter-button" text="Reset Filter" />
+            <Button fx:id="applyFilterButton" prefHeight="35.0" prefWidth="138.0" styleClass="filter-action-button" text="Apply Filter" />
+        </HBox>
+
+    </VBox>
+</VBox>

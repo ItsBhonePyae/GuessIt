@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane prefHeight="850.0"
+            prefWidth="1400.0"
+            xmlns="http://javafx.com/javafx/26"
+            xmlns:fx="http://javafx.com/fxml/1">
+
+    <!-- LEFT SIDEBAR -->
+    <left>
+        <VBox prefWidth="240.0"
+              spacing="25.0"
+              alignment="TOP_CENTER">
+
+            <padding>
+                <Insets top="30" left="15"
+                        right="15" bottom="20"/>
+            </padding>
+
+            <Label text="GUESSIT"
+                   style="-fx-font-size: 28px;"/>
+
+            <Label text="Movies and Songs Guess"/>
+
+            <Separator/>
+
+            <Button text="Dashboard" maxWidth="Infinity"/>
+            <Button text="Play Game" maxWidth="Infinity"/>
+            <Button text="Game Result"
+                    maxWidth="Infinity"/>
+            <Button text="Profile" maxWidth="Infinity"/>
+
+            <Region VBox.vgrow="ALWAYS"/>
+
+            <Separator/>
+
+            <Button text="Logout"
+                    maxWidth="Infinity"/>
+
+        </VBox>
+    </left>
+
+    <!-- MAIN CONTENT -->
+    <center>
+        <BorderPane>
+
+            <!-- TOP HEADER -->
+            <top>
+                <HBox alignment="CENTER_LEFT"
+                      spacing="20">
+
+                    <padding>
+                        <Insets top="20" bottom="20"
+                                left="25" right="25"/>
+                    </padding>
+
+                    <Label text="Game Result"
+                           style="-fx-font-size: 28px;"/>
+
+                    <Region HBox.hgrow="ALWAYS"/>
+
+                    <Button text="Notification"/>
+                    <Button text="Settings"/>
+                    <Button text="Profile"/>
+
+                </HBox>
+            </top>
+
+            <!-- RESULT CONTENT -->
+            <center>
+                <ScrollPane fitToWidth="true"
+                            hbarPolicy="NEVER">
+
+                    <content>
+                        <VBox spacing="20">
+
+                            <padding>
+                                <Insets top="20" bottom="25"
+                                        left="25" right="25"/>
+                            </padding>
+
+                            <!-- COMPLETED SECTION -->
+                            <HBox spacing="20"
+                                  alignment="CENTER"
+                                  prefHeight="150">
+
+                                <VBox spacing="12"
+                                      alignment="CENTER"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Game Completed!"
+                                           style="-fx-font-size: 30px;"/>
+
+                                    <Label text="Here is your result"/>
+
+                                    <Label text="Well Done!"/>
+
+                                </VBox>
+
+                                <VBox spacing="12"
+                                      alignment="CENTER"
+                                      prefWidth="300">
+
+                                    <Label text="Player"/>
+
+                                    <Label text="Player Name"
+                                           style="-fx-font-size: 20px;"/>
+
+                                    <Label text="Game Type: Movie"/>
+
+                                </VBox>
+
+                            </HBox>
+
+                            <Separator/>
+
+                            <!-- SCORE CARDS -->
+                            <HBox spacing="15">
+
+                                <VBox alignment="CENTER"
+                                      spacing="12"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Total Questions"/>
+                                    <Label text="15"
+                                           style="-fx-font-size: 28px;"/>
+
+                                </VBox>
+
+                                <VBox alignment="CENTER"
+                                      spacing="12"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Correct Answers"/>
+                                    <Label text="12"
+                                           style="-fx-font-size: 28px;"/>
+
+                                </VBox>
+
+                                <VBox alignment="CENTER"
+                                      spacing="12"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Wrong Answers"/>
+                                    <Label text="3"
+                                           style="-fx-font-size: 28px;"/>
+
+                                </VBox>
+
+                                <VBox alignment="CENTER"
+                                      spacing="12"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Final Score"/>
+                                    <Label text="80%"
+                                           style="-fx-font-size: 28px;"/>
+
+                                </VBox>
+
+                            </HBox>
+
+                            <Separator/>
+
+                            <!-- RESULT DETAILS -->
+                            <HBox spacing="20">
+
+                                <VBox spacing="15"
+                                      HBox.hgrow="ALWAYS">
+
+                                    <Label text="Result Details"
+                                           style="-fx-font-size: 22px;"/>
+
+                                    <TableView prefHeight="350"
+                                               VBox.vgrow="ALWAYS">
+
+                                        <columns>
+
+                                            <TableColumn text="No."
+                                                         prefWidth="55"/>
+
+                                            <TableColumn text="Type"
+                                                         prefWidth="100"/>
+
+                                            <TableColumn text="Question"
+                                                         prefWidth="170"/>
+
+                                            <TableColumn text="Your Answer"
+                                                         prefWidth="170"/>
+
+                                            <TableColumn text="Status"
+                                                         prefWidth="100"/>
+
+                                        </columns>
+
+                                    </TableView>
+
+                                </VBox>
+
+                                <!-- GAME INFORMATION -->
+                                <VBox spacing="20"
+                                      prefWidth="300">
+
+                                    <Label text="Game Info"
+                                           style="-fx-font-size: 22px;"/>
+
+                                    <Separator/>
+
+                                    <Label text="Game Type"/>
+                                    <Label text="Date &amp; Time"/>
+                                    <Label text="Time Taken"/>
+                                    <Label text="Final Score"/>
+
+                                </VBox>
+
+                            </HBox>
+
+                            <!-- BOTTOM BUTTONS -->
+                            <HBox spacing="20"
+                                  alignment="CENTER_RIGHT">
+
+                                <Button text="Play Again"
+                                        prefWidth="150"
+                                        prefHeight="40"/>
+
+                                <Button text="Back to Dashboard"
+                                        prefWidth="190"
+                                        prefHeight="40"/>
+
+                            </HBox>
+
+                        </VBox>
+                    </content>
+
+                </ScrollPane>
+            </center>
+
+        </BorderPane>
+    </center>
+
+</BorderPane>
