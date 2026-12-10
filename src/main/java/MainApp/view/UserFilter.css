@@ -1,0 +1,101 @@
+.profile-modal-root {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+
+.filter-modal-card {
+    -fx-background-color: #212121;
+    -fx-background-radius: 10;
+    -fx-border-color: #454545;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+}
+
+.filter-field {
+    -fx-background-color: #292929;
+    -fx-background-radius: 4;
+    -fx-border-color: #484848;
+    -fx-border-radius: 4;
+    -fx-text-fill: #f3efe8;
+    -fx-prompt-text-fill: #777777;
+    -fx-padding: 9 11;
+}
+
+.filter-field:focused {
+    -fx-border-color: #c6a15b;
+}
+
+.filter-combo {
+    -fx-background-color: #292929;
+    -fx-background-radius: 4;
+    -fx-border-color: #484848;
+    -fx-border-radius: 4;
+    -fx-text-fill: #f3efe8;
+}
+
+.filter-combo:focused {
+    -fx-border-color: #c6a15b;
+}
+
+.filter-combo .list-cell {
+    -fx-background-color: #292929;
+    -fx-text-fill: #f3efe8;
+}
+
+.filter-combo .prompt-text {
+    -fx-fill: #777777;
+}
+
+.filter-combo .arrow,
+.filter-combo .arrow-button .arrow {
+    -fx-background-color: #c6a15b;
+}
+
+.filter-combo-popup .list-view {
+    -fx-background-color: #212121;
+    -fx-border-color: #454545;
+}
+
+.filter-combo-popup .list-cell:hover {
+    -fx-background-color: #303030;
+    -fx-text-fill: #c6a15b;
+}
+
+.filter-combo-popup .list-cell:selected {
+    -fx-background-color: #c6a15b;
+    -fx-text-fill: #1a1409;
+    -fx-font-weight: bold;
+}
+
+.filter-date-picker {
+    -fx-background-color: #292929;
+    -fx-background-radius: 4;
+    -fx-border-color: #484848;
+    -fx-border-radius: 4;
+}
+
+.filter-date-picker:focused {
+    -fx-border-color: #c6a15b;
+}
+
+.filter-date-picker .text-field {
+    -fx-background-color: #292929;
+    -fx-text-fill: #f3efe8;
+    -fx-prompt-text-fill: #777777;
+}
+
+.filter-date-picker .arrow-button {
+    -fx-background-color: #303030;
+    -fx-border-color: transparent transparent transparent #484848;
+    -fx-background-radius: 0 4 4 0;
+}
+
+.filter-date-picker .arrow-button .arrow {
+    -fx-background-color: #c6a15b;
+}
+
+.filter-date-picker .date-picker-popup {
+    -fx-background-color: #212121;
+    -fx-border-color: #454545;
+}

@@ -46,6 +46,7 @@ public class MenuCardsController {
 
     @FXML private BorderPane menuRoot;
     @FXML private Label welcomeLabel;
+    @FXML private Button mainMenuButton;
     @FXML private Button logoutButton;
     @FXML private VBox menuIntro;
     @FXML private ScrollPane menuScroll;
@@ -226,6 +227,10 @@ public class MenuCardsController {
         if (isClick(event)) {
             info("Celebrity mode is coming soon.");
         }
+    }
+
+    @FXML void handleMainMenu() {
+        Navigator.go("menu");
     }
 
     @FXML void handleLogout() {

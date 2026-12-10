@@ -126,7 +126,7 @@ public class LoginController {
             Session.signIn(user);
             statusLabel.setText("Welcome, " + user.username() + "!");
             Navigator.clear("menu");
-            Navigator.go("menu");
+            Navigator.go(Session.isAdmin() ? "admin" : "menu");
         } catch (Exception e) {
             statusLabel.setText(e.getMessage() == null
                     ? "Could not complete sign-in. Please try again." : e.getMessage());

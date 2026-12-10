@@ -115,18 +115,20 @@ public final class GameHost {
         }
     }
 
-    private static List<GameDao.MovieInfo> buildDeck(List<GameDao.MovieInfo> movies, int rounds) {
+    static List<GameDao.MovieInfo> buildDeck(List<GameDao.MovieInfo> movies, int rounds) {
         List<GameDao.MovieInfo> deck = new ArrayList<>();
         List<GameDao.MovieInfo> batch = new ArrayList<>(movies);
+        if (batch.isEmpty() || rounds <= 0) {
+            return deck;
+        }
         while (deck.size() < rounds) {
             Collections.shuffle(batch);
+            if (!deck.isEmpty() && batch.size() > 1
+                    && deck.get(deck.size() - 1).contentId() == batch.get(0).contentId()) {
+                Collections.swap(batch, 0, 1);
+            }
             for (GameDao.MovieInfo movie : batch) {
-                if (!deck.isEmpty()
-                        && deck.get(deck.size() - 1).contentId() == movie.contentId()
-                        && batch.size() > 1) {
-                    Collections.swap(batch, 0, 1);
-                }
-                deck.add(batch.get(0));
+                deck.add(movie);
                 if (deck.size() == rounds) {
                     break;
                 }

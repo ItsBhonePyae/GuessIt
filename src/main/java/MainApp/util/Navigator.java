@@ -1,6 +1,7 @@
 package MainApp.util;
 
 import MainApp.controller.EmailVerificationController;
+import MainApp.admin.util.ThemeManager;
 import MainApp.model.User;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -64,7 +65,12 @@ public final class Navigator {
             showAuth(page);
             return;
         }
+        if ("admin".equals(page) && !Session.isAdmin()) {
+            go("menu");
+            return;
+        }
         if (!"menu".equals(page) && !"cards".equals(page) && !"movie".equals(page)
+                && !"admin".equals(page)
                 && !"play".equals(page) && !"result".equals(page)) {
             showAuth("login");
             return;
@@ -73,6 +79,7 @@ public final class Navigator {
         String file = switch (page) {
             case "menu" -> "MainMenu.fxml";
             case "cards" -> "MenuCards.fxml";
+            case "admin" -> "AdminShell.fxml";
             case "movie" -> "MovieIdle.fxml";
             case "play" -> "Play.fxml";
             case "result" -> "Result.fxml";
@@ -81,8 +88,14 @@ public final class Navigator {
         try {
             Parent root = CACHE.get(page);
             if (root == null) {
-                FXMLLoader loader = new FXMLLoader(
-                        Navigator.class.getResource("/fxml/MainApp/" + file));
+                String resourcePath = "/fxml/MainApp/" + file;
+                java.net.URL resource = Navigator.class.getResource(resourcePath);
+                if (resource == null) {
+                    throw new IllegalStateException(
+                            "Missing FXML resource " + resourcePath
+                                    + ". Rebuild the project resources in IntelliJ.");
+                }
+                FXMLLoader loader = new FXMLLoader(resource);
                 root = loader.load();
                 CACHE.put(page, root);
             }
@@ -128,10 +141,15 @@ public final class Navigator {
         StackPane transition = createTransition(next);
         if (scene == null) {
             Scene created = new Scene(transition, 1320, 860);
-            applyTheme(created);
             stage.setScene(created);
+            scene = created;
         } else {
             scene.setRoot(transition);
+        }
+        if ("admin".equals(key)) {
+            ThemeManager.apply(scene);
+        } else {
+            applyTheme(scene);
         }
 
         currentPage = next;

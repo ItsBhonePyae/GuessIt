@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.LineChart?>
+<?import javafx.scene.chart.NumberAxis?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="18.0" styleClass="admin-dashboard" stylesheets="@AdminDashboard.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="MainApp.admin.controller.DashboardController">
+    <padding>
+        <Insets bottom="20.0" left="24.0" right="24.0" top="20.0" />
+    </padding>
+    <children>
+        <HBox alignment="CENTER_LEFT">
+            <children>
+                <VBox spacing="4.0">
+                    <children>
+                        <Label fx:id="welcomeLabel" styleClass="dashboard-title"
+                               text="Welcome back, Admin!" />
+                        <Label styleClass="dashboard-subtitle"
+                               text="Here's a quick overview of your Guess It platform." />
+                    </children>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#reloadPage" styleClass="dashboard-refresh"
+                        text="↻  Refresh" />
+            </children>
+        </HBox>
+
+        <HBox spacing="16.0" styleClass="dashboard-stat-row">
+            <children>
+                <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label fx:id="statDailyActive" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Active Users Today" />
+                    </children>
+                </VBox>
+                <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label fx:id="statActiveUsers" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Total Active Users" />
+                    </children>
+                </VBox>
+                <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label fx:id="statActiveAssets" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Active Assets" />
+                    </children>
+                </VBox>
+                <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label fx:id="statMatches" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Total Matches" />
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+
+        <HBox spacing="16.0" styleClass="dashboard-chart-row" VBox.vgrow="ALWAYS">
+            <children>
+                <LineChart fx:id="userActivityChart" animated="false" createSymbols="true"
+                           legendVisible="false" minHeight="300.0" minWidth="420.0"
+                           styleClass="user-activity-chart" title="Daily Active Users"
+                           HBox.hgrow="ALWAYS">
+                    <xAxis>
+                        <CategoryAxis label="Date" side="BOTTOM" />
+                    </xAxis>
+                    <yAxis>
+                        <NumberAxis fx:id="activeUsersAxis" forceZeroInRange="true"
+                                    label="Unique players" side="LEFT" />
+                    </yAxis>
+                </LineChart>
+
+                <VBox minWidth="230.0" prefWidth="270.0" spacing="18.0"
+                      styleClass="dashboard-categories">
+                    <padding>
+                        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+                    </padding>
+                    <children>
+                        <Label styleClass="dashboard-category-heading" text="Top Categories" />
+                        <VBox fx:id="topCategories" spacing="18.0" VBox.vgrow="ALWAYS">
+                            <children>
+                                <Label styleClass="dashboard-empty" text="Loading…" />
+                            </children>
+                        </VBox>
+                    </children>
+                </VBox>
+            </children>
+        </HBox>
+        <Label fx:id="statusLabel" styleClass="dashboard-status" text="Loading dashboard…" />
+    </children>
+</VBox>

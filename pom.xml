@@ -205,6 +205,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>src/main/java/MainApp/view</directory>
+                <targetPath>fxml/MainApp</targetPath>
+                <includes>
+                    <include>*.fxml</include>
+                    <include>*.css</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -215,6 +228,11 @@
                          "location of system modules is not set" warning. -->
                     <release>16</release>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
             </plugin>
             <!-- The login-test FXMLs and their stylesheet live under
                  src/main/java, which Maven does not copy to the classpath.
@@ -246,31 +264,6 @@
                                         <include>otp.css</include>
                                     </includes>
                                     <targetPath>css</targetPath>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>copy-main-app-resources</id>
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.outputDirectory}/fxml/MainApp</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/java/MainApp/view</directory>
-                                    <includes>
-                                        <include>*.fxml</include>
-                                        <include>*.css</include>
-                                    </includes>
-                                </resource>
-                                <resource>
-                                    <directory>src/main/java/CSS_Style</directory>
-                                    <includes>
-                                        <include>MoviePlay.css</include>
-                                    </includes>
                                 </resource>
                             </resources>
                         </configuration>

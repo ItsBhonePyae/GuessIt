@@ -37,6 +37,7 @@
                 </HBox>
                 <Region HBox.hgrow="ALWAYS" />
                 <Label fx:id="welcomeLabel" styleClass="header-note" text="Welcome back, Guest Player" />
+                <Button fx:id="mainMenuButton" mnemonicParsing="false" onAction="#handleMainMenu" styleClass="ghost-btn" text="Main menu" />
                 <Button fx:id="logoutButton" mnemonicParsing="false" onAction="#handleLogout" styleClass="ghost-btn" text="Log out" />
             </children>
         </HBox>

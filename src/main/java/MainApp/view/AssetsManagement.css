@@ -1,0 +1,210 @@
+/* Main Background & Root */
+.root,
+.assets-root,
+.content-container {
+    -fx-background-color: #212121;
+}
+
+/* Search Input */
+.search-field {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f5f5f5;
+    -fx-prompt-text-fill: #9e9e9e;
+    -fx-border-color: #3e3e3e;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 12;
+}
+
+.search-field:focused {
+    -fx-border-color: #f5c26b;
+}
+
+/* Main Panel */
+.dashboard-panel {
+    -fx-background-color: #262626;
+    -fx-border-color: #363636;
+    -fx-border-width: 1;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+    -fx-padding: 20;
+}
+
+.page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5f5f5;
+}
+
+.section-title {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill:#f0f0f0;
+}
+
+/* Overview Stat Cards */
+.stat-card {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: #3f3f3f;
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 16;
+}
+
+.stat-icon {
+    -fx-font-size: 16px;
+    -fx-text-fill: #f5c26b;
+}
+
+.stat-dot {
+    -fx-fill: #f5c26b;
+}
+
+.stat-dot-secondary {
+    -fx-fill: #b17b30;
+}
+
+.stat-number {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5c26b;
+}
+
+.stat-description {
+    -fx-font-size: 13px;
+    -fx-text-fill: #dcdcdc;
+}
+
+/* Separator */
+.custom-separator .line {
+    -fx-border-color: #3a3a3a;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* Default & Action Buttons (#b17b30 / #f5c26b / #1c160c) */
+.button,
+.action-button,
+.filter-button,
+.filter-button-active,
+.filter-action-button {
+    -fx-background-color: #b17b30;
+    -fx-border-color: #f5c26b;
+    -fx-border-width: 1.2;
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-cursor: hand;
+}
+
+.button:hover,
+.action-button:hover,
+.filter-button:hover,
+.filter-action-button:hover {
+    -fx-background-color: #c58937;
+}
+
+.button:pressed,
+.action-button:pressed,
+.filter-button:pressed,
+.filter-action-button:pressed {
+    -fx-background-color: #966726;
+}
+
+.filter-button-active {
+    -fx-background-color: #d19642;
+    -fx-border-color: #ffe09e;
+    -fx-text-fill: #1c160c;
+}
+
+/* Add Asset Button (Green accent override by fx:id or class) */
+#addAssetButton,
+.button.addAssetButton,
+.add-asset-button {
+    -fx-background-color: #187a40;
+    -fx-background-radius: 8px;
+    -fx-background-insets: 0;
+    -fx-border-color: #27a359;
+    -fx-border-width: 1;
+    -fx-border-radius: 8px;
+    -fx-padding: 8px 18px;
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.35), 8, 0, 0, 2);
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+#addAssetButton:hover,
+.button.addAssetButton:hover,
+.add-asset-button:hover {
+    -fx-background-color: #1e9150;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.5), 10, 0, 0, 2);
+}
+
+#addAssetButton:pressed,
+.button.addAssetButton:pressed,
+.add-asset-button:pressed {
+    -fx-background-color: #126032;
+    -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.25), 4, 0, 0, 1);
+}
+
+/* Asset TableView */
+.assets-table {
+    -fx-background-color: #2e2e2e;
+    -fx-border-color: #3f3f3f;
+    -fx-border-width: 1;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+
+.assets-table .column-header-background {
+    -fx-background-color: #242424;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.assets-table .column-header,
+.assets-table .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent #383838 transparent transparent;
+}
+
+.assets-table .column-header .label {
+    -fx-text-fill:#f0f0f0;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.assets-table .table-cell {
+    -fx-text-fill: #f0f0f0;
+    -fx-border-color: transparent #363636 #363636 transparent;
+    -fx-padding: 6 10;
+}
+
+.assets-table .table-row-cell {
+    -fx-background-color: #2e2e2e;
+}
+
+.assets-table .table-row-cell:odd {
+    -fx-background-color: #2a2a2a;
+}
+
+.assets-table .table-row-cell:deleted {
+    -fx-opacity: 0.55;
+}
+
+.assets-table .table-row-cell:hover {
+    -fx-background-color: #363636;
+}
+
+.assets-table .table-row-cell:selected {
+    -fx-background-color: #b17b30;
+}
+
+.assets-table .table-row-cell:selected .table-cell {
+    -fx-text-fill: #1c160c;
+    -fx-font-weight: bold;
+}

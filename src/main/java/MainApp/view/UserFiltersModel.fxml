@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane prefHeight="520.0" prefWidth="760.0"
+           styleClass="profile-modal-root" stylesheets="@UserFilter.css"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.admin.controller.UserFiltersController">
+    <children>
+        <VBox maxWidth="700.0" spacing="16.0"
+              styleClass="profile-modal-card filter-modal-card">
+            <padding>
+                <Insets bottom="24.0" left="28.0" right="28.0" top="24.0" />
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="14.0">
+                    <children>
+                        <VBox spacing="4.0">
+                            <children>
+                                <Label fx:id="titleLabel" styleClass="profile-title" text="Filter users" />
+                                <Label fx:id="subtitleLabel" styleClass="profile-subtitle"
+                                       text="Narrow the user list with search and account details." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button mnemonicParsing="false" onAction="#closeModal"
+                                styleClass="profile-close" text="×" />
+                    </children>
+                </HBox>
+                <Separator />
+                <VBox spacing="6.0">
+                    <children>
+                        <Label fx:id="searchLabel" styleClass="profile-field-label" text="Search user" />
+                        <TextField fx:id="searchUserField" maxWidth="Infinity"
+                                   promptText="Enter username or email" styleClass="filter-field" />
+                    </children>
+                </VBox>
+                <GridPane hgap="16.0" vgap="12.0">
+                    <columnConstraints>
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                        <ColumnConstraints hgrow="ALWAYS" percentWidth="50.0" />
+                    </columnConstraints>
+                    <rowConstraints>
+                        <RowConstraints vgrow="SOMETIMES" />
+                        <RowConstraints vgrow="SOMETIMES" />
+                    </rowConstraints>
+                    <children>
+                        <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                            <children>
+                                <Label fx:id="statusFieldLabel" styleClass="profile-field-label" text="User status" />
+                                <ComboBox fx:id="userStatusComboBox" maxWidth="Infinity"
+                                          promptText="Select Status" styleClass="filter-combo" />
+                            </children>
+                        </VBox>
+                        <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                            <children>
+                                <Label fx:id="roleFieldLabel" styleClass="profile-field-label" text="User role" />
+                                <ComboBox fx:id="userRoleComboBox" maxWidth="Infinity"
+                                          promptText="Select Role" styleClass="filter-combo" />
+                            </children>
+                        </VBox>
+                        <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                            <children>
+                                <Label fx:id="fromFieldLabel" styleClass="profile-field-label" text="Registered from" />
+                                <DatePicker fx:id="registeredFromPicker" maxWidth="Infinity"
+                                            promptText="Start Date" styleClass="filter-date-picker" />
+                            </children>
+                        </VBox>
+                        <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                            <children>
+                                <Label fx:id="toFieldLabel" styleClass="profile-field-label" text="Registered to" />
+                                <DatePicker fx:id="registeredToPicker" maxWidth="Infinity"
+                                            promptText="End Date" styleClass="filter-date-picker" />
+                            </children>
+                        </VBox>
+                    </children>
+                </GridPane>
+                <Label fx:id="statusLabel" minHeight="16.0" styleClass="profile-error" />
+                <HBox alignment="CENTER_RIGHT" spacing="10.0" VBox.vgrow="ALWAYS">
+                    <padding>
+                        <Insets top="2.0" />
+                    </padding>
+                    <children>
+                        <Button onAction="#resetFilters" prefHeight="30.0" prefWidth="105.0"
+                                styleClass="profile-secondary-button" text="Reset" />
+                        <Button onAction="#applyFilters" prefHeight="35.0" prefWidth="138.0"
+                                styleClass="profile-save-button" text="Apply filters" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</StackPane>

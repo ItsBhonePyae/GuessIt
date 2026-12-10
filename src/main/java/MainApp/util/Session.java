@@ -44,4 +44,9 @@ public final class Session {
     public static boolean signedIn() {
         return current != null;
     }
+
+    public static boolean isAdmin() {
+        return current != null && current.role() != null
+                && "admin".equalsIgnoreCase(current.role().trim());
+    }
 }

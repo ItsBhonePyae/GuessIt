@@ -32,7 +32,7 @@ public class GuessItApp extends Application {
         }
         if (remembered != null) {
             Session.signIn(remembered);
-            Navigator.go("menu");
+            Navigator.go(Session.isAdmin() ? "admin" : "menu");
         } else {
             Navigator.go("login");
         }
