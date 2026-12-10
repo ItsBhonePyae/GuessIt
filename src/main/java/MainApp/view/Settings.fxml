@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:controller="MainApp.controller.SettingsController"
+           prefHeight="480.0" prefWidth="620.0" styleClass="settings-modal-root"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+    <children>
+        <VBox maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
+            <padding>
+                <Insets bottom="28.0" left="32.0" right="32.0" top="28.0" />
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="14.0">
+                    <children>
+                        <VBox spacing="4.0">
+                            <children>
+                                <Label styleClass="profile-title" text="Settings" />
+                                <Label styleClass="profile-subtitle"
+                                       text="Manage settings stored with your GuessIt account." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button mnemonicParsing="false" onAction="#onClose"
+                                styleClass="profile-close" text="×" />
+                    </children>
+                </HBox>
+                <Separator />
+                <VBox spacing="5.0">
+                    <children>
+                        <Label styleClass="profile-section-title" text="ACCOUNT" />
+                        <Label fx:id="accountEmail" styleClass="settings-account-email"
+                               text="email@example.com" />
+                    </children>
+                </VBox>
+                <VBox spacing="12.0" styleClass="settings-security-card">
+                    <children>
+                        <HBox alignment="CENTER_LEFT" spacing="14.0">
+                            <children>
+                                <VBox spacing="5.0" HBox.hgrow="ALWAYS">
+                                    <children>
+                                        <Label styleClass="settings-security-title"
+                                               text="Two-step email verification" />
+                                        <Label fx:id="statusLabel" styleClass="settings-security-copy"
+                                               text="Verification status" wrapText="true" />
+                                    </children>
+                                </VBox>
+                                <ToggleButton fx:id="twoFactorToggle" mnemonicParsing="false"
+                                              onAction="#onToggleTwoFactor"
+                                              styleClass="settings-toggle" text="OFF" />
+                            </children>
+                        </HBox>
+                        <Label styleClass="settings-security-copy"
+                               text="When enabled, GuessIt sends a one-time code to your account email after your password is accepted."
+                               wrapText="true" />
+                    </children>
+                </VBox>
+                <Label fx:id="errorLabel" minHeight="18.0" styleClass="profile-error"
+                       wrapText="true" />
+                <HBox alignment="CENTER_RIGHT">
+                    <children>
+                        <Button mnemonicParsing="false" onAction="#onClose"
+                                styleClass="profile-save-button" text="Done" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</StackPane>

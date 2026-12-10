@@ -181,6 +181,7 @@ public class MoviePlay {
     private boolean fillingFromSuggestion;
 
     private boolean hasMedia, ended, atLimit, loop, pendingPause;
+    private boolean disposed;
     private long durationMs, currentMs;
     private float speed = 1f;
     private Quality quality = Quality.ORIGINAL;
@@ -499,6 +500,8 @@ public class MoviePlay {
 
     /** Release VLC. Call this when the screen is closed. */
     public void dispose() {
+        if (disposed) return;
+        disposed = true;
         frameLoop.stop();
         if (roundTimer != null) roundTimer.stop();
         if (settingsPopover != null) settingsPopover.hide();

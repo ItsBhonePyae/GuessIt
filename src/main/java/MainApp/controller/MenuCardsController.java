@@ -1,0 +1,568 @@
+package MainApp.controller;
+
+import MainApp.util.AuthLogout;
+import MainApp.util.Navigator;
+import MainApp.util.Session;
+import javafx.animation.AnimationTimer;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.beans.property.DoubleProperty;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.CacheHint;
+import javafx.scene.Cursor;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.BackgroundFill;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.CornerRadii;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
+import java.net.URL;
+import java.util.List;
+
+/** Elastic three-card carousel, ported from Controller/MenuApp.java. */
+public class MenuCardsController {
+
+    @FXML private BorderPane menuRoot;
+    @FXML private Label welcomeLabel;
+    @FXML private Button logoutButton;
+    @FXML private VBox menuIntro;
+    @FXML private ScrollPane menuScroll;
+    @FXML private HBox cardRow;
+    @FXML private StackPane movieCard;
+    @FXML private StackPane songCard;
+    @FXML private StackPane celebrityCard;
+    @FXML private Region dot1;
+    @FXML private Region dot2;
+    @FXML private Region dot3;
+
+    private static final double CARD_RADIUS = 18;
+    private static final double MAX_CARD_WIDTH = 1000;
+    private static final double MIN_CARD_WIDTH = 520;
+    private static final double SIDE_PEEK = 120;
+    private static final String POSTER_DIR = "/assets/card posters/";
+    private static final double WHEEL_PX_PER_NOTCH = 230;
+    private static final double TRACKPAD_GAIN = 1.6;
+    private static final double FLICK_GAIN = 1.3;
+    private static final double MAX_FLICK_PX_PER_S = 9000;
+    private static final double FRICTION = 3.0;
+    private static final double EDGE_RESISTANCE = 0.55;
+    private static final double OVERSCROLL_DIM = 200;
+    private static final double MAX_OVERPULL = 700;
+    private static final double WHEEL_KICK_GAIN = 8;
+    private static final double WHEEL_KICK_MAX = 2600;
+    private static final double TRACK_TAU = 0.03;
+    private static final double TRACK_IDLE_S = 0.07;
+    private static final double BOUNCE_K = 420;
+    private static final double BOUNCE_C = 40;
+    private static final double FOLLOW_K = 700;
+    private static final double FOLLOW_C = 53;
+    private static final double DOT_MS = 260;
+    private static final double DOT_IDLE_W = 6;
+    private static final double DOT_ACTIVE_W = 26;
+    private static final Color DOT_IDLE = Color.web("#6b6b6b");
+    private static final Color DOT_HOVER = Color.web("#9a9a9a");
+    private static final Color DOT_ACTIVE = Color.web("#c6a15b");
+    private enum Mode { IDLE, DRAG, FLING, FOLLOW, TRACK }
+
+    private List<StackPane> cards;
+    private final Region[] dots = new Region[3];
+    private DoubleProperty[] dotActive;
+    private DoubleProperty[] dotHover;
+    private Timeline[] dotActiveTimelines;
+    private Timeline[] dotHoverTimelines;
+    private final AnimationTimer physics = new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+            if (physicsLastNanos == 0) {
+                physicsLastNanos = now;
+                return;
+            }
+            double dt = Math.min(0.033, (now - physicsLastNanos) / 1e9);
+            physicsLastNanos = now;
+            stepPhysics(dt);
+        }
+    };
+
+    private Mode mode = Mode.IDLE;
+    private double pos;
+    private double velocity;
+    private double target;
+    private double trackTarget;
+    private long physicsLastNanos;
+    private long lastTrackNanos;
+    private boolean loopRunning;
+    private double lastDragX;
+    private long lastDragNanos;
+    private int page;
+    private double cardWidth = MAX_CARD_WIDTH;
+    private double sideMargin = 140;
+    private double pressSceneX = Double.NaN;
+    private double pressSceneY = Double.NaN;
+
+    @FXML
+    void initialize() {
+        if (scroll() == null || row() == null) {
+            return;
+        }
+        cards = List.of(movieCard, songCard, celebrityCard);
+        scroll().setPannable(false);
+        scroll().setFitToHeight(true);
+        scroll().addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            pressSceneX = e.getSceneX();
+            pressSceneY = e.getSceneY();
+            if (e.getButton() == MouseButton.PRIMARY) beginDrag(e);
+        });
+        scroll().addEventFilter(MouseEvent.MOUSE_DRAGGED, e -> {
+            if (mode == Mode.DRAG) drag(e);
+        });
+        scroll().addEventFilter(MouseEvent.MOUSE_RELEASED, e -> {
+            if (mode == Mode.DRAG) endDrag();
+        });
+        scroll().addEventFilter(ScrollEvent.SCROLL, e -> {
+            e.consume();
+            double max = maxScroll();
+            if (max <= 0) return;
+
+            double delta = Math.abs(e.getDeltaX()) > Math.abs(e.getDeltaY())
+                    ? e.getDeltaX() : e.getDeltaY();
+            if (delta == 0) return;
+
+            boolean textUnits = e.getTextDeltaYUnits()
+                    != ScrollEvent.VerticalTextScrollUnits.NONE
+                    || e.getTextDeltaXUnits()
+                    != ScrollEvent.HorizontalTextScrollUnits.NONE;
+            boolean wheelNotch = !e.isInertia() && e.getTouchCount() == 0
+                    && (textUnits || (Math.abs(delta) >= 40 && delta % 40 == 0));
+            if (wheelNotch) {
+                double base = mode == Mode.FOLLOW ? target : pos;
+                double want = base - (delta / 40.0) * WHEEL_PX_PER_NOTCH;
+                followTo(want);
+                double excess = want - target;
+                if (excess != 0) {
+                    double kick = Math.signum(excess)
+                            * Math.min(Math.abs(excess) * WHEEL_KICK_GAIN, WHEEL_KICK_MAX);
+                    velocity = clamp(velocity + kick, -3200, 3200);
+                }
+            } else {
+                double base = mode == Mode.TRACK ? trackTarget : pos;
+                if (mode != Mode.TRACK) {
+                    velocity = 0;
+                    mode = Mode.TRACK;
+                }
+                trackTarget = clamp(base - delta * TRACKPAD_GAIN,
+                        -MAX_OVERPULL, max + MAX_OVERPULL);
+                lastTrackNanos = System.nanoTime();
+                startLoop();
+            }
+        });
+        scroll().addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.RIGHT) {
+                goTo(page + 1, true);
+                e.consume();
+            } else if (e.getCode() == KeyCode.LEFT) {
+                goTo(page - 1, true);
+                e.consume();
+            }
+        });
+        scroll().viewportBoundsProperty().addListener(
+                (o, oldBounds, newBounds) -> applyLayout());
+
+        setUpCard(movieCard, 0, "view-3d-cinema-theatre-room.jpg");
+        setUpCard(songCard, 1,
+                "beautiful-shot-live-concert-performance-with-yellow-light-show-big-crowd-cheering.jpg");
+        setUpCard(celebrityCard, 2, "red-carpet-luxury-hotel.jpg");
+
+        dots[0] = dot1; dots[1] = dot2; dots[2] = dot3;
+        setUpDots();
+        page = 0;
+        updateDots(false);
+        if (welcomeLabel != null) {
+            welcomeLabel.setText("Welcome back, " + Session.displayName());
+        }
+        if (logoutButton != null) {
+            logoutButton.setVisible(Session.signedIn());
+        }
+    }
+
+    private ScrollPane scroll() { return menuScroll; }
+    private HBox row() { return cardRow; }
+
+    @FXML void openMovie(MouseEvent event) {
+        if (isClick(event)) {
+            Navigator.clear("movie");
+            Navigator.go("movie");
+        }
+    }
+
+    @FXML void openSong(MouseEvent event) {
+        if (isClick(event)) {
+            info("Song mode is coming soon.");
+        }
+    }
+
+    @FXML void openCelebrity(MouseEvent event) {
+        if (isClick(event)) {
+            info("Celebrity mode is coming soon.");
+        }
+    }
+
+    @FXML void handleLogout() {
+        AuthLogout.run();
+        Navigator.clear("menu");
+        Navigator.go("login");
+    }
+
+    private boolean isClick(MouseEvent event) {
+        return event.getButton() == MouseButton.PRIMARY
+                && Math.hypot(event.getSceneX() - pressSceneX,
+                event.getSceneY() - pressSceneY) < 8;
+    }
+
+    private void setUpCard(StackPane card, int index, String posterName) {
+        card.setCursor(Cursor.HAND);
+        card.setFocusTraversable(true);
+
+        Rectangle clip = new Rectangle();
+        clip.setArcWidth(CARD_RADIUS * 2);
+        clip.setArcHeight(CARD_RADIUS * 2);
+        clip.widthProperty().bind(card.widthProperty());
+        clip.heightProperty().bind(card.heightProperty());
+        card.setClip(clip);
+        card.setCache(true);
+        card.setCacheHint(CacheHint.SPEED);
+        addPoster(card, posterName);
+        addBorder(card);
+
+        card.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                if (index == 0) {
+                    Navigator.clear("movie");
+                    Navigator.go("movie");
+                } else {
+                    info(index == 1 ? "Song mode is coming soon."
+                            : "Celebrity mode is coming soon.");
+                }
+                event.consume();
+            }
+        });
+        card.focusedProperty().addListener((observable, oldValue, focused) -> {
+            if (focused && page != index && mode != Mode.DRAG) {
+                goTo(index, true);
+            }
+        });
+    }
+
+    private void addPoster(StackPane card, String fileName) {
+        URL url = MenuCardsController.class.getResource(POSTER_DIR + fileName);
+        if (url == null) {
+            System.err.println("[GuessIt] Missing menu poster: " + POSTER_DIR + fileName);
+            return;
+        }
+        Image image = new Image(url.toExternalForm(), 1400, 1400, true, true, true);
+        ImageView view = new ImageView(image);
+        view.setManaged(false);
+        view.setMouseTransparent(true);
+        view.setSmooth(true);
+        view.setPreserveRatio(false);
+        Runnable fit = () -> coverFit(view, image, card.getWidth(), card.getHeight());
+        card.widthProperty().addListener((observable, oldWidth, newWidth) -> fit.run());
+        card.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
+        image.widthProperty().addListener((observable, oldWidth, newWidth) -> fit.run());
+        image.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
+        card.getChildren().add(0, view);
+        fit.run();
+    }
+
+    private static void coverFit(ImageView view, Image image, double width, double height) {
+        double imageWidth = image.getWidth();
+        double imageHeight = image.getHeight();
+        if (imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) {
+            return;
+        }
+        double scale = Math.max(width / imageWidth, height / imageHeight);
+        double viewportWidth = width / scale;
+        double viewportHeight = height / scale;
+        view.setViewport(new Rectangle2D((imageWidth - viewportWidth) / 2,
+                (imageHeight - viewportHeight) / 2, viewportWidth, viewportHeight));
+        view.setFitWidth(width);
+        view.setFitHeight(height);
+    }
+
+    private static void addBorder(StackPane card) {
+        Region border = new Region();
+        border.getStyleClass().add("card-border");
+        border.setManaged(false);
+        border.setMouseTransparent(true);
+        Runnable fit = () -> border.resizeRelocate(0, 0, card.getWidth(), card.getHeight());
+        card.widthProperty().addListener((observable, oldWidth, newWidth) -> fit.run());
+        card.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
+        card.getChildren().add(border);
+        fit.run();
+    }
+
+    // The row is translated by fractional pixels rather than moving the ScrollPane's
+    // hvalue, which rounds small movements and makes trackpad motion feel sticky.
+    private void applyLayout() {
+        double viewportWidth = scroll().getViewportBounds().getWidth();
+        if (viewportWidth <= 0) return;
+
+        double oldMax = maxScroll();
+        double fraction = oldMax > 0 ? pos / oldMax : 0;
+        cardWidth = Math.min(MAX_CARD_WIDTH,
+                Math.max(MIN_CARD_WIDTH, viewportWidth - 2 * SIDE_PEEK));
+        sideMargin = Math.max(0, (viewportWidth - cardWidth) / 2);
+
+        for (StackPane card : cards) {
+            card.setPrefWidth(cardWidth);
+            card.setMaxWidth(cardWidth);
+        }
+        cardRow.setPadding(new Insets(14, sideMargin, 36, sideMargin));
+        menuIntro.setPadding(new Insets(24, sideMargin, 6, sideMargin));
+
+        if (mode == Mode.IDLE) {
+            pos = Math.rint(fraction * maxScroll());
+            applyPosition();
+        }
+    }
+
+    private double step() {
+        return cardWidth + cardRow.getSpacing();
+    }
+
+    private double maxScroll() {
+        return Math.max(0, (cards.size() - 1) * step());
+    }
+
+    private static double rubber(double over) {
+        if (over == 0) return 0;
+        double amount = Math.abs(over);
+        double shown = OVERSCROLL_DIM
+                * (1 - 1 / (amount * EDGE_RESISTANCE / OVERSCROLL_DIM + 1));
+        return Math.copySign(shown, over);
+    }
+
+    private int nearestPage() {
+        return (int) clamp(Math.round(pos / step()), 0, cards.size() - 1);
+    }
+
+    private void applyPosition() {
+        double max = maxScroll();
+        double inside = clamp(pos, 0, max);
+        cardRow.setTranslateX(-(inside + rubber(pos - inside)));
+        int nearest = nearestPage();
+        if (nearest != page) {
+            page = nearest;
+            updateDots(true);
+        }
+    }
+
+    private void goTo(int index, boolean animate) {
+        double destination = clamp(index, 0, cards.size() - 1) * step();
+        if (!animate || menuScroll.getScene() == null) {
+            stopMotion();
+            pos = destination;
+            applyPosition();
+        } else {
+            followTo(destination);
+        }
+    }
+
+    private void followTo(double destination) {
+        target = clamp(destination, 0, maxScroll());
+        mode = Mode.FOLLOW;
+        startLoop();
+    }
+
+    private void startLoop() {
+        if (loopRunning) return;
+        loopRunning = true;
+        physicsLastNanos = 0;
+        physics.start();
+    }
+
+    private void stopMotion() {
+        physics.stop();
+        loopRunning = false;
+        physicsLastNanos = 0;
+        mode = Mode.IDLE;
+        velocity = 0;
+    }
+
+    private void beginDrag(MouseEvent event) {
+        stopMotion();
+        mode = Mode.DRAG;
+        lastDragX = event.getSceneX();
+        lastDragNanos = System.nanoTime();
+    }
+
+    private void drag(MouseEvent event) {
+        long now = System.nanoTime();
+        double dt = (now - lastDragNanos) / 1e9;
+        lastDragNanos = now;
+        double delta = -(event.getSceneX() - lastDragX);
+        lastDragX = event.getSceneX();
+        pos = clamp(pos + delta, -MAX_OVERPULL, maxScroll() + MAX_OVERPULL);
+        if (dt > 0) velocity = 0.65 * velocity + 0.35 * (delta / dt);
+        applyPosition();
+    }
+
+    private void endDrag() {
+        if ((System.nanoTime() - lastDragNanos) / 1e9 > 0.08) velocity = 0;
+        velocity = clamp(velocity * FLICK_GAIN, -MAX_FLICK_PX_PER_S, MAX_FLICK_PX_PER_S);
+        boolean pulledPastEnd = pos < 0 || pos > maxScroll();
+        if (pulledPastEnd) velocity *= 0.25;
+        mode = Mode.FLING;
+        if (velocity == 0 && !pulledPastEnd) {
+            finishMotion();
+        } else {
+            startLoop();
+        }
+    }
+
+    private void stepPhysics(double dt) {
+        int steps = Math.max(1, (int) Math.ceil(dt * 120));
+        double h = dt / steps;
+        for (int i = 0; i < steps; i++) {
+            if (!integrate(h)) {
+                finishMotion();
+                return;
+            }
+        }
+        double low = -MAX_OVERPULL;
+        double high = maxScroll() + MAX_OVERPULL;
+        if (pos < low) { pos = low; if (velocity < 0) velocity = 0; }
+        if (pos > high) { pos = high; if (velocity > 0) velocity = 0; }
+        applyPosition();
+    }
+
+    private boolean integrate(double h) {
+        if (mode == Mode.TRACK) {
+            pos += (trackTarget - pos) * (1 - Math.exp(-h / TRACK_TAU));
+            boolean out = pos < 0 || pos > maxScroll();
+            if ((System.nanoTime() - lastTrackNanos) / 1e9 > TRACK_IDLE_S) {
+                if (out) {
+                    mode = Mode.FLING;
+                    velocity = 0;
+                    return true;
+                }
+                return Math.abs(trackTarget - pos) >= 0.3;
+            }
+            return true;
+        }
+
+        if (mode == Mode.FOLLOW) {
+            velocity += (FOLLOW_K * (target - pos) - FOLLOW_C * velocity) * h;
+            pos += velocity * h;
+            return !(Math.abs(target - pos) < 0.3 && Math.abs(velocity) < 20);
+        }
+
+        double max = maxScroll();
+        if (pos < 0 || pos > max) {
+            double end = pos < 0 ? 0 : max;
+            velocity += (-BOUNCE_K * (pos - end) - BOUNCE_C * velocity) * h;
+            pos += velocity * h;
+            return !(Math.abs(pos - end) < 0.4 && Math.abs(velocity) < 25);
+        }
+
+        velocity *= Math.exp(-FRICTION * h);
+        pos += velocity * h;
+        return Math.abs(velocity) >= 10;
+    }
+
+    private void finishMotion() {
+        pos = mode == Mode.FOLLOW ? target : clamp(pos, 0, maxScroll());
+        pos = Math.rint(pos);
+        applyPosition();
+        stopMotion();
+    }
+
+    private void setUpDots() {
+        dotActive = new DoubleProperty[dots.length];
+        dotHover = new DoubleProperty[dots.length];
+        dotActiveTimelines = new Timeline[dots.length];
+        dotHoverTimelines = new Timeline[dots.length];
+        for (int i = 0; i < dots.length; i++) {
+            dotActive[i] = new SimpleDoubleProperty();
+            dotHover[i] = new SimpleDoubleProperty();
+            final int index = i;
+            Region dot = dots[i];
+            dot.getStyleClass().setAll("dot");
+            dot.setCursor(Cursor.HAND);
+            dot.setOnMouseClicked(event -> goTo(index, true));
+            dot.setOnMouseEntered(event -> animateDot(dotHover, dotHoverTimelines, index, 1));
+            dot.setOnMouseExited(event -> animateDot(dotHover, dotHoverTimelines, index, 0));
+            dotActive[i].addListener((observable, oldValue, newValue) -> renderDot(index));
+            dotHover[i].addListener((observable, oldValue, newValue) -> renderDot(index));
+            renderDot(i);
+        }
+    }
+
+    private void updateDots(boolean animate) {
+        for (int i = 0; i < dots.length; i++) {
+            double target = i == page ? 1 : 0;
+            if (animate) {
+                animateDot(dotActive, dotActiveTimelines, i, target);
+            } else {
+                dotActive[i].set(target);
+            }
+        }
+    }
+
+    private static void animateDot(DoubleProperty[] properties, Timeline[] timelines,
+                                   int index, double target) {
+        if (timelines[index] != null) {
+            timelines[index].stop();
+        }
+        Timeline timeline = new Timeline(new KeyFrame(Duration.millis(DOT_MS),
+                new KeyValue(properties[index], target, Interpolator.EASE_BOTH)));
+        timelines[index] = timeline;
+        timeline.play();
+    }
+
+    private void renderDot(int index) {
+        double active = dotActive[index].get();
+        double hover = dotHover[index].get();
+        Color idleColor = DOT_IDLE.interpolate(DOT_HOVER, hover);
+        Color color = idleColor.interpolate(DOT_ACTIVE, active);
+        double width = DOT_IDLE_W + (DOT_ACTIVE_W - DOT_IDLE_W) * active;
+        double idleOpacity = 0.55 + 0.45 * hover;
+
+        Region dot = dots[index];
+        dot.setBackground(new Background(new BackgroundFill(
+                color, new CornerRadii(99), Insets.EMPTY)));
+        dot.setMinWidth(width);
+        dot.setPrefWidth(width);
+        dot.setMaxWidth(width);
+        dot.setOpacity(idleOpacity + (1 - idleOpacity) * active);
+    }
+
+    private static double clamp(double value, double low, double high) {
+        return value < low ? low : Math.min(value, high);
+    }
+
+    private static void info(String message) {
+        new Alert(Alert.AlertType.INFORMATION, message).showAndWait();
+    }
+}
