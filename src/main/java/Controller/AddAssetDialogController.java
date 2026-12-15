@@ -1,5 +1,9 @@
 package Controller;
 
+import MainApp.admin.dao.AssetAdminDao;
+import MainApp.admin.util.AdminModalHost;
+import MainApp.admin.util.AdminSession;
+import MainApp.util.ModalPositioning;
 import javafx.concurrent.Task;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -15,9 +19,11 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
@@ -97,6 +103,8 @@ public class AddAssetDialogController {
     private Window owner;
     private Runnable onSaved;
     private boolean saving;
+    private boolean inAppModal;
+    private Integer restoreContentId;
     private double dragOffsetX;
     private double dragOffsetY;
 
@@ -114,9 +122,80 @@ public class AddAssetDialogController {
         controller.show(root);
     }
 
+    public static void openRestore(Window owner, int contentId, Runnable onRestored)
+            throws IOException, SQLException {
+        AssetAdminDao.RestoreData data = AssetAdminDao.restoreData(contentId);
+        Path fxml = AssetManagementApp.resolveView("Add_Asset_Dialog.fxml");
+        FXMLLoader loader = new FXMLLoader(fxml.toUri().toURL());
+        Parent root = loader.load();
+        AddAssetDialogController controller = loader.getController();
+        controller.owner = owner;
+        controller.onSaved = onRestored;
+        controller.restoreContentId = contentId;
+        controller.initializeRestore(data);
+        controller.show(root);
+    }
+
+    private void initializeRestore(AssetAdminDao.RestoreData data) throws SQLException {
+        boolean movie = "movie".equalsIgnoreCase(data.type());
+        if (data.scenes().size() != (movie ? 3 : 1)) {
+            throw new SQLException("This asset's scene layout is not supported by the restore form.");
+        }
+
+        dialogTitleLabel.setText("Restore asset");
+        dialogSubtitleLabel.setText("Choose replacement media files. Existing game history is kept.");
+        titleField.setText(data.title());
+        if (!categoryBox.getItems().contains(data.category())) {
+            categoryBox.getItems().add(data.category());
+        }
+        categoryBox.setValue(data.category());
+        genreBox.setValue(data.genre());
+        activeCheck.setSelected(false);
+        if (!movie) {
+            onSongSelected();
+        }
+
+        TextField[] hintFields = {hint1Field, hint2Field, hint3Field};
+        for (int i = 0; i < hintFields.length; i++) {
+            hintFields[i].setText(i < data.hints().size() ? data.hints().get(i) : "");
+        }
+
+        List<ComboBox<Integer>> difficultyBoxes = List.of(
+                scene1DifficultyBox, scene2DifficultyBox, scene3DifficultyBox);
+        Label[] fileLabels = {scene1NameLabel, scene2NameLabel, scene3NameLabel};
+        Label[] metaLabels = {scene1MetaLabel, scene2MetaLabel, scene3MetaLabel};
+        for (int i = 0; i < data.scenes().size(); i++) {
+            difficultyBoxes.get(i).setValue(data.scenes().get(i).difficulty());
+            fileLabels[i].setText("Media file removed");
+            metaLabels[i].setText("Choose a replacement file");
+        }
+        scenesHintLabel.setText(movie
+                ? "Choose three replacement clips in scene order."
+                : "Choose the replacement audio file.");
+        dialogSubtitleLabel.setText("Choose replacement media files. Existing game history is kept.");
+        saveButton.setText("Restore asset");
+
+        movieToggle.setDisable(true);
+        songToggle.setDisable(true);
+        titleField.setDisable(true);
+        categoryBox.setDisable(true);
+        genreBox.setDisable(true);
+        activeCheck.setDisable(true);
+        hint1Field.setDisable(true);
+        hint2Field.setDisable(true);
+        hint3Field.setDisable(true);
+        scene1DifficultyBox.setDisable(true);
+        scene2DifficultyBox.setDisable(true);
+        scene3DifficultyBox.setDisable(true);
+    }
+
     private void show(Parent root) {
-        stage = new Stage();
-        stage.initStyle(StageStyle.UNDECORATED);
+        if (AdminModalHost.isAttached()) {
+            showInAdmin(root);
+            return;
+        }
+
+        stage = new Stage(StageStyle.TRANSPARENT);
         if (owner != null) {
             stage.initOwner(owner);
             stage.initModality(Modality.WINDOW_MODAL);
@@ -135,9 +214,12 @@ public class AddAssetDialogController {
             region.setPrefHeight(Math.min(720, maxHeight));
         }
 
-        stage.setScene(new Scene(root));
+        Scene scene = new Scene(root);
+        scene.setFill(Color.TRANSPARENT);
+        stage.setScene(scene);
         stage.setResizable(false);
         stage.sizeToScene();
+        ModalPositioning.blurOwnerUntilHidden(stage, owner);
         stage.setOnShown(event -> {
             centerOnOwner();
             // Keep the form at the top instead of scrolling to the focused field.
@@ -152,7 +234,6 @@ public class AddAssetDialogController {
             }
         });
 
-        Scene scene = stage.getScene();
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE && !saving) {
                 stage.close();
@@ -169,6 +250,24 @@ public class AddAssetDialogController {
         });
 
         stage.showAndWait();
+    }
+
+    private void showInAdmin(Parent root) {
+        inAppModal = true;
+        double width = Math.min(780, Math.max(480, AdminModalHost.availableWidth() - 48));
+        double height = Math.min(720, Math.max(420, AdminModalHost.availableHeight() - 48));
+        dialogRoot.setPrefSize(width, height);
+        AdminModalHost.show(root);
+        root.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE && !saving) {
+                closeDialog();
+                event.consume();
+            }
+        });
+        if (formScroll != null) {
+            formScroll.setVvalue(0);
+            Platform.runLater(() -> formScroll.setVvalue(0));
+        }
     }
 
     private void centerOnOwner() {
@@ -286,7 +385,7 @@ public class AddAssetDialogController {
         }
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
 
-        File file = chooser.showOpenDialog(stage);
+        File file = chooser.showOpenDialog(stage == null ? owner : stage);
         if (file == null) {
             return;
         }
@@ -436,6 +535,18 @@ public class AddAssetDialogController {
             protected Integer call() throws Exception {
                 CopyResult copy = copyIntoLibrary(title, files, required, movie);
                 try {
+                    if (restoreContentId != null) {
+                        List<String> paths = copy.resourcePaths();
+                        List<Double> replacementDurations = new ArrayList<>();
+                        for (int i = 0; i < required; i++) {
+                            replacementDurations.add(capturedDurations[i]);
+                        }
+                        if (!AssetAdminDao.restore(restoreContentId, AdminSession.id(), title,
+                                paths, replacementDurations)) {
+                            throw new SQLException("This asset is no longer marked as deleted.");
+                        }
+                        return restoreContentId;
+                    }
                     List<AssetDao.SceneInput> scenes = new ArrayList<>();
                     for (int i = 0; i < required; i++) {
                         scenes.add(new AssetDao.SceneInput(
@@ -463,7 +574,7 @@ public class AddAssetDialogController {
             if (onSaved != null) {
                 onSaved.run();
             }
-            stage.close();
+            closeDialog();
         });
         saveTask.setOnFailed(event -> {
             saving = false;
@@ -487,7 +598,16 @@ public class AddAssetDialogController {
 
     @FXML
     private void onClose() {
-        if (!saving && stage != null) {
+        if (!saving) {
+            closeDialog();
+        }
+    }
+
+    private void closeDialog() {
+        if (inAppModal) {
+            inAppModal = false;
+            AdminModalHost.hide();
+        } else if (stage != null) {
             stage.close();
         }
     }

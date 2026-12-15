@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.SVGPath?>
+
+<StackPane alignment="TOP_LEFT" maxHeight="-Infinity" maxWidth="-Infinity" minHeight="-Infinity" minWidth="-Infinity" prefHeight="800.0" prefWidth="1280.0" stylesheets="@../CSS_Style/MovieHistory.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Controller.MovieHistoryController">
+   <children>
+      <VBox maxWidth="200.0" prefHeight="800.0" spacing="10.0" styleClass="rail" viewOrder="-1.0">
+         <children>
+            <Region prefHeight="14.0" prefWidth="170.0" />
+            <HBox prefHeight="71.0" prefWidth="155.0">
+               <children>
+                  <StackPane maxHeight="50.0" maxWidth="50.0" minHeight="50.0" minWidth="50.0" prefHeight="50.0" prefWidth="50.0">
+                     <HBox.margin>
+                        <Insets left="10.0" top="8.0" />
+                     </HBox.margin>
+                  </StackPane>
+                  <Region prefHeight="50.0" prefWidth="31.0" />
+                  <VBox prefHeight="200.0" prefWidth="100.0">
+                     <children>
+                        <Label prefHeight="30.0" prefWidth="61.0" styleClass="rail-brand" text="GuessIt" />
+                        <Label styleClass="rail-sub" text="Movie quiz" />
+                     </children>
+                  </VBox>
+               </children>
+               <VBox.margin>
+                  <Insets />
+               </VBox.margin>
+            </HBox>
+            <HBox prefHeight="30.0" prefWidth="200.0">
+               <children>
+                  <Region maxHeight="7.0" maxWidth="7.0" minHeight="7.0" minWidth="7.0" prefHeight="7.0" prefWidth="57.0" style="-fx-background-color: #9d3f3f; -fx-background-radius: 99;">
+                     <HBox.margin>
+                        <Insets left="10.0" top="3.0" />
+                     </HBox.margin>
+                  </Region>
+                  <Label styleClass="rail-live" text="Movie Mode">
+                     <padding>
+                        <Insets left="10.0" />
+                     </padding>
+                  </Label>
+               </children>
+            </HBox>
+            <Button fx:id="btnPlaySidebar" graphicTextGap="12.0" mnemonicParsing="false" onAction="#clickPlaySidebar" prefHeight="30.0" prefWidth="150.0" text="Play" textAlignment="RIGHT">
+               <VBox.margin>
+                  <Insets left="10.0" />
+               </VBox.margin>
+               <graphic>
+                  <SVGPath content="M5 3l14 9-14 9V3z" styleClass="icon-nav" />
+               </graphic>
+            </Button>
+            <Button fx:id="btnHistory" graphicTextGap="12.0" mnemonicParsing="false" onAction="#clickHistory" prefHeight="40.0" prefWidth="150.0" styleClass="nav-item" text="History">
+               <VBox.margin>
+                  <Insets left="10.0" />
+               </VBox.margin>
+               <graphic>
+                  <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2" styleClass="icon-nav-gold" />
+               </graphic>
+            </Button>
+            <Button fx:id="btnHowtoPlay1" graphicTextGap="12.0" mnemonicParsing="false" onAction="#clickHowtoPlay" prefHeight="40.0" prefWidth="150.0" styleClass="nav-item" text="How to Play">
+               <VBox.margin>
+                  <Insets left="10.0" />
+               </VBox.margin>
+               <graphic>
+                  <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01" styleClass="icon-nav" />
+               </graphic>
+            </Button>
+            <Region prefHeight="375.0" prefWidth="170.0" />
+            <HBox prefHeight="64.0" prefWidth="155.0">
+               <children>
+                  <StackPane maxHeight="50.0" maxWidth="50.0" minHeight="50.0" minWidth="50.0" prefHeight="50.0" prefWidth="50.0">
+                     <HBox.margin>
+                        <Insets left="10.0" />
+                     </HBox.margin>
+                  </StackPane>
+                  <Region prefHeight="50.0" prefWidth="50.0" />
+                  <VBox prefHeight="50.0" prefWidth="115.0">
+                     <children>
+                        <Label text="User" />
+                        <Label text="Guessit Player" />
+                     </children>
+                  </VBox>
+               </children>
+            </HBox>
+            <Button fx:id="btnLogout" mnemonicParsing="false" onAction="#clickLogout" prefHeight="40.0" prefWidth="150.0" styleClass="logout-btn" text="Log Out">
+               <VBox.margin>
+                  <Insets left="10.0" />
+               </VBox.margin>
+            </Button>
+            <Region prefHeight="33.0" prefWidth="170.0" />
+         </children>
+      </VBox>
+      <BorderPane maxWidth="1.7976931348623157E308" prefHeight="616.0" prefWidth="1280.0">
+         <top>
+            <HBox prefHeight="78.0" prefWidth="1280.0" spacing="10.0" styleClass="top-rail" BorderPane.alignment="CENTER">
+               <children>
+                  <Region prefHeight="39.0" prefWidth="1060.0" HBox.hgrow="ALWAYS" />
+                  <Button fx:id="btnNoti" mnemonicParsing="false" onAction="#clickNoti" prefHeight="54.0" prefWidth="52.0">
+                     <graphic>
+                        <SVGPath content="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0" styleClass="icon-stroke" />
+                     </graphic>
+                  </Button>
+                  <Button fx:id="btnSetting" mnemonicParsing="false" onAction="#clickSetting" prefWidth="50.0">
+                     <padding>
+                        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+                     </padding>
+                     <graphic>
+                        <SVGPath content="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" styleClass="icon-stroke" />
+                     </graphic>
+                  </Button>
+                  <Button fx:id="btnHome" mnemonicParsing="false" onAction="#clickHome" prefHeight="49.0" prefWidth="52.0">
+                     <padding>
+                        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+                     </padding>
+                     <graphic>
+                        <SVGPath content="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10" styleClass="icon-stroke" />
+                     </graphic>
+                  </Button>
+               </children>
+               <padding>
+                  <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
+               </padding>
+               <BorderPane.margin>
+                  <Insets />
+               </BorderPane.margin>
+               <opaqueInsets>
+                  <Insets />
+               </opaqueInsets>
+            </HBox>
+         </top>
+         <left>
+            <Region prefHeight="722.0" prefWidth="201.0" BorderPane.alignment="CENTER" />
+         </left>
+         <center>
+            <VBox prefHeight="200.0" prefWidth="902.0" spacing="16.0" BorderPane.alignment="CENTER">
+               <children>
+                  <Label styleClass="page-eyebrow" text="Recent Rounds" />
+                  <Label styleClass="page-heading" text="History" />
+                  <Label styleClass="page-copy" text="Example entries are shown here; each round you play is added to this list." />
+                  <HBox prefHeight="99.0" prefWidth="982.0" spacing="10.0">
+                     <children>
+                        <Button fx:id="btnAllRound" mnemonicParsing="false" onAction="#clickAllRound" prefHeight="37.6" prefWidth="119.0" styleClass="play-btn" text="All Rounds" />
+                        <Button fx:id="btnWinRound" mnemonicParsing="false" onAction="#clickWinRound" styleClass="ghost-btn" text="Wins" />
+                        <Button fx:id="btnLossRound" mnemonicParsing="false" onAction="#clickLossRound" styleClass="ghost-btn" text="Losses" />
+                     </children>
+                  </HBox>
+                  <ScrollPane prefHeight="625.0" prefWidth="1080.0" styleClass="menu-scroll" />
+               </children>
+               <padding>
+                  <Insets bottom="30.0" left="44.0" right="44.0" top="34.0" />
+               </padding>
+            </VBox>
+         </center>
+      </BorderPane>
+   </children>
+</StackPane>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane prefHeight="600.0" prefWidth="560.0"
+           styleClass="profile-modal-root"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.admin.controller.AddAdminController">
+    <children>
+        <VBox maxWidth="500.0" spacing="14.0" styleClass="profile-modal-card">
+            <padding>
+                <Insets bottom="20.0" left="28.0" right="28.0" top="20.0" />
+            </padding>
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="14.0">
+                    <children>
+                        <VBox spacing="4.0">
+                            <children>
+                                <Label styleClass="profile-title" text="Add administrator" />
+                                <Label styleClass="profile-subtitle"
+                                       text="Create an active admin account." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#close" styleClass="profile-close" text="×" />
+                    </children>
+                </HBox>
+                <Separator />
+                <VBox spacing="6.0">
+                    <children>
+                        <Label styleClass="profile-field-label" text="Name / username" />
+                        <TextField fx:id="nameField" maxWidth="Infinity"
+                                   promptText="3–32 letters, numbers, . _ or -"
+                                   styleClass="profile-field" />
+                    </children>
+                </VBox>
+                <VBox spacing="6.0">
+                    <children>
+                        <Label styleClass="profile-field-label" text="Email" />
+                        <TextField fx:id="emailField" maxWidth="Infinity"
+                                   promptText="admin@example.com"
+                                   styleClass="profile-field" />
+                    </children>
+                </VBox>
+                <VBox spacing="6.0">
+                    <children>
+                        <Label styleClass="profile-field-label" text="Password" />
+                        <PasswordField fx:id="passwordField" maxWidth="Infinity"
+                                       promptText="Enter a strong password"
+                                       styleClass="profile-field" />
+                    </children>
+                </VBox>
+                <VBox spacing="6.0">
+                    <children>
+                        <Label styleClass="profile-field-label" text="Confirm password" />
+                        <PasswordField fx:id="confirmPasswordField" maxWidth="Infinity"
+                                       onAction="#createAdmin" promptText="Re-enter password"
+                                       styleClass="profile-field" />
+                    </children>
+                </VBox>
+                <Label styleClass="profile-help"
+                       text="Use 8+ characters with uppercase, lowercase, a number, and one of !@#$%^&amp;*."
+                       wrapText="true" />
+                <Label fx:id="errorLabel" minHeight="18.0" styleClass="profile-error"
+                       wrapText="true" />
+                <HBox alignment="CENTER_RIGHT" spacing="10.0">
+                    <children>
+                        <Button onAction="#close" styleClass="profile-secondary-button"
+                                text="Cancel" />
+                        <Button fx:id="createButton" onAction="#createAdmin"
+                                styleClass="profile-save-button" text="Create admin" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+    </children>
+</StackPane>

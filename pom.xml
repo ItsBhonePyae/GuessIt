@@ -211,6 +211,28 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>src/main/java/MainApp/view</directory>
+                <targetPath>fxml/MainApp</targetPath>
+                <includes>
+                    <include>*.fxml</include>
+                    <include>*.css</include>
+                </includes>
+            </resource>
+            <resource>
+                <!-- Play / Result / Report FXML reference their stylesheet
+                     relative to fxml/MainApp, so ship the player CSS there too. -->
+                <directory>src/main/java/CSS_Style</directory>
+                <targetPath>fxml/MainApp</targetPath>
+                <includes>
+                    <include>MoviePlay.css</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -221,6 +243,11 @@
                          "location of system modules is not set" warning. -->
                     <release>16</release>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
             </plugin>
             <!-- The login-test FXMLs and their stylesheet live under
                  src/main/java, which Maven does not copy to the classpath.
@@ -250,8 +277,34 @@
                                     <directory>src/main/java/CSS_Style</directory>
                                     <includes>
                                         <include>otp.css</include>
+                                        <include>MoviePlay.css</include>
                                     </includes>
                                     <targetPath>css</targetPath>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>copy-admin-test-resources</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/fxml/admin</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/java/local_test_files/Admin_Test/view</directory>
+                                    <includes>
+                                        <include>*.fxml</include>
+                                        <include>*.css</include>
+                                    </includes>
+                                </resource>
+                                <resource>
+                                    <directory>src/main/java/CSS_Style</directory>
+                                    <includes>
+                                        <include>Asset_Management.css</include>
+                                    </includes>
                                 </resource>
                             </resources>
                         </configuration>
@@ -294,6 +347,22 @@
                         <id>login-test</id>
                         <configuration>
                             <mainClass>com.example.javagroupproject/local_test_files.Login_Test.LoginTestMain
+                            </mainClass>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Full app: .\mvnw.cmd javafx:run@main-app -->
+                        <id>main-app</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/MainApp.Main
+                            </mainClass>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- Admin console: .\mvnw.cmd javafx:run@admin-test -->
+                        <id>admin-test</id>
+                        <configuration>
+                            <mainClass>com.example.javagroupproject/local_test_files.Admin_Test.Main
                             </mainClass>
                         </configuration>
                     </execution>

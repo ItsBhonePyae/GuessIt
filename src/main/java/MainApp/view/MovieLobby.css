@@ -1,0 +1,310 @@
+/* MovieLobby.css — player / movie lobby.
+   Base #212121, cinema yellow #ffcc17 and house red #c0362c for definition. */
+
+/* ============================================================== shell */
+.lobby-root { -fx-background-color: #212121; }
+.lobby-shell { -fx-background-color: #212121; }
+
+.lobby-top {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: transparent transparent rgba(255, 204, 23, 0.14) transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 12 24 12 24;
+}
+.top-note {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #9a958c;
+}
+
+.icon-btn {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-padding: 7 8 7 8;
+    -fx-cursor: hand;
+}
+.icon-btn:hover {
+    -fx-background-color: rgba(255, 204, 23, 0.10);
+    -fx-border-color: rgba(255, 204, 23, 0.28);
+}
+.icon-btn:hover .icon-stroke { -fx-stroke: #ffcc17; }
+
+/* =============================================================== rail */
+.lobby-rail {
+    -fx-background-color: #1a1a1a;
+    -fx-border-color: transparent rgba(255, 204, 23, 0.12) transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 22 16 18 16;
+}
+
+.film-badge {
+    -fx-background-color: rgba(192, 54, 44, 0.18);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(192, 54, 44, 0.55);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+.film-badge-icon {
+    -fx-fill: transparent;
+    -fx-stroke: #ffcc17;
+    -fx-stroke-width: 1.4;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.rail-brand {
+    -fx-font-size: 17px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #f2efe8;
+}
+.rail-sub {
+    -fx-font-size: 10px;
+    -fx-text-fill: #9a958c;
+}
+.live-dot {
+    -fx-background-color: #c0362c;
+    -fx-background-radius: 99;
+    -fx-effect: dropshadow(gaussian, rgba(192, 54, 44, 0.55), 8, 0.2, 0, 0);
+}
+.rail-live {
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #d9998f;
+}
+
+.nav-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 0 2;
+    -fx-text-fill: #a9a49b;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 600;
+    -fx-alignment: center-left;
+    -fx-padding: 9 12 9 12;
+    -fx-cursor: hand;
+}
+.nav-item:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-border-color: #ffcc17 transparent transparent transparent;
+    -fx-text-fill: #f2efe8;
+}
+.nav-item:hover .icon-nav { -fx-stroke: #ffcc17; }
+
+.nav-item-active {
+    -fx-background-color: rgba(192, 54, 44, 0.16);
+    -fx-background-radius: 8;
+    -fx-border-color: #c0362c transparent transparent transparent;
+    -fx-border-width: 0 0 0 2;
+    -fx-text-fill: #ffcc17;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 700;
+    -fx-alignment: center-left;
+    -fx-padding: 9 12 9 12;
+    -fx-cursor: hand;
+}
+.nav-item-active:hover { -fx-background-color: rgba(192, 54, 44, 0.26); }
+
+.icon-nav {
+    -fx-fill: transparent;
+    -fx-stroke: #a9a49b;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.icon-nav-gold {
+    -fx-fill: transparent;
+    -fx-stroke: #ffcc17;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.promo-card {
+    -fx-background-color: rgba(255, 204, 23, 0.07);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(255, 204, 23, 0.28);
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 11 13 11 13;
+}
+.promo-title {
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b09a62;
+}
+.promo-value {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #ffcc17;
+}
+
+.rail-separator { -fx-background-color: rgba(255, 255, 255, 0.10); }
+.profile-row { -fx-cursor: hand; -fx-padding: 2 0 0 0; }
+.avatar {
+    -fx-background-color: rgba(192, 54, 44, 0.22);
+    -fx-background-radius: 99;
+    -fx-border-color: rgba(255, 204, 23, 0.45);
+    -fx-border-radius: 99;
+    -fx-border-width: 1;
+}
+.avatar-text {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffcc17;
+}
+.profile-name {
+    -fx-font-size: 12.5px;
+    -fx-font-weight: 600;
+    -fx-text-fill: #f2efe8;
+}
+.profile-meta {
+    -fx-font-size: 10px;
+    -fx-text-fill: #9a958c;
+}
+.rail-logout {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: #b08783;
+    -fx-cursor: hand;
+}
+.rail-logout:hover { -fx-text-fill: #ff8f7f; -fx-underline: true; }
+
+/* ============================================================== stage */
+.lobby-stage {
+    -fx-background-color: radial-gradient(center 58% 30%, radius 92%,
+        #2a2a2a 0%, #212121 52%, #191919 100%);
+}
+
+.poster-wall { -fx-padding: 0; -fx-background-color: transparent; }
+.poster-row { -fx-background-color: transparent; }
+
+.poster {
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+    -fx-border-radius: 14;
+    -fx-border-width: 1;
+    -fx-padding: 0;
+}
+.poster-live { -fx-cursor: hand; }
+.poster:hover {
+    -fx-border-color: rgba(255, 204, 23, 0.65);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.60), 22, 0.1, 0, 10);
+}
+.poster:focused {
+    -fx-border-color: #ffcc17;
+    -fx-effect: dropshadow(gaussian, rgba(255, 204, 23, 0.35), 18, 0.12, 0, 0);
+}
+
+.poster-a { -fx-background-color: linear-gradient(to bottom right, #3a2b28, #1c1614); }
+.poster-b { -fx-background-color: linear-gradient(to bottom right, #332b26, #17181a); }
+.poster-c { -fx-background-color: linear-gradient(to bottom right, #3d3128, #221a15); }
+.poster-d { -fx-background-color: linear-gradient(to bottom right, #2e2825, #191512); }
+.poster-e { -fx-background-color: linear-gradient(to bottom right, #2a2f35, #14171a); }
+.poster-f { -fx-background-color: linear-gradient(to bottom right, #3a2a26, #1a1211); }
+.poster-g { -fx-background-color: linear-gradient(to bottom right, #423226, #20150f); }
+.poster-h { -fx-background-color: linear-gradient(to bottom right, #2c2d31, #151619); }
+.poster-i { -fx-background-color: linear-gradient(to bottom right, #3b2d28, #1d140f); }
+.poster-j { -fx-background-color: linear-gradient(to bottom right, #35302a, #161615); }
+
+.poster-scrim {
+    -fx-background-color: linear-gradient(to bottom,
+        rgba(0, 0, 0, 0.0) 32%,
+        rgba(0, 0, 0, 0.50) 66%,
+        rgba(0, 0, 0, 0.90) 100%);
+}
+.poster-number {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 9.5px;
+    -fx-text-fill: rgba(242, 239, 232, 0.42);
+}
+.poster-tag {
+    -fx-font-size: 8px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffcc17;
+}
+.poster-title {
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f7f4ef;
+}
+.poster-soon .poster-title { -fx-text-fill: rgba(240, 236, 228, 0.72); }
+
+.hero-shade {
+    -fx-background-color: linear-gradient(to right,
+        rgba(33, 33, 33, 0.98) 0%,
+        rgba(33, 33, 33, 0.92) 32%,
+        rgba(33, 33, 33, 0.60) 64%,
+        rgba(33, 33, 33, 0.34) 100%);
+}
+.theater-tint {
+    -fx-background-color: linear-gradient(to right,
+        rgba(140, 26, 22, 0.0) 38%,
+        rgba(140, 26, 22, 0.20) 100%);
+}
+
+.hero-panel {
+    -fx-padding: 0 60 0 60;
+}
+.hero-kicker {
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #d0453a;
+}
+.hero-heading {
+    -fx-font-size: 46px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #f2efe8;
+}
+.hero-subtitle {
+    -fx-font-size: 14px;
+    -fx-text-fill: #bab4aa;
+    -fx-line-spacing: 3px;
+}
+.hero-detail {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #9a958c;
+}
+
+.play-btn {
+    -fx-background-color: #ffcc17;
+    -fx-background-radius: 7;
+    -fx-border-color: #ffdf6b;
+    -fx-border-radius: 7;
+    -fx-border-width: 1;
+    -fx-text-fill: #1c160c;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 12 22 12 22;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(255, 204, 23, 0.28), 18, 0.06, 0, 4);
+}
+.play-btn:hover {
+    -fx-background-color: #ffdb4a;
+    -fx-border-color: #ffe98f;
+    -fx-effect: dropshadow(gaussian, rgba(255, 204, 23, 0.42), 22, 0.08, 0, 5);
+}
+.play-btn:disabled { -fx-opacity: 0.45; }
+
+.ghost-btn {
+    -fx-background-color: rgba(255, 255, 255, 0.02);
+    -fx-background-radius: 7;
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+    -fx-border-radius: 7;
+    -fx-border-width: 1;
+    -fx-text-fill: #eee6d8;
+    -fx-font-size: 13px;
+    -fx-padding: 11 18 11 18;
+    -fx-cursor: hand;
+}
+.ghost-btn:hover {
+    -fx-background-color: rgba(192, 54, 44, 0.16);
+    -fx-border-color: #c0362c;
+    -fx-text-fill: #ffe2d9;
+}
+.ghost-btn:hover .icon-stroke-soft { -fx-stroke: #ffcc17; }
+
+.lobby-status {
+    -fx-font-size: 11px;
+    -fx-text-fill: #e88a7c;
+    -fx-padding: 0 0 22 60;
+}

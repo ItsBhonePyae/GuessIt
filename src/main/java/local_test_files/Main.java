@@ -30,9 +30,9 @@ public class Main extends Application {
         // Get the controller and start a round with the Lord of the Rings clips
         test_movie_controller controller = loader.getController();
         java.util.List<java.nio.file.Path> clips = java.util.List.of(
-            java.nio.file.Path.of("src/main/resources/assets/clips/LordOfTheRings/scene1.mp4"),
-            java.nio.file.Path.of("src/main/resources/assets/clips/LordOfTheRings/scene2.mp4"),
-            java.nio.file.Path.of("src/main/resources/assets/clips/LordOfTheRings/scene3.mp4")
+            java.nio.file.Path.of("src/main/resources/assets/VideoFiles/LordOfTheRings/scene1.mp4"),
+            java.nio.file.Path.of("src/main/resources/assets/VideoFiles/LordOfTheRings/scene2.mp4"),
+            java.nio.file.Path.of("src/main/resources/assets/VideoFiles/LordOfTheRings/scene3.mp4")
         );
         controller.startRound(1, 5, clips);
 

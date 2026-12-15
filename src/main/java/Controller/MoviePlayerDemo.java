@@ -7,10 +7,10 @@ import javafx.scene.control.Button;
 public class MoviePlayerDemo {
 
     @FXML
-    private Button btnHideSidebar;
+    private Button btnHistory;
 
     @FXML
-    private Button btnHistory;
+    private Button btnHome;
 
     @FXML
     private Button btnHowtoPlay1;
@@ -19,15 +19,19 @@ public class MoviePlayerDemo {
     private Button btnHowtoPlay2;
 
     @FXML
+    private Button btnLogout;
+
+    @FXML
     private Button btnNoti;
 
     @FXML
     private Button btnPlay;
 
     @FXML
-    void clickHideSidebar(ActionEvent event) {
+    private Button btnPlaySidebar;
 
-    }
+    @FXML
+    private Button btnSetting;
 
     @FXML
     void clickHistory(ActionEvent event) {
@@ -35,7 +39,17 @@ public class MoviePlayerDemo {
     }
 
     @FXML
+    void clickHome(ActionEvent event) {
+
+    }
+
+    @FXML
     void clickHowtoPlay(ActionEvent event) {
+
+    }
+
+    @FXML
+    void clickLogout(ActionEvent event) {
 
     }
 
@@ -46,6 +60,11 @@ public class MoviePlayerDemo {
 
     @FXML
     void clickPlay(ActionEvent event) {
+
+    }
+
+    @FXML
+    void clickSetting(ActionEvent event) {
 
     }
 
