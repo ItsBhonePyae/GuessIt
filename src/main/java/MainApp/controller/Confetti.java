@@ -16,8 +16,8 @@ import java.util.Random;
 public final class Confetti {
 
     private static final Color[] PALETTE = {
-            Color.web("#f5c26b"), Color.web("#5fd0b3"), Color.web("#e0685c"),
-            Color.web("#7ab8ff"), Color.web("#ffffff"), Color.web("#b17b30")
+            Color.web("#ffcc17"), Color.web("#e0b414"), Color.web("#c0362c"),
+            Color.web("#e0685c"), Color.web("#ffffff"), Color.web("#ffd75e")
     };
 
     private Confetti() {

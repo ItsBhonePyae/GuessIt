@@ -6,8 +6,6 @@ import MainApp.util.Theme;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.effect.Effect;
-import javafx.scene.effect.GaussianBlur;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -36,22 +34,7 @@ final class AccountModalDialog {
 
             Scene scene = new Scene(root, width, height, Color.TRANSPARENT);
             Theme.apply(scene);
-            scene.setFill(Color.TRANSPARENT);
-            root.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-            dialog.setScene(scene);
-            dialog.setResizable(false);
-            dialog.setOnShown(event -> ModalPositioning.centerOnOwner(dialog, owner));
-
-            Parent ownerRoot = owner == null || owner.getScene() == null
-                    ? null : owner.getScene().getRoot();
-            Effect previousEffect = ownerRoot == null ? null : ownerRoot.getEffect();
-            GaussianBlur blur = new GaussianBlur(9);
-            if (ownerRoot != null) ownerRoot.setEffect(blur);
-            dialog.setOnHidden(event -> {
-                if (ownerRoot != null && ownerRoot.getEffect() == blur) {
-                    ownerRoot.setEffect(previousEffect);
-                }
-            });
+            ModalPositioning.configureModal(dialog, scene, owner);
 
             configureController.accept(loader, dialog);
             dialog.showAndWait();

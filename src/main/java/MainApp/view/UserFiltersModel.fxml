@@ -20,8 +20,7 @@
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="MainApp.admin.controller.UserFiltersController">
     <children>
-        <VBox maxWidth="700.0" spacing="16.0"
-              styleClass="profile-modal-card filter-modal-card">
+        <VBox maxWidth="700.0" spacing="16.0" styleClass="profile-modal-card">
             <padding>
                 <Insets bottom="24.0" left="28.0" right="28.0" top="24.0" />
             </padding>

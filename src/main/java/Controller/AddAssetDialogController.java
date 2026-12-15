@@ -1,7 +1,9 @@
 package Controller;
 
 import MainApp.admin.dao.AssetAdminDao;
+import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
+import MainApp.util.ModalPositioning;
 import javafx.concurrent.Task;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -17,9 +19,11 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
 import javafx.stage.Screen;
@@ -99,6 +103,7 @@ public class AddAssetDialogController {
     private Window owner;
     private Runnable onSaved;
     private boolean saving;
+    private boolean inAppModal;
     private Integer restoreContentId;
     private double dragOffsetX;
     private double dragOffsetY;
@@ -185,8 +190,12 @@ public class AddAssetDialogController {
     }
 
     private void show(Parent root) {
-        stage = new Stage();
-        stage.initStyle(StageStyle.UNDECORATED);
+        if (AdminModalHost.isAttached()) {
+            showInAdmin(root);
+            return;
+        }
+
+        stage = new Stage(StageStyle.TRANSPARENT);
         if (owner != null) {
             stage.initOwner(owner);
             stage.initModality(Modality.WINDOW_MODAL);
@@ -205,9 +214,12 @@ public class AddAssetDialogController {
             region.setPrefHeight(Math.min(720, maxHeight));
         }
 
-        stage.setScene(new Scene(root));
+        Scene scene = new Scene(root);
+        scene.setFill(Color.TRANSPARENT);
+        stage.setScene(scene);
         stage.setResizable(false);
         stage.sizeToScene();
+        ModalPositioning.blurOwnerUntilHidden(stage, owner);
         stage.setOnShown(event -> {
             centerOnOwner();
             // Keep the form at the top instead of scrolling to the focused field.
@@ -222,7 +234,6 @@ public class AddAssetDialogController {
             }
         });
 
-        Scene scene = stage.getScene();
         scene.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE && !saving) {
                 stage.close();
@@ -239,6 +250,24 @@ public class AddAssetDialogController {
         });
 
         stage.showAndWait();
+    }
+
+    private void showInAdmin(Parent root) {
+        inAppModal = true;
+        double width = Math.min(780, Math.max(480, AdminModalHost.availableWidth() - 48));
+        double height = Math.min(720, Math.max(420, AdminModalHost.availableHeight() - 48));
+        dialogRoot.setPrefSize(width, height);
+        AdminModalHost.show(root);
+        root.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE && !saving) {
+                closeDialog();
+                event.consume();
+            }
+        });
+        if (formScroll != null) {
+            formScroll.setVvalue(0);
+            Platform.runLater(() -> formScroll.setVvalue(0));
+        }
     }
 
     private void centerOnOwner() {
@@ -356,7 +385,7 @@ public class AddAssetDialogController {
         }
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
 
-        File file = chooser.showOpenDialog(stage);
+        File file = chooser.showOpenDialog(stage == null ? owner : stage);
         if (file == null) {
             return;
         }
@@ -545,7 +574,7 @@ public class AddAssetDialogController {
             if (onSaved != null) {
                 onSaved.run();
             }
-            stage.close();
+            closeDialog();
         });
         saveTask.setOnFailed(event -> {
             saving = false;
@@ -569,7 +598,16 @@ public class AddAssetDialogController {
 
     @FXML
     private void onClose() {
-        if (!saving && stage != null) {
+        if (!saving) {
+            closeDialog();
+        }
+    }
+
+    private void closeDialog() {
+        if (inAppModal) {
+            inAppModal = false;
+            AdminModalHost.hide();
+        } else if (stage != null) {
             stage.close();
         }
     }

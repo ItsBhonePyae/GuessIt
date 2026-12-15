@@ -9,8 +9,6 @@ import MainApp.util.Session;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.effect.Effect;
-import javafx.scene.effect.GaussianBlur;
 import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
@@ -54,31 +52,18 @@ public final class GameHost {
             GameHost host = new GameHost();
             controller.init(host, GameDao.loadPlayableMovies("movie").size());
 
-            Stage stage = new Stage();
-            stage.initStyle(StageStyle.TRANSPARENT);
+            Stage stage = new Stage(StageStyle.TRANSPARENT);
             stage.initModality(Modality.APPLICATION_MODAL);
             stage.initOwner(Navigator.stage());
             stage.setTitle("Game settings");
             Scene scene = new Scene(root, 680, 560, Color.TRANSPARENT);
             MainApp.util.Theme.apply(scene);
-            root.setStyle("-fx-background-color: transparent;");
-
             Stage owner = Navigator.stage();
-            Parent ownerRoot = owner == null || owner.getScene() == null
-                    ? null : owner.getScene().getRoot();
-            Effect previousEffect = ownerRoot == null ? null : ownerRoot.getEffect();
-            GaussianBlur blur = new GaussianBlur(9);
-            if (ownerRoot != null) {
-                ownerRoot.setEffect(blur);
+            String setupCss = GameHost.class.getResource("/css/MoviePlay.css").toExternalForm();
+            if (!scene.getStylesheets().contains(setupCss)) {
+                scene.getStylesheets().add(setupCss);
             }
-            stage.setOnHidden(event -> {
-                if (ownerRoot != null && ownerRoot.getEffect() == blur) {
-                    ownerRoot.setEffect(previousEffect);
-                }
-            });
-            stage.setOnShown(event -> ModalPositioning.centerOnOwner(stage, owner));
-            stage.setScene(scene);
-            stage.setResizable(false);
+            ModalPositioning.configureModal(stage, scene, owner);
             controller.setStage(stage);
             stage.show();
         } catch (Exception e) {

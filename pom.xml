@@ -217,6 +217,15 @@
                     <include>*.css</include>
                 </includes>
             </resource>
+            <resource>
+                <!-- Play / Result / Report FXML reference their stylesheet
+                     relative to fxml/MainApp, so ship the player CSS there too. -->
+                <directory>src/main/java/CSS_Style</directory>
+                <targetPath>fxml/MainApp</targetPath>
+                <includes>
+                    <include>MoviePlay.css</include>
+                </includes>
+            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -262,6 +271,7 @@
                                     <directory>src/main/java/CSS_Style</directory>
                                     <includes>
                                         <include>otp.css</include>
+                                        <include>MoviePlay.css</include>
                                     </includes>
                                     <targetPath>css</targetPath>
                                 </resource>

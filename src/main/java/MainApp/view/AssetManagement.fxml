@@ -12,23 +12,19 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<AnchorPane prefHeight="750.0" prefWidth="1100.0" styleClass="assets-root"
-            stylesheets="@AssetsManagement.css"
-            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="MainApp.admin.controller.AssetManagementController">
+<AnchorPane prefHeight="750.0" prefWidth="1100.0" styleClass="assets-root" stylesheets="@AssetsManagement.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.admin.controller.AssetManagementController">
     <children>
-        <VBox spacing="18.0" styleClass="content-container"
-              AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0"
-              AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+        <VBox spacing="18.0" styleClass="content-container" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
             <padding>
                 <Insets bottom="20.0" left="24.0" right="24.0" top="20.0" />
             </padding>
             <children>
                 <HBox alignment="CENTER_LEFT" spacing="12.0">
                     <children>
-                        <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="260.0"
-                                   promptText="Search assets..." styleClass="search-field" />
+                        <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="260.0" promptText="Search assets..." styleClass="search-field" />
                         <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#openAddDialog"
+                                styleClass="add-asset-button" text="Add new" />
                     </children>
                 </HBox>
 
@@ -69,10 +65,8 @@
 
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                             <children>
-                                <Button onAction="#openFilterDialog" styleClass="action-button"
-                                        text="Filter" />
-                                <Button onAction="#clearFilters" styleClass="action-button"
-                                        text="Clear" />
+                                <Button onAction="#openFilterDialog" styleClass="action-button" text="Filter" />
+                                <Button onAction="#clearFilters" styleClass="action-button" text="Clear" />
                                 <Region HBox.hgrow="ALWAYS" />
                             </children>
                         </HBox>
@@ -81,7 +75,6 @@
 
                         <TableView fx:id="assetTable" styleClass="assets-table" VBox.vgrow="ALWAYS">
                             <columns>
-                                <TableColumn fx:id="colId" prefWidth="55.0" text="ID" />
                                 <TableColumn fx:id="colTitle" prefWidth="170.0" text="Title" />
                                 <TableColumn fx:id="colType" prefWidth="80.0" text="Type" />
                                 <TableColumn fx:id="colCategory" prefWidth="105.0" text="Category" />
@@ -89,9 +82,7 @@
                                 <TableColumn fx:id="colDifficulty" prefWidth="100.0" text="Difficulty" />
                                 <TableColumn fx:id="colDuration" prefWidth="90.0" text="Duration" />
                                 <TableColumn fx:id="colStatus" prefWidth="85.0" text="Status" />
-                                <TableColumn fx:id="colCreated" prefWidth="145.0" text="Created" />
-                                <TableColumn fx:id="colAction" prefWidth="145.0"
-                                             sortable="false" text="Actions" />
+                                <TableColumn fx:id="colAction" prefWidth="145.0" sortable="false" text="Actions" />
                             </columns>
                             <columnResizePolicy>
                                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
@@ -105,10 +96,8 @@
                             <children>
                                 <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
                                 <Region HBox.hgrow="ALWAYS" />
-                                <Button fx:id="prevButton" onAction="#handlePrevious"
-                                        styleClass="action-button" text="Previous" />
-                                <Button fx:id="nextButton" onAction="#handleNext"
-                                        styleClass="action-button" text="Next" />
+                                <Button fx:id="prevButton" onAction="#handlePrevious" styleClass="action-button" text="Previous" />
+                                <Button fx:id="nextButton" onAction="#handleNext" styleClass="action-button" text="Next" />
                             </children>
                         </HBox>
                     </children>

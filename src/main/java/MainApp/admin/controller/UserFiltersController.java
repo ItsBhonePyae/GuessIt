@@ -3,13 +3,13 @@ package MainApp.admin.controller;
 import MainApp.admin.dao.UserDao;
 import MainApp.admin.model.AssetFilterCriteria;
 import MainApp.admin.model.UserFilterCriteria;
+import MainApp.admin.util.AdminModalHost;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.stage.Stage;
 
 import java.time.LocalDate;
 import java.util.function.Consumer;
@@ -30,7 +30,6 @@ public class UserFiltersController {
     @FXML private Label fromFieldLabel;
     @FXML private Label toFieldLabel;
 
-    private Stage stage;
     private Consumer<UserFilterCriteria> applyHandler;
     private Consumer<AssetFilterCriteria> assetApplyHandler;
     private boolean assetMode;
@@ -41,9 +40,7 @@ public class UserFiltersController {
         userRoleComboBox.setItems(FXCollections.observableArrayList(UserDao.rolesSafe()));
     }
 
-    void init(Stage owner, UserFilterCriteria initial,
-              Consumer<UserFilterCriteria> onApply) {
-        stage = owner;
+    void init(UserFilterCriteria initial, Consumer<UserFilterCriteria> onApply) {
         assetMode = false;
         applyHandler = onApply;
         titleLabel.setText("Filter users");
@@ -55,9 +52,8 @@ public class UserFiltersController {
         registeredToPicker.setValue(initial.registeredTo());
     }
 
-    void initAssets(Stage owner, AssetFilterCriteria initial,
+    void initAssets(AssetFilterCriteria initial,
                     Consumer<AssetFilterCriteria> onApply) {
-        stage = owner;
         assetMode = true;
         assetApplyHandler = onApply;
         titleLabel.setText("Filter assets");
@@ -113,12 +109,12 @@ public class UserFiltersController {
                     selected(userStatusComboBox, "All statuses"),
                     from, to));
         }
-        stage.close();
+        AdminModalHost.hide();
     }
 
     @FXML
     private void closeModal() {
-        stage.close();
+        AdminModalHost.hide();
     }
 
     private static String selected(ComboBox<String> comboBox, String fallback) {

@@ -1,0 +1,584 @@
+package MainApp.controller;
+
+import MainApp.dao.CatalogDao;
+import MainApp.model.Movie;
+import MainApp.util.AuthLogout;
+import MainApp.util.ModalPositioning;
+import MainApp.util.Navigator;
+import MainApp.util.Session;
+import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.ParallelTransition;
+import javafx.animation.PauseTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
+import javafx.concurrent.Task;
+import javafx.event.EventHandler;
+import javafx.fxml.FXML;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
+
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Movie lobby (idle screen): rows of real posters drift slowly back and forth
+ * behind the hero. Layout follows {@code View/MoviePlayerDemo.fxml}, palette
+ * follows {@code actualapp/fxml_view/Movie.fxml}.
+ */
+public class MovieLobbyController {
+
+    private static final String POSTER_DIR = "/assets/the movie posters/";
+
+    private static final double POSTER_WIDTH = 180;
+    private static final double POSTER_HEIGHT = 270;
+    private static final double POSTER_GAP = 14;
+    private static final double POSTER_RADIUS = 14;
+    private static final int MIN_ROWS = 3;
+
+    private static final String[] POSTER_TONES = {
+            "poster-a", "poster-b", "poster-c", "poster-d", "poster-e",
+            "poster-f", "poster-g", "poster-h", "poster-i", "poster-j"
+    };
+
+    /** One entry: title, genre tag, poster file in assets/the movie posters. */
+    private static final String[][] POSTERS = {
+            {"ABOVE THE BELOW", "THRILLER", "above_the_below.jpg"},
+            {"DUNE: PART THREE", "SCI-FI", "dune_part_three_ver24.jpg"},
+            {"MOANA", "ADVENTURE", "moana_ver15.jpg"},
+            {"THE CAT IN THE HAT", "FAMILY", "cat_in_the_hat_ver4.jpg"},
+            {"EBENEZER", "DRAMA", "ebenezer_ver2.jpg"},
+            {"I PLAY ROCKY", "DRAMA", "i_play_rocky_ver2.jpg"},
+            {"AVENGERS: DOOMSDAY", "ACTION", "avengers_doomsday_ver7.jpg"},
+            {"HEXED", "FANTASY", "hexed_ver3.jpg"},
+            {"THE LONG WINTER", "DRAMA", "long_winter_ver2.jpg"},
+            {"SPIDER-MAN: BRAND NEW DAY", "ACTION", "spiderman_brand_new_day_ver25.jpg"},
+            {"SNOWDEN", "THRILLER", "snowden.jpg"},
+            {"STAR WARS", "SCI-FI", "star_wars_ver17.jpg"},
+            {"WHALE FALL", "MYSTERY", "whalefall_ver4.jpg"}
+    };
+
+    @FXML private StackPane lobbyRoot;
+    @FXML private StackPane stage;
+    @FXML private VBox posterWall;
+    @FXML private VBox heroPanel;
+    @FXML private Label topNote;
+    @FXML private Label kickerLabel;
+    @FXML private Label headingLabel;
+    @FXML private Label subtitleLabel;
+    @FXML private HBox ctaRow;
+    @FXML private Label libraryNote;
+    @FXML private Label statusLabel;
+    @FXML private Label lblRounds;
+    @FXML private Label lblUser;
+    @FXML private Label lblUserMeta;
+    @FXML private Label avatarLetter;
+    @FXML private Label lblLogout;
+    @FXML private Button playButton;
+
+    private final List<Node> posters = new ArrayList<>();
+    private final List<Animation> introAnimations = new ArrayList<>();
+    private final List<Timeline> rowDrifts = new ArrayList<>();
+    private final Map<String, Image> imageCache = new HashMap<>();
+    private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
+
+    private boolean introPlayed;
+
+    @FXML
+    void initialize() {
+        applySession();
+        lblRounds.setText("5 rounds  ·  60 sec");
+        posterWall.setFillWidth(false);
+        clipStage();
+        installResizeHandling();
+        playIntro();
+        loadLibrary();
+        installShortcuts();
+    }
+
+    /** Keeps the oversized poster wall from bleeding over the rail. */
+    private void clipStage() {
+        Rectangle clip = new Rectangle();
+        clip.widthProperty().bind(stage.widthProperty());
+        clip.heightProperty().bind(stage.heightProperty());
+        stage.setClip(clip);
+        stage.setMinSize(0, 0);
+        lobbyRoot.setMinSize(0, 0);
+    }
+
+    /* ===================================================== session / rail */
+
+    private void applySession() {
+        String name = Session.displayName();
+        topNote.setText(Session.signedIn()
+                ? "Signed in as " + name : "Playing as guest");
+        lblUser.setText(name);
+        avatarLetter.setText(name.isBlank()
+                ? "G" : name.substring(0, 1).toUpperCase(Locale.ROOT));
+
+        if (!Session.signedIn()) {
+            lblUserMeta.setText("Guest pass");
+            lblLogout.setText("Sign in");
+        } else if (Session.isAdmin()) {
+            lblUserMeta.setText("Administrator");
+            lblLogout.setText("Log out");
+        } else {
+            lblUserMeta.setText("GuessIt player");
+            lblLogout.setText("Log out");
+        }
+    }
+
+    /* =========================================================== library */
+
+    private void loadLibrary() {
+        Task<List<Movie>> task = new Task<>() {
+            @Override
+            protected List<Movie> call() throws Exception {
+                return CatalogDao.movies("movie", 24);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            List<Movie> movies = task.getValue() == null ? List.of() : task.getValue();
+            int count = movies.size();
+            libraryNote.setText(count == 0
+                    ? "The library is empty — add scenes in the admin console to play."
+                    : count + (count == 1 ? " playable movie" : " playable movies")
+                            + "  ·  5 rounds  ·  60 seconds per round");
+            playButton.setDisable(count == 0);
+            statusLabel.setText("");
+        });
+        task.setOnFailed(event -> {
+            statusLabel.setText("Could not reach the library — showing the lobby preview.");
+            libraryNote.setText("5 rounds  ·  60 seconds per round");
+        });
+        Thread worker = new Thread(task, "guessit-movie-lobby");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /* ========================================================= poster wall */
+
+    /** Rebuilds the drifting rows to exactly cover the current stage size. */
+    private void rebuildWall() {
+        double width = stage.getWidth();
+        double height = stage.getHeight();
+        if (width <= 1 || height <= 1) {
+            return;
+        }
+
+        stopDrifts();
+        posterWall.getChildren().clear();
+        posters.clear();
+
+        int rows = Math.max(MIN_ROWS,
+                (int) Math.ceil((height + POSTER_GAP) / (POSTER_HEIGHT + POSTER_GAP)));
+        int index = 0;
+        for (int row = 0; row < rows; row++) {
+            double amplitude = 58 + (row % 4) * 12;
+            int count = (int) Math.ceil(
+                    (width + amplitude * 2 + POSTER_WIDTH) / (POSTER_WIDTH + POSTER_GAP)) + 1;
+
+            HBox rowBox = new HBox(POSTER_GAP);
+            rowBox.getStyleClass().add("poster-row");
+            rowBox.setAlignment(Pos.CENTER_LEFT);
+            for (int column = 0; column < count; column++, index++) {
+                rowBox.getChildren().add(createPoster(index, rowBox));
+            }
+            posterWall.getChildren().add(rowBox);
+
+            double contentWidth = count * (POSTER_WIDTH + POSTER_GAP) - POSTER_GAP;
+            double base = -(contentWidth - width) / 2;
+            driftRow(rowBox, base, amplitude, 30 + (row % 3) * 6, 6 + row * 3,
+                    row % 2 == 0 ? 1 : -1);
+        }
+
+        if (introPlayed) {
+            for (Node card : posters) {
+                card.setOpacity(1);
+                card.setTranslateY(0);
+                card.setScaleX(1);
+                card.setScaleY(1);
+            }
+        } else {
+            introPlayed = true;
+            animateWall();
+        }
+    }
+
+    /** One row, drifting slowly back and forth with its own phase and pace. */
+    private void driftRow(HBox row, double base, double amplitude, double seconds,
+                          double phase, int direction) {
+        double from = base - direction * amplitude;
+        double to = base + direction * amplitude;
+        row.setTranslateX(from);
+
+        Timeline drift = new Timeline(
+                new KeyFrame(Duration.ZERO, new KeyValue(row.translateXProperty(), from)),
+                new KeyFrame(Duration.seconds(seconds),
+                        new KeyValue(row.translateXProperty(), to, Interpolator.EASE_BOTH)));
+        drift.setAutoReverse(true);
+        drift.setCycleCount(Animation.INDEFINITE);
+        drift.play();
+        drift.jumpTo(Duration.seconds(phase));
+
+        // Hold still while the pointer is over the wall.
+        row.setOnMouseEntered(event -> drift.pause());
+        row.setOnMouseExited(event -> drift.play());
+        rowDrifts.add(drift);
+    }
+
+    private StackPane createPoster(int index, HBox row) {
+        String[] entry = POSTERS[index % POSTERS.length];
+
+        StackPane card = new StackPane();
+        card.getStyleClass().addAll("poster", POSTER_TONES[index % POSTER_TONES.length]);
+        card.setMinSize(POSTER_WIDTH, POSTER_HEIGHT);
+        card.setPrefSize(POSTER_WIDTH, POSTER_HEIGHT);
+        card.setMaxSize(POSTER_WIDTH, POSTER_HEIGHT);
+
+        Rectangle clip = new Rectangle(POSTER_WIDTH, POSTER_HEIGHT);
+        clip.setArcWidth(POSTER_RADIUS * 2);
+        clip.setArcHeight(POSTER_RADIUS * 2);
+        card.setClip(clip);
+
+        ImageView image = posterImage(entry[2], card);
+        Region scrim = new Region();
+        scrim.getStyleClass().add("poster-scrim");
+        scrim.setMouseTransparent(true);
+
+        Label number = new Label(String.format("%02d", index + 1));
+        number.getStyleClass().add("poster-number");
+        number.setMouseTransparent(true);
+        StackPane.setAlignment(number, Pos.TOP_LEFT);
+        StackPane.setMargin(number, new Insets(12, 0, 0, 13));
+
+        Label tag = new Label(entry[1]);
+        tag.getStyleClass().add("poster-tag");
+        Label title = new Label(entry[0]);
+        title.getStyleClass().add("poster-title");
+        title.setWrapText(true);
+        title.setMaxWidth(POSTER_WIDTH - 26);
+
+        VBox meta = new VBox(2, tag, title);
+        meta.setAlignment(Pos.BOTTOM_LEFT);
+        meta.setPadding(new Insets(13));
+        meta.setMouseTransparent(true);
+        StackPane.setAlignment(meta, Pos.BOTTOM_LEFT);
+
+        card.getChildren().add(scrim);
+        if (image != null) {
+            card.getChildren().add(0, image);
+        }
+        card.getChildren().addAll(number, meta);
+        installHover(card, row);
+        posters.add(card);
+        return card;
+    }
+
+    /** Loads (and caches) one real poster, cover-fitted to the card. */
+    private ImageView posterImage(String fileName, StackPane card) {
+        Image image = imageCache.computeIfAbsent(fileName, name -> {
+            URL url = MovieLobbyController.class.getResource(POSTER_DIR + name);
+            if (url == null) {
+                System.err.println("[GuessIt] Missing poster: " + POSTER_DIR + name);
+                return null;
+            }
+            return new Image(url.toExternalForm(), POSTER_WIDTH * 2, POSTER_HEIGHT * 2,
+                    true, true, true);
+        });
+        if (image == null) {
+            return null;
+        }
+
+        ImageView view = new ImageView(image);
+        view.setManaged(false);
+        view.setMouseTransparent(true);
+        view.setSmooth(true);
+        view.setPreserveRatio(false);
+        Runnable fit = () -> coverFit(view, image, POSTER_WIDTH, POSTER_HEIGHT);
+        image.widthProperty().addListener((observable, oldValue, newValue) -> fit.run());
+        image.heightProperty().addListener((observable, oldValue, newValue) -> fit.run());
+        fit.run();
+        return view;
+    }
+
+    private static void coverFit(ImageView view, Image image, double width, double height) {
+        double imageWidth = image.getWidth();
+        double imageHeight = image.getHeight();
+        if (imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) {
+            return;
+        }
+        double scale = Math.max(width / imageWidth, height / imageHeight);
+        double viewportWidth = width / scale;
+        double viewportHeight = height / scale;
+        view.setViewport(new Rectangle2D((imageWidth - viewportWidth) / 2,
+                (imageHeight - viewportHeight) / 2, viewportWidth, viewportHeight));
+        view.setFitWidth(width);
+        view.setFitHeight(height);
+    }
+
+    private void installHover(StackPane card, HBox row) {
+        ScaleTransition grow = new ScaleTransition(Duration.millis(190), card);
+        grow.setInterpolator(Interpolator.EASE_OUT);
+        TranslateTransition lift = new TranslateTransition(Duration.millis(190), card);
+        lift.setInterpolator(Interpolator.EASE_OUT);
+
+        card.setOnMouseEntered(event -> {
+            card.setViewOrder(-1);
+            row.setViewOrder(-1);
+            grow.stop();
+            lift.stop();
+            grow.setToX(1.045);
+            grow.setToY(1.045);
+            lift.setToY(-8);
+            grow.playFromStart();
+            lift.playFromStart();
+        });
+        card.setOnMouseExited(event -> {
+            grow.stop();
+            lift.stop();
+            grow.setToX(1);
+            grow.setToY(1);
+            lift.setToY(0);
+            grow.setOnFinished(done -> {
+                if (!card.isHover()) {
+                    card.setViewOrder(0);
+                    row.setViewOrder(0);
+                }
+            });
+            grow.playFromStart();
+            lift.playFromStart();
+        });
+    }
+
+    /* ======================================================== responsive */
+
+    private void installResizeHandling() {
+        rebuildDelay.setOnFinished(event -> {
+            rebuildWall();
+            applyResponsiveHero();
+        });
+        stage.widthProperty().addListener((observable, oldValue, newValue) ->
+                rebuildDelay.playFromStart());
+        stage.heightProperty().addListener((observable, oldValue, newValue) ->
+                rebuildDelay.playFromStart());
+        stage.widthProperty().addListener((observable, oldValue, newValue) -> {
+            applyResponsiveHero();
+            topNote.setVisible(newValue.doubleValue() >= 1024);
+            topNote.setManaged(newValue.doubleValue() >= 1024);
+        });
+        javafx.application.Platform.runLater(this::applyResponsiveHero);
+    }
+
+    /** Scales the hero type and spacing with the stage instead of clipping it. */
+    private void applyResponsiveHero() {
+        double width = stage.getWidth();
+        if (width <= 1) {
+            return;
+        }
+        double headingSize = clamp(width * 0.036, 30, 46);
+        headingLabel.setStyle("-fx-font-size: " + Math.round(headingSize) + "px;");
+        subtitleLabel.setStyle("-fx-font-size: "
+                + Math.round(clamp(width * 0.0115, 12, 14)) + "px;");
+        kickerLabel.setStyle("-fx-font-size: "
+                + clamp(width * 0.0082, 9, 10.5) + "px;");
+
+        boolean compact = width < 720;
+        subtitleLabel.setVisible(!compact);
+        subtitleLabel.setManaged(!compact);
+        heroPanel.setPadding(new Insets(0, Math.round(clamp(width * 0.05, 26, 60)), 0,
+                Math.round(clamp(width * 0.05, 26, 60))));
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    /* ========================================================== animations */
+
+    private void playIntro() {
+        Node[] hero = {topNote, kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote};
+        for (int i = 0; i < hero.length; i++) {
+            Node node = hero[i];
+            node.setOpacity(0);
+            node.setTranslateY(16);
+
+            FadeTransition fade = new FadeTransition(Duration.millis(320), node);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+
+            TranslateTransition rise = new TranslateTransition(Duration.millis(360), node);
+            rise.setFromY(16);
+            rise.setToY(0);
+            rise.setInterpolator(Interpolator.EASE_OUT);
+
+            ParallelTransition step = new ParallelTransition(fade, rise);
+            step.setDelay(Duration.millis(60L * i));
+            step.setOnFinished(done -> {
+                node.setOpacity(1);
+                node.setTranslateY(0);
+            });
+            introAnimations.add(step);
+            step.play();
+        }
+    }
+
+    private void animateWall() {
+        for (int i = 0; i < posters.size(); i++) {
+            Node card = posters.get(i);
+            card.setOpacity(0);
+            card.setTranslateY(26);
+            card.setScaleX(0.95);
+            card.setScaleY(0.95);
+
+            FadeTransition fade = new FadeTransition(Duration.millis(420), card);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+
+            TranslateTransition rise = new TranslateTransition(Duration.millis(460), card);
+            rise.setFromY(26);
+            rise.setToY(0);
+            rise.setInterpolator(Interpolator.EASE_OUT);
+
+            ScaleTransition settle = new ScaleTransition(Duration.millis(460), card);
+            settle.setFromX(0.95);
+            settle.setFromY(0.95);
+            settle.setToX(1);
+            settle.setToY(1);
+            settle.setInterpolator(Interpolator.EASE_OUT);
+
+            ParallelTransition step = new ParallelTransition(fade, rise, settle);
+            step.setDelay(Duration.millis(90L + i * 18L));
+            step.setOnFinished(done -> {
+                card.setOpacity(1);
+                card.setTranslateY(0);
+                card.setScaleX(1);
+                card.setScaleY(1);
+            });
+            introAnimations.add(step);
+            step.play();
+        }
+    }
+
+    private void stopDrifts() {
+        for (Timeline drift : rowDrifts) {
+            drift.stop();
+        }
+        rowDrifts.clear();
+    }
+
+    private void installShortcuts() {
+        EventHandler<KeyEvent> escape = event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                home();
+                event.consume();
+            }
+        };
+        lobbyRoot.sceneProperty().addListener((observable, oldScene, scene) -> {
+            if (oldScene != null) {
+                oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, escape);
+            }
+            if (scene != null) {
+                scene.addEventFilter(KeyEvent.KEY_PRESSED, escape);
+            }
+        });
+    }
+
+    /* ============================================================= actions */
+
+    @FXML
+    void play() {
+        GameHost.openSetup();
+    }
+
+    @FXML
+    void howTo() {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION,
+                "Each round plays a short movie scene. Guess the title before the timer ends.\n\n"
+                        + "Hint: -1,500 pts   ·   More timeline: -1,000 / -1,500 pts\n"
+                        + "Another scene: -1,500 pts (timer resets to 3s)\n"
+                        + "Perfect round: 10,000 pts");
+        alert.setTitle("How to play");
+        alert.setHeaderText("Guess the movie");
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+        alert.showAndWait();
+    }
+
+    @FXML
+    void history() {
+        info("Match history is coming soon. Play a round and your score will be saved.");
+    }
+
+    @FXML
+    void home() {
+        Navigator.go("menu");
+    }
+
+    @FXML
+    void settings() {
+        if (!Session.signedIn()) {
+            info("Sign in to manage account settings.");
+            return;
+        }
+        SettingsDialog.show();
+    }
+
+    @FXML
+    void notifications() {
+        info("No new notifications right now.");
+    }
+
+    @FXML
+    void openProfile() {
+        if (!Session.signedIn()) {
+            info("Sign in to open your player profile.");
+            return;
+        }
+        ProfileDialog.show();
+    }
+
+    @FXML
+    void logout() {
+        if (!Session.signedIn()) {
+            Navigator.clear("login");
+            Navigator.go("login");
+            return;
+        }
+        AuthLogout.run();
+        Navigator.clear("menu");
+        Navigator.clear("movie");
+        Navigator.go("login");
+    }
+
+    private void info(String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, message);
+        alert.setHeaderText(null);
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+        alert.showAndWait();
+    }
+}

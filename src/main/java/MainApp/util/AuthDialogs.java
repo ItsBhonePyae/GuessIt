@@ -13,6 +13,7 @@ public final class AuthDialogs {
         Alert alert = new Alert(Alert.AlertType.WARNING, message, ButtonType.OK);
         alert.setTitle(title);
         alert.setHeaderText(null);
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
         alert.showAndWait();
     }
 
@@ -20,6 +21,7 @@ public final class AuthDialogs {
         Alert alert = new Alert(Alert.AlertType.INFORMATION, message, ButtonType.OK);
         alert.setTitle(title);
         alert.setHeaderText(null);
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
         alert.showAndWait();
     }
 

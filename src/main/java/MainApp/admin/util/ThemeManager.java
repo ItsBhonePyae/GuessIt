@@ -1,6 +1,7 @@
 package MainApp.admin.util;
 
 import javafx.scene.Scene;
+import javafx.scene.Parent;
 
 import java.util.prefs.Preferences;
 
@@ -34,10 +35,20 @@ public final class ThemeManager {
         if (scene == null) {
             return;
         }
-        String url = ThemeManager.class.getResource(isDark() ? DARK : LIGHT).toExternalForm();
+        String url = stylesheetUrl();
         if (!scene.getStylesheets().contains(url)) {
             scene.getStylesheets().setAll(url);
         }
+    }
+
+    public static void apply(Parent root) {
+        if (root != null) {
+            root.getStylesheets().setAll(stylesheetUrl());
+        }
+    }
+
+    private static String stylesheetUrl() {
+        return ThemeManager.class.getResource(isDark() ? DARK : LIGHT).toExternalForm();
     }
 
     public static String menuLabel() {

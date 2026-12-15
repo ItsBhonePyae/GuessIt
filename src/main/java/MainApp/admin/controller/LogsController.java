@@ -1,11 +1,10 @@
 package MainApp.admin.controller;
 
+import MainApp.admin.util.AdminModalHost;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -142,7 +141,7 @@ public class LogsController implements Initializable, AdminPage {
             Files.writeString(file, header + "\n" + csv + "\n", StandardCharsets.UTF_8);
             statusLabel.setText("Exported to " + file.toAbsolutePath());
         } catch (IOException e) {
-            new Alert(Alert.AlertType.ERROR, "Export failed: " + e.getMessage(), ButtonType.OK).showAndWait();
+            AdminModalHost.showMessage("Export failed", e.getMessage());
         }
     }
 

@@ -1,6 +1,142 @@
 /* Admin console — same visual language as View/Asset_Management.fxml */
 @import "Asset_Management.css";
 
+.admin-modal-card {
+    -fx-background-color: #212121;
+    -fx-background-radius: 10;
+    -fx-border-color: #454545;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+}
+.admin-modal-overlay { -fx-background-color: transparent; }
+.admin-modal-backdrop { -fx-background-color: rgba(8, 10, 14, 0.32); }
+.admin-modal-message { -fx-text-fill: #d3d3d3; -fx-font-size: 13px; }
+.admin-modal-danger-button {
+    -fx-background-color: #3a2525;
+    -fx-background-radius: 6;
+    -fx-border-color: #704141;
+    -fx-border-radius: 6;
+    -fx-text-fill: #e2a5a5;
+    -fx-padding: 8 14;
+    -fx-cursor: hand;
+}
+.admin-modal-danger-button:hover { -fx-background-color: #4a2b2b; }
+.admin-modal-card .page-heading,
+.admin-modal-card .section-title { -fx-text-fill: #f3efe8; }
+.admin-modal-card .page-subtitle,
+.admin-modal-card .status { -fx-text-fill: #a7a7a7; }
+.admin-modal-card .field-label { -fx-text-fill: #b7b7b7; }
+.admin-modal-card .search-field {
+    -fx-background-color: #292929;
+    -fx-border-color: #454545;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-text-fill: #f3efe8;
+    -fx-prompt-text-fill: #858585;
+}
+.admin-modal-card .badge {
+    -fx-background-color: #3a3324;
+    -fx-text-fill: #d8b878;
+}
+.admin-modal-card .ghost-button {
+    -fx-background-color: #303030;
+    -fx-border-color: #494949;
+    -fx-text-fill: #f3efe8;
+}
+.admin-modal-card .ghost-button:hover {
+    -fx-background-color: #3a3a3a;
+    -fx-border-color: #c6a15b;
+}
+.admin-modal-card .primary-button {
+    -fx-background-color: #c6a15b;
+    -fx-text-fill: #1a1409;
+}
+.admin-modal-card .primary-button:hover { -fx-background-color: #d8b878; }
+.admin-modal-card .separator .line { -fx-border-color: #414141; }
+.admin-settings-option {
+    -fx-background-color: #292929;
+    -fx-background-radius: 8;
+    -fx-border-color: #414141;
+    -fx-border-radius: 8;
+    -fx-padding: 14;
+}
+.admin-settings-title { -fx-text-fill: #f3efe8; -fx-font-size: 13px; -fx-font-weight: bold; }
+.admin-settings-description { -fx-text-fill: #a7a7a7; -fx-font-size: 11px; }
+.admin-settings-logout {
+    -fx-background-color: #3a2525;
+    -fx-background-radius: 6;
+    -fx-border-color: #704141;
+    -fx-border-radius: 6;
+    -fx-text-fill: #e2a5a5;
+    -fx-padding: 8 14;
+    -fx-cursor: hand;
+}
+.admin-settings-logout:hover { -fx-background-color: #4a2b2b; }
+
+.admin-account-popover,
+.admin-notification-popover {
+    -fx-background-color: #212121;
+    -fx-background-radius: 10;
+    -fx-border-color: #454545;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+}
+.admin-account-avatar {
+    -fx-background-color: #c6a15b;
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+}
+.admin-account-avatar-letter {
+    -fx-text-fill: #1a1409;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+.admin-account-name { -fx-text-fill: #f3efe8; -fx-font-size: 14px; -fx-font-weight: bold; }
+.admin-account-email { -fx-text-fill: #a7a7a7; -fx-font-size: 11px; }
+.admin-account-action {
+    -fx-background-color: #303030;
+    -fx-background-radius: 6;
+    -fx-border-color: #494949;
+    -fx-border-radius: 6;
+    -fx-text-fill: #f3efe8;
+    -fx-padding: 9 12;
+    -fx-cursor: hand;
+}
+.admin-account-action:hover { -fx-background-color: #3a3a3a; -fx-border-color: #c6a15b; }
+.admin-notification-popover .page-heading { -fx-text-fill: #f3efe8; -fx-font-size: 18px; }
+.admin-notification-popover .status { -fx-text-fill: #a7a7a7; }
+.popover-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: #a7a7a7;
+    -fx-font-size: 20px;
+    -fx-padding: 0 6;
+    -fx-cursor: hand;
+}
+.popover-close:hover { -fx-text-fill: #f3efe8; }
+.admin-notification-popover .notification-list {
+    -fx-background-color: #252525;
+    -fx-background-radius: 8;
+    -fx-border-color: #3b3b3b;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+}
+.admin-notification-popover .notification-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 5 4;
+}
+.notification-item {
+    -fx-background-color: #2b2b2b;
+    -fx-background-radius: 7;
+    -fx-border-color: #3b3b3b;
+    -fx-border-radius: 7;
+    -fx-padding: 10;
+}
+.notification-item-title { -fx-text-fill: #f3efe8; -fx-font-weight: bold; }
+.notification-item-message { -fx-text-fill: #c2c2c2; -fx-font-size: 12px; }
+.notification-item-time { -fx-text-fill: #929292; -fx-font-size: 10px; }
+
 .sidebar {
     -fx-background-color: -surface;
     -fx-border-color: -line;

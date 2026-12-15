@@ -28,8 +28,8 @@
                     </children>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="addUserButton" onAction="#addUser"
-                        styleClass="addUserButton" text="+ Add user" />
+                <Button fx:id="addAdminButton" onAction="#addAdmin"
+                        styleClass="addUserButton" text="+ Add admin" />
             </children>
         </HBox>
 
@@ -106,14 +106,12 @@
                     <children>
                         <TableView fx:id="userTable" styleClass="users-table" VBox.vgrow="ALWAYS">
                             <columns>
-                                <TableColumn fx:id="colId" prefWidth="55.0" text="ID" />
-                                <TableColumn fx:id="colUsername" prefWidth="130.0" text="Username" />
-                                <TableColumn fx:id="colEmail" prefWidth="190.0" text="E-mail" />
-                                <TableColumn fx:id="colRole" prefWidth="85.0" text="Role" />
-                                <TableColumn fx:id="colStatus" prefWidth="100.0" text="Status" />
-                                <TableColumn fx:id="colLastLogin" prefWidth="145.0" text="Last login" />
-                                <TableColumn fx:id="colCreated" prefWidth="145.0" text="Created" />
-                                <TableColumn fx:id="colAction" prefWidth="300.0"
+                                <TableColumn fx:id="colUsername" minWidth="95.0" prefWidth="125.0" text="Username" />
+                                <TableColumn fx:id="colEmail" minWidth="130.0" prefWidth="185.0" text="E-mail" />
+                                <TableColumn fx:id="colRole" minWidth="65.0" prefWidth="85.0" text="Role" />
+                                <TableColumn fx:id="colStatus" minWidth="75.0" prefWidth="95.0" text="Status" />
+                                <TableColumn fx:id="colLastLogin" minWidth="105.0" prefWidth="135.0" text="Last login" />
+                                <TableColumn fx:id="colAction" minWidth="280.0" prefWidth="310.0"
                                              sortable="false" text="Actions" />
                             </columns>
                             <columnResizePolicy>

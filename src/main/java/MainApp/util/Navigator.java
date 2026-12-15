@@ -80,7 +80,7 @@ public final class Navigator {
             case "menu" -> "MainMenu.fxml";
             case "cards" -> "MenuCards.fxml";
             case "admin" -> "AdminShell.fxml";
-            case "movie" -> "MovieIdle.fxml";
+            case "movie" -> "MovieLobby.fxml";
             case "play" -> "Play.fxml";
             case "result" -> "Result.fxml";
             default -> throw new IllegalArgumentException("Unknown page: " + page);

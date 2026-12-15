@@ -18,8 +18,6 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
-import javafx.scene.effect.Effect;
-import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -108,25 +106,14 @@ public class EmailVerificationController {
             pane.setMaxSize(MODAL_WIDTH, MODAL_HEIGHT);
             controller.dialog = dialog;
             controller.begin(user, purpose, recipientEmail, activateEmailOnVerify);
-            Parent ownerRoot = owner == null || owner.getScene() == null
-                    ? null : owner.getScene().getRoot();
-            Effect previousEffect = ownerRoot == null ? null : ownerRoot.getEffect();
-            GaussianBlur blur = new GaussianBlur(8);
-            if (ownerRoot != null) {
-                ownerRoot.setEffect(blur);
-            }
-            dialog.setOnHidden(event -> {
-                controller.stopTimer();
-                if (ownerRoot != null && ownerRoot.getEffect() == blur) {
-                    ownerRoot.setEffect(previousEffect);
-                }
-            });
+            dialog.setOnHidden(event -> controller.stopTimer());
             dialog.setOnShown(event -> {
                 Window window = pane.getScene().getWindow();
                 if (window instanceof Stage stage) {
                     stage.setWidth(MODAL_WIDTH);
                     stage.setHeight(MODAL_HEIGHT);
                     stage.getScene().setFill(Color.TRANSPARENT);
+                    ModalPositioning.blurOwnerUntilHidden(stage, owner);
                     ModalPositioning.centerOnOwner(stage, owner);
                 }
             });

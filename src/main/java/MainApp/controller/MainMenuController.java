@@ -2,6 +2,7 @@ package MainApp.controller;
 
 import MainApp.model.User;
 import MainApp.util.Navigator;
+import MainApp.util.ModalPositioning;
 import MainApp.util.Session;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -104,7 +105,9 @@ public class MainMenuController {
     }
 
     private static void info(String message) {
-        new Alert(Alert.AlertType.INFORMATION, message).showAndWait();
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, message);
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+        alert.showAndWait();
     }
 
     private final Popup accountPopover = new Popup();

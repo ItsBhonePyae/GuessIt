@@ -6,27 +6,25 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
-import javafx.scene.Scene;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
+import javafx.geometry.Orientation;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
-import javafx.scene.control.Button;
-import javafx.scene.paint.Color;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
+import javafx.scene.input.ScrollEvent;
 import MainApp.admin.dao.UserDao;
 import MainApp.admin.model.UserFilterCriteria;
 import MainApp.admin.model.UserRow;
+import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
-import MainApp.util.ModalPositioning;
-import MainApp.util.Theme;
 
 import java.io.IOException;
 import java.net.URL;
@@ -34,19 +32,18 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.ResourceBundle;
+import javafx.util.Duration;
 
 /** User Management page: search, filter and real status/role/password changes. */
 public class UserManagementController implements javafx.fxml.Initializable, AdminPage {
 
     @FXML private TextField searchField;
     @FXML private TableView<UserRow> userTable;
-    @FXML private TableColumn<UserRow, Number> colId;
     @FXML private TableColumn<UserRow, String> colUsername;
     @FXML private TableColumn<UserRow, String> colEmail;
     @FXML private TableColumn<UserRow, String> colRole;
     @FXML private TableColumn<UserRow, String> colStatus;
     @FXML private TableColumn<UserRow, String> colLastLogin;
-    @FXML private TableColumn<UserRow, String> colCreated;
     @FXML private TableColumn<UserRow, Void> colAction;
     @FXML private Label statusLabel;
     @FXML private Label totalPlayersLabel;
@@ -59,19 +56,46 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     private String selectedStatus = "All statuses";
     private LocalDate registeredFrom;
     private LocalDate registeredTo;
+    private Timeline scrollAnimation;
+    private double scrollTarget;
+    private boolean scrollTargetInitialized;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        colId.setCellValueFactory(c -> new javafx.beans.property.SimpleIntegerProperty(c.getValue().id()));
+        userTable.addEventFilter(ScrollEvent.SCROLL, this::smoothVerticalScroll);
         colUsername.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().username()));
         colEmail.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().email()));
         colRole.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().role()));
         colStatus.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status()));
         colLastLogin.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().lastLogin()));
-        colCreated.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().createdAt()));
+        colStatus.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = new Label();
+
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                setText(null);
+                if (empty || status == null || status.isBlank()) {
+                    setGraphic(null);
+                    return;
+                }
+
+                String normalized = status.toLowerCase(java.util.Locale.ROOT);
+                String statusStyle = switch (normalized) {
+                    case "active" -> "status-active";
+                    case "suspended" -> "status-suspended";
+                    case "banned", "deleted" -> "status-banned";
+                    default -> "status-neutral";
+                };
+                badge.setText(status.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
+                        + status.substring(1));
+                badge.getStyleClass().setAll("status-pill", statusStyle);
+                setGraphic(badge);
+            }
+        });
 
         colAction.setCellFactory(column -> new TableCell<>() {
-            private final HBox box = new HBox(4);
+            private final HBox box = new HBox(6);
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
@@ -108,48 +132,73 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
 
         boolean active = "active".equals(user.status());
         Button statusBtn = new Button(active ? "Suspend" : "Activate");
+        styleActionButton(statusBtn, "user-action-primary");
         statusBtn.setOnAction(e -> change(user, () -> UserDao.setStatus(user.id(),
                 active ? "suspended" : "active", AdminSession.id(), user.username())));
 
-        Button roleBtn = new Button("Role: " + user.role());
-        roleBtn.setOnAction(e -> change(user, () -> UserDao.setRole(user.id(),
-                "admin".equals(user.role()) ? "player" : "admin",
-                AdminSession.id(), user.username())));
-
         Button unlockBtn = new Button("Unlock");
+        styleActionButton(unlockBtn);
         unlockBtn.setOnAction(e -> change(user, () -> UserDao.unlock(user.id(),
                 AdminSession.id(), user.username())));
 
-        Button pwdBtn = new Button("Reset pwd");
-        pwdBtn.setOnAction(e -> {
-            javafx.scene.control.TextInputDialog dialog =
-                    new javafx.scene.control.TextInputDialog();
-            dialog.setTitle("Reset password");
-            dialog.setHeaderText("New password for " + user.username());
-            dialog.setContentText("New password:");
-            dialog.showAndWait().ifPresent(value -> {
-                if (value.length() < 8) {
-                    info("Password must be at least 8 characters.");
-                    return;
+        Button banBtn = new Button("Ban");
+        styleActionButton(banBtn, "user-action-danger");
+        banBtn.setDisable("banned".equals(user.status()));
+        banBtn.setOnAction(e -> {
+            AdminModalHost.showConfirmation("Ban user", "Ban " + user.username()
+                    + "? They will no longer be able to use their account.", confirmed -> {
+                if (confirmed) {
+                    change(user, () -> UserDao.setStatus(user.id(), "banned",
+                            AdminSession.id(), user.username()));
                 }
-                change(user, () -> UserDao.resetPassword(user.id(), value,
-                        AdminSession.id(), user.username()));
             });
         });
 
-        Button deleteBtn = new Button("Delete");
-        deleteBtn.setOnAction(e -> {
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
-            confirm.setHeaderText("Delete user");
-            confirm.setContentText("Soft-delete " + user.username() + "? Their game history is kept.");
-            if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
-                change(user, () -> UserDao.setStatus(user.id(), "deleted",
-                        AdminSession.id(), user.username()));
-            }
-        });
-
-        box.getChildren().addAll(statusBtn, roleBtn, unlockBtn, pwdBtn, deleteBtn);
+        box.getChildren().addAll(statusBtn, unlockBtn, banBtn);
         return box;
+    }
+
+    private void smoothVerticalScroll(ScrollEvent event) {
+        if (event.getDeltaY() == 0 || event.isShiftDown()) {
+            return;
+        }
+        ScrollBar verticalBar = userTable.lookupAll(".scroll-bar").stream()
+                .filter(ScrollBar.class::isInstance)
+                .map(ScrollBar.class::cast)
+                .filter(bar -> bar.getOrientation() == Orientation.VERTICAL)
+                .findFirst()
+                .orElse(null);
+        if (verticalBar == null || verticalBar.isDisabled()) {
+            return;
+        }
+
+        event.consume();
+        if (!scrollTargetInitialized) {
+            scrollTarget = verticalBar.getValue();
+            scrollTargetInitialized = true;
+        } else if (scrollAnimation == null
+                || scrollAnimation.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+            scrollTarget = verticalBar.getValue();
+        }
+        double visible = verticalBar.getVisibleAmount();
+        double viewportHeight = Math.max(1, userTable.getHeight());
+        double valuePerPixel = visible >= 1
+                ? 0
+                : visible / (viewportHeight * Math.max(0.01, 1 - visible));
+        scrollTarget = Math.max(verticalBar.getMin(), Math.min(verticalBar.getMax(),
+                scrollTarget - event.getDeltaY() * valuePerPixel));
+
+        if (scrollAnimation != null) {
+            scrollAnimation.stop();
+        }
+        scrollAnimation = new Timeline(new KeyFrame(Duration.millis(180),
+                new KeyValue(verticalBar.valueProperty(), scrollTarget, Interpolator.EASE_OUT)));
+        scrollAnimation.play();
+    }
+
+    private static void styleActionButton(Button button, String... variants) {
+        button.getStyleClass().add("user-action-button");
+        button.getStyleClass().addAll(variants);
     }
 
     @FunctionalInterface
@@ -218,27 +267,12 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
             FXMLLoader loader = new FXMLLoader(getClass()
                     .getResource("/fxml/MainApp/UserFiltersModel.fxml"));
             Parent root = loader.load();
-            Stage dialog = new Stage(StageStyle.TRANSPARENT);
-            javafx.stage.Window owner = searchField.getScene().getWindow();
-            dialog.initOwner(owner);
-            dialog.initModality(Modality.APPLICATION_MODAL);
-            dialog.setTitle("Filter users");
-            Scene scene = new Scene(root, 760, 520, Color.TRANSPARENT);
-            Theme.apply(scene);
-            scene.setFill(Color.TRANSPARENT);
-            root.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
-            dialog.setScene(scene);
-            dialog.setResizable(false);
             UserFilterCriteria current = new UserFilterCriteria(searchField.getText(),
                     selectedRole, selectedStatus, registeredFrom, registeredTo);
-            loader.<UserFiltersController>getController().init(dialog, current, this::applyCriteria);
-            ModalPositioning.blurOwnerUntilHidden(dialog, owner);
-            dialog.setOnShown(event -> ModalPositioning.centerOnOwner(
-                    dialog, owner));
-            dialog.showAndWait();
+            loader.<UserFiltersController>getController().init(current, this::applyCriteria);
+            AdminModalHost.show(root);
         } catch (IOException e) {
-            new Alert(Alert.AlertType.ERROR,
-                    "Could not open user filters: " + e.getMessage()).showAndWait();
+            AdminModalHost.showMessage("Could not open user filters", e.getMessage());
         }
     }
 
@@ -262,38 +296,20 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         load();
     }
 
-    @FXML void addUser() {
-        javafx.scene.control.TextInputDialog nameDialog =
-                new javafx.scene.control.TextInputDialog();
-        nameDialog.setTitle("New user");
-        nameDialog.setHeaderText("Username");
-        nameDialog.showAndWait().ifPresent(username -> {
-            javafx.scene.control.TextInputDialog mailDialog =
-                    new javafx.scene.control.TextInputDialog();
-            mailDialog.setTitle("New user");
-            mailDialog.setHeaderText("E-mail");
-            mailDialog.showAndWait().ifPresent(email -> {
-                javafx.scene.control.TextInputDialog pwdDialog =
-                        new javafx.scene.control.TextInputDialog();
-                pwdDialog.setTitle("New user");
-                pwdDialog.setHeaderText("Temporary password (8+ chars)");
-                pwdDialog.showAndWait().ifPresent(password -> {
-                    if (password.length() < 8) {
-                        info("Password must be at least 8 characters.");
-                        return;
-                    }
-                    String role = "player";
-                    try {
-                        if (UserDao.create(username, email, password, role, AdminSession.id())) {
-                            load();
-                            statusLabel.setText("Created " + username);
-                        }
-                    } catch (SQLException e) {
-                        info("Database error: " + e.getMessage());
-                    }
-                });
+    @FXML
+    void addAdmin() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass()
+                    .getResource("/fxml/MainApp/AddAdminDialog.fxml"));
+            Parent root = loader.load();
+            loader.<AddAdminController>getController().init(username -> {
+                load();
+                statusLabel.setText("Created admin " + username);
             });
-        });
+            AdminModalHost.show(root);
+        } catch (IOException e) {
+            AdminModalHost.showMessage("Could not open add admin form", e.getMessage());
+        }
     }
 
     private void load() {
@@ -311,6 +327,6 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     }
 
     private static void info(String message) {
-        new Alert(Alert.AlertType.INFORMATION, message, ButtonType.OK).showAndWait();
+        AdminModalHost.showMessage("User management", message);
     }
 }

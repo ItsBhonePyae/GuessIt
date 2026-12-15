@@ -558,6 +558,39 @@
     -fx-text-fill: #edf0f3; -fx-prompt-text-fill: #7c7c7c;
 }
 .video-holder { -fx-background-color: #101317; -fx-background-radius: 8; }
+
+.guessit-dialog-pane {
+    -fx-background-color: #212121;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10;
+    -fx-border-color: #454545;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 18;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+}
+.guessit-dialog-pane .header-panel,
+.guessit-dialog-pane .content {
+    -fx-background-color: transparent;
+}
+.guessit-dialog-pane .header-panel .label,
+.guessit-dialog-pane .content .label {
+    -fx-text-fill: #f3efe8;
+}
+.guessit-dialog-pane .button {
+    -fx-background-color: #303030;
+    -fx-background-radius: 4;
+    -fx-border-color: #4b4b4b;
+    -fx-border-radius: 4;
+    -fx-text-fill: #ededed;
+    -fx-padding: 8 13;
+    -fx-cursor: hand;
+}
+.guessit-dialog-pane .button:default {
+    -fx-background-color: #c6a15b;
+    -fx-text-fill: #1a1409;
+    -fx-font-weight: bold;
+}
 .timer-track { -fx-background-color: #2a2620; -fx-background-radius: 4; }
 .timer-bar { -fx-background-color: #c6a15b; -fx-background-radius: 4; }
 .score-label { -fx-text-fill: #c6a15b; -fx-font-size: 28px; -fx-font-weight: bold; }

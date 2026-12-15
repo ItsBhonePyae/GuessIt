@@ -6,9 +6,9 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.stage.Stage;
 import MainApp.admin.dao.AdminDao;
 import MainApp.admin.model.AdminUser;
+import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
 
 import java.net.URL;
@@ -25,6 +25,11 @@ public class ProfileDialogController implements Initializable {
     @FXML private PasswordField oldPasswordField;
     @FXML private PasswordField newPasswordField;
     @FXML private Label statusLabel;
+    private Runnable onSaved = () -> { };
+
+    public void init(Runnable onSaved) {
+        this.onSaved = onSaved == null ? () -> { } : onSaved;
+    }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -63,6 +68,7 @@ public class ProfileDialogController implements Initializable {
                 }
             }
             AdminDao.reload(AdminSession.id());
+            onSaved.run();
             statusLabel.setText(changed ? "Saved to user_tbl and admin_log." : "No changes saved.");
         } catch (SQLException e) {
             statusLabel.setText("Database error: " + e.getMessage());
@@ -71,7 +77,6 @@ public class ProfileDialogController implements Initializable {
 
     @FXML
     void cancel() {
-        Stage stage = (Stage) usernameField.getScene().getWindow();
-        stage.close();
+        AdminModalHost.hide();
     }
 }

@@ -6,7 +6,7 @@ import javafx.fxml.Initializable;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.stage.Stage;
+import javafx.scene.layout.VBox;
 import MainApp.admin.dao.AdminDao;
 import MainApp.admin.model.NotificationItem;
 
@@ -35,17 +35,26 @@ public class NotificationPopupController implements Initializable {
                     setGraphic(null);
                     return;
                 }
-                Label label = new Label(item.title() + "\n" + item.message()
-                        + "\n" + item.createdAt());
-                label.setWrapText(true);
-                label.setStyle("-fx-font-size: 12px; -fx-padding: 6 0 6 0;");
-                setGraphic(label);
+                Label title = new Label(item.title());
+                title.getStyleClass().add("notification-item-title");
+                Label message = new Label(item.message());
+                message.getStyleClass().add("notification-item-message");
+                message.setWrapText(true);
+                Label createdAt = new Label(item.createdAt());
+                createdAt.getStyleClass().add("notification-item-time");
+                VBox card = new VBox(5, title, message, createdAt);
+                card.getStyleClass().add("notification-item");
+                card.setMaxWidth(Double.MAX_VALUE);
+                setText(null);
+                setGraphic(card);
             }
         });
     }
 
     @FXML void close() {
-        Stage stage = (Stage) notificationList.getScene().getWindow();
-        stage.close();
+        if (notificationList.getScene() != null
+                && notificationList.getScene().getWindow() != null) {
+            notificationList.getScene().getWindow().hide();
+        }
     }
 }

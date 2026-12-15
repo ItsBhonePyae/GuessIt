@@ -1,4 +1,10 @@
 /* Main Background & Root */
+.root{
+    -accent: #2a8a75;
+    -accent-hover: #33a088;
+    -accent-text: #5fd0b3;
+    -accent-soft: #25403a;
+}
 .root,
 .assets-root,
 .content-container {
@@ -152,59 +158,132 @@
     -fx-effect: dropshadow(gaussian, rgba(24, 122, 64, 0.25), 4, 0, 0, 1);
 }
 
-/* Asset TableView */
+/* Headerless asset cards */
 .assets-table {
-    -fx-background-color: #2e2e2e;
-    -fx-border-color: #3f3f3f;
-    -fx-border-width: 1;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
     -fx-background-radius: 10;
     -fx-border-radius: 10;
 }
 
 .assets-table .column-header-background {
-    -fx-background-color: #242424;
-    -fx-background-radius: 10 10 0 0;
+    visibility: hidden;
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
 }
 
 .assets-table .column-header,
 .assets-table .filler {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent #383838 transparent transparent;
-}
-
-.assets-table .column-header .label {
-    -fx-text-fill:#f0f0f0;
-    -fx-font-weight: bold;
-    -fx-alignment: CENTER_LEFT;
+    visibility: hidden;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
 }
 
 .assets-table .table-cell {
     -fx-text-fill: #f0f0f0;
-    -fx-border-color: transparent #363636 #363636 transparent;
-    -fx-padding: 6 10;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 8 10;
+}
+
+.assets-table .status-pill {
+    -fx-padding: 5 10;
+    -fx-background-radius: 12;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.assets-table .status-active {
+    -fx-background-color: #173d2b;
+    -fx-text-fill: #7de2a5;
+    -fx-border-color: #2b8750;
+    -fx-border-radius: 12;
+}
+
+.assets-table .status-inactive {
+    -fx-background-color: #471f20;
+    -fx-text-fill: #ff8e8e;
+    -fx-border-color: #a84248;
+    -fx-border-radius: 12;
 }
 
 .assets-table .table-row-cell {
     -fx-background-color: #2e2e2e;
+    -fx-background-insets: 0 0 8 0;
+    -fx-background-radius: 10;
+    -fx-border-color: #414141;
+    -fx-border-width: 1;
+    -fx-border-insets: 0 0 8 0;
+    -fx-border-radius: 10;
+    -fx-cell-size: 64;
 }
 
-.assets-table .table-row-cell:odd {
-    -fx-background-color: #2a2a2a;
-}
-
-.assets-table .table-row-cell:deleted {
-    -fx-opacity: 0.55;
-}
-
-.assets-table .table-row-cell:hover {
-    -fx-background-color: #363636;
-}
-
+.assets-table .table-row-cell:odd { -fx-background-color: #2b2b2b; }
+.assets-table .table-row-cell:hover { -fx-background-color: #363636; }
 .assets-table .table-row-cell:selected {
-    -fx-background-color: #b17b30;
+    -fx-background-color: #3b3326;
+    -fx-border-color: #b17b30;
 }
 
-.assets-table .table-row-cell:selected .table-cell {
-    -fx-text-fill: #1c160c;
+.assets-table .table-row-cell:deleted { -fx-opacity: 0.7; }
+
+.assets-table .scroll-bar:horizontal {
+    -fx-opacity: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+}
+
+.assets-table .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-padding: 2 3 2 6;
+    -fx-pref-width: 13;
+}
+
+.assets-table .scroll-bar:vertical .track {
+    -fx-background-color: #242424;
+    -fx-background-radius: 8;
+    -fx-border-color: #3a3a3a;
+    -fx-border-radius: 8;
+}
+
+.assets-table .scroll-bar:vertical .thumb {
+    -fx-background-color: #6a6a6a;
+    -fx-background-insets: 1;
+    -fx-background-radius: 8;
+}
+
+.assets-table .scroll-bar:vertical .thumb:hover { -fx-background-color: #b17b30; }
+.assets-table .scroll-bar:vertical .increment-button,
+.assets-table .scroll-bar:vertical .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-opacity: 0;
+}
+
+.assets-table .asset-action-button {
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+    -fx-padding: 6 11;
+    -fx-font-size: 12px;
     -fx-font-weight: bold;
+    -fx-text-fill: #f5f5f5;
+    -fx-background-color: #3b3b3b;
+    -fx-border-color: #5a5a5a;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-cursor: hand;
+}
+
+.assets-table .asset-action-button:hover { -fx-background-color: #4a4a4a; }
+.assets-table .asset-action-primary {
+    -fx-text-fill: #a9e7bc;
+    -fx-border-color: #2b8750;
+}
+.assets-table .asset-action-danger {
+    -fx-text-fill: #ffb4a9;
+    -fx-border-color: #9c4a3e;
 }

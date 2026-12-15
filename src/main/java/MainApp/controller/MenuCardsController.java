@@ -15,10 +15,12 @@ import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
 import javafx.scene.Cursor;
-import javafx.scene.control.Alert;
+import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.image.Image;
@@ -58,6 +60,10 @@ public class MenuCardsController {
     @FXML private Region dot2;
     @FXML private Region dot3;
 
+    private Timeline noticeTimeline;
+    private Label activeNotice;
+    private Node activeBox;
+
     private static final double CARD_RADIUS = 18;
     private static final double MAX_CARD_WIDTH = 1000;
     private static final double MIN_CARD_WIDTH = 520;
@@ -84,7 +90,7 @@ public class MenuCardsController {
     private static final double DOT_ACTIVE_W = 26;
     private static final Color DOT_IDLE = Color.web("#6b6b6b");
     private static final Color DOT_HOVER = Color.web("#9a9a9a");
-    private static final Color DOT_ACTIVE = Color.web("#c6a15b");
+    private static final Color DOT_ACTIVE = Color.web("#ffcc17");
     private enum Mode { IDLE, DRAG, FLING, FOLLOW, TRACK }
 
     private List<StackPane> cards;
@@ -219,13 +225,13 @@ public class MenuCardsController {
 
     @FXML void openSong(MouseEvent event) {
         if (isClick(event)) {
-            info("Song mode is coming soon.");
+            announceLocked(songCard);
         }
     }
 
     @FXML void openCelebrity(MouseEvent event) {
         if (isClick(event)) {
-            info("Celebrity mode is coming soon.");
+            announceLocked(celebrityCard);
         }
     }
 
@@ -257,7 +263,7 @@ public class MenuCardsController {
         card.setClip(clip);
         card.setCache(true);
         card.setCacheHint(CacheHint.SPEED);
-        addPoster(card, posterName);
+        addPoster(card, posterName, index > 0);
         addBorder(card);
 
         card.setOnKeyPressed(event -> {
@@ -266,8 +272,7 @@ public class MenuCardsController {
                     Navigator.clear("movie");
                     Navigator.go("movie");
                 } else {
-                    info(index == 1 ? "Song mode is coming soon."
-                            : "Celebrity mode is coming soon.");
+                    announceLocked(index == 1 ? songCard : celebrityCard);
                 }
                 event.consume();
             }
@@ -279,7 +284,7 @@ public class MenuCardsController {
         });
     }
 
-    private void addPoster(StackPane card, String fileName) {
+    private void addPoster(StackPane card, String fileName, boolean locked) {
         URL url = MenuCardsController.class.getResource(POSTER_DIR + fileName);
         if (url == null) {
             System.err.println("[GuessIt] Missing menu poster: " + POSTER_DIR + fileName);
@@ -291,6 +296,13 @@ public class MenuCardsController {
         view.setMouseTransparent(true);
         view.setSmooth(true);
         view.setPreserveRatio(false);
+        if (locked) {
+            // Locked modes: the artwork stays visible but soft-focus.
+            view.setEffect(new GaussianBlur(18));
+            view.setScaleX(1.08);
+            view.setScaleY(1.08);
+            view.setOpacity(0.82);
+        }
         Runnable fit = () -> coverFit(view, image, card.getWidth(), card.getHeight());
         card.widthProperty().addListener((observable, oldWidth, newWidth) -> fit.run());
         card.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
@@ -567,7 +579,100 @@ public class MenuCardsController {
         return value < low ? low : Math.min(value, high);
     }
 
-    private static void info(String message) {
-        new Alert(Alert.AlertType.INFORMATION, message).showAndWait();
+    /* ======================================================= locked modes */
+
+    /** Locked card feedback: a big centered "Coming soon" over the dimmed card. */
+    private void announceLocked(StackPane card) {
+        Node notice = findByStyle(card, "lock-notice");
+        if (!(notice instanceof Label label)) {
+            return;
+        }
+        Node box = findByStyle(card, "lock-box");
+
+        stopNotice();
+
+        label.setVisible(true);
+        label.setOpacity(0);
+        label.setScaleX(0.92);
+        label.setScaleY(0.92);
+
+        noticeTimeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(label.opacityProperty(), 0),
+                        new KeyValue(label.scaleXProperty(), 0.92),
+                        new KeyValue(label.scaleYProperty(), 0.92)),
+                new KeyFrame(Duration.millis(240),
+                        new KeyValue(label.opacityProperty(), 1, Interpolator.EASE_OUT),
+                        new KeyValue(label.scaleXProperty(), 1, Interpolator.EASE_OUT),
+                        new KeyValue(label.scaleYProperty(), 1, Interpolator.EASE_OUT)));
+
+        if (box != null) {
+            noticeTimeline.getKeyFrames().addAll(
+                    new KeyFrame(Duration.millis(280),
+                            new KeyValue(box.opacityProperty(), 0, Interpolator.EASE_OUT)),
+                    new KeyFrame(Duration.millis(1750),
+                            new KeyValue(box.opacityProperty(), 0)),
+                    new KeyFrame(Duration.millis(2050),
+                            new KeyValue(box.opacityProperty(), 1, Interpolator.EASE_IN)));
+        }
+
+        noticeTimeline.getKeyFrames().addAll(
+                new KeyFrame(Duration.millis(1750),
+                        new KeyValue(label.opacityProperty(), 1)),
+                new KeyFrame(Duration.millis(2050),
+                        new KeyValue(label.opacityProperty(), 0, Interpolator.EASE_IN)));
+
+        noticeTimeline.setOnFinished(event -> clearNotice(label, box));
+        activeNotice = label;
+        activeBox = box;
+        noticeTimeline.play();
+    }
+
+    private void stopNotice() {
+        if (noticeTimeline != null) {
+            noticeTimeline.stop();
+            noticeTimeline = null;
+        }
+        if (activeNotice != null) {
+            activeNotice.setVisible(false);
+            activeNotice.setOpacity(0);
+            activeNotice = null;
+        }
+        if (activeBox != null) {
+            activeBox.setOpacity(1);
+            activeBox = null;
+        }
+    }
+
+    private void clearNotice(Label label, Node box) {
+        if (label != null) {
+            label.setVisible(false);
+            label.setOpacity(0);
+            label.setScaleX(1);
+            label.setScaleY(1);
+        }
+        if (box != null) {
+            box.setOpacity(1);
+        }
+        if (label == activeNotice) {
+            activeNotice = null;
+            activeBox = null;
+            noticeTimeline = null;
+        }
+    }
+
+    private static Node findByStyle(Parent parent, String styleClass) {
+        for (Node child : parent.getChildrenUnmodifiable()) {
+            if (child.getStyleClass().contains(styleClass)) {
+                return child;
+            }
+            if (child instanceof Parent nested) {
+                Node found = findByStyle(nested, styleClass);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 }

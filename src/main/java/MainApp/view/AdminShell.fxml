@@ -11,12 +11,14 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane prefHeight="820.0" prefWidth="1360.0"
-            xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="MainApp.admin.controller.AdminShellController">
+<StackPane prefHeight="820.0" prefWidth="1360.0"
+           xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.admin.controller.AdminShellController">
+    <children>
+        <BorderPane fx:id="adminContent">
 
-    <left>
-        <VBox prefWidth="230.0" spacing="9.0" styleClass="sidebar">
+          <left>
+            <VBox prefWidth="230.0" spacing="9.0" styleClass="sidebar">
             <padding>
                 <Insets bottom="22.0" left="18.0" right="18.0" top="26.0" />
             </padding>
@@ -32,11 +34,11 @@
                 <Separator />
                 <Button maxWidth="Infinity" onAction="#logout" styleClass="nav-button logout" text="↩   Logout" />
             </children>
-        </VBox>
-    </left>
+            </VBox>
+          </left>
 
-    <top>
-        <HBox alignment="CENTER_LEFT" prefHeight="70.0" spacing="14.0" styleClass="topbar">
+          <top>
+            <HBox alignment="CENTER_LEFT" prefHeight="70.0" spacing="14.0" styleClass="topbar">
             <padding>
                 <Insets left="26.0" right="26.0" />
             </padding>
@@ -45,15 +47,20 @@
                 <Region HBox.hgrow="ALWAYS" />
                 <TextField fx:id="globalSearch" onAction="#globalSearch" prefWidth="230.0"
                            promptText="Search users..." styleClass="search-field" />
-                <Button onAction="#showNotifications" styleClass="icon-button" text="🔔" />
+                <Button fx:id="notificationsButton" onAction="#showNotifications"
+                        styleClass="icon-button" text="🔔" />
                 <Button onAction="#showSettings" styleClass="icon-button" text="⚙" />
-                <Button onAction="#showProfile" styleClass="icon-button" text="👤" />
+                <Button fx:id="accountButton" onAction="#showAccount"
+                        styleClass="icon-button" text="👤" />
                 <Label fx:id="topAdminName" styleClass="admin-name" text="Admin" />
             </children>
-        </HBox>
-    </top>
+            </HBox>
+          </top>
 
-    <center>
-        <StackPane fx:id="contentPane" styleClass="content" />
-    </center>
-</BorderPane>
+          <center>
+            <StackPane fx:id="contentPane" styleClass="content" />
+          </center>
+        </BorderPane>
+        <StackPane fx:id="modalOverlay" styleClass="admin-modal-overlay" visible="false" />
+    </children>
+</StackPane>

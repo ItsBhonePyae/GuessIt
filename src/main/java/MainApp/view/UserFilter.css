@@ -3,15 +3,6 @@
     -fx-background: transparent;
 }
 
-.filter-modal-card {
-    -fx-background-color: #212121;
-    -fx-background-radius: 10;
-    -fx-border-color: #454545;
-    -fx-border-radius: 10;
-    -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
-}
-
 .filter-field {
     -fx-background-color: #292929;
     -fx-background-radius: 4;

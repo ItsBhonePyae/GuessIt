@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.dao.GameDao;
+import MainApp.util.ModalPositioning;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.Timeline;
@@ -64,10 +65,10 @@ public class ResultController {
             Label name = new Label(index++ + ".  " + result.movieTitle());
             name.setMinWidth(220);
             Label points = new Label("+" + result.points() + " pts");
-            points.setStyle("-fx-text-fill: #f5b820;");
+            points.setStyle("-fx-text-fill: #ffcc17;");
             Label state = new Label(result.correct() ? "CORRECT" : (result.skipped() ? "SKIPPED" : "WRONG"));
-            state.setStyle(result.correct() ? "-fx-text-fill: #7bc47f;"
-                    : "-fx-text-fill: #e5484d;");
+            state.setStyle(result.correct() ? "-fx-text-fill: #ffd75e;"
+                    : "-fx-text-fill: #e0685c;");
             roundsBox.getChildren().add(new HBox(12, name, points, state));
             HBox.setMargin(name, new Insets(0, 0, 0, 4));
         }
@@ -81,7 +82,7 @@ public class ResultController {
             double size = 4 + (i % 4) * 2;
             piece.setPrefSize(size, size * 1.6);
             piece.setStyle("-fx-background-color: "
-                    + (i % 2 == 0 ? "#f5b820;" : "#e5484d;"));
+                    + (i % 2 == 0 ? "#ffcc17;" : "#c0362c;"));
             piece.setLayoutX((i * 41) % 760);
             piece.setLayoutY(-20);
             confettiLayer.getChildren().add(piece);
@@ -126,13 +127,16 @@ public class ResultController {
         Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
         dialog.setHeaderText("Report a problem");
         dialog.getDialogPane().setContent(box);
+        ModalPositioning.configureDialog(dialog, ModalPositioning.focusedOwner());
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
             return;
         }
         String text = message.getText();
         if (text == null || text.trim().length() < 5) {
-            new Alert(Alert.AlertType.INFORMATION,
-                    "Please write at least 5 characters.").showAndWait();
+            Alert alert = new Alert(Alert.AlertType.INFORMATION,
+                    "Please write at least 5 characters.");
+            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+            alert.showAndWait();
             return;
         }
         String key = switch (type.getValue()) {
@@ -145,9 +149,14 @@ public class ResultController {
         try {
             GameDao.insertReport(userId > 0 ? userId : GameDao.currentUserId(),
                     first.contentId(), first.sceneId(), key, text.trim());
-            new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!").showAndWait();
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!");
+            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+            alert.showAndWait();
         } catch (Exception e) {
-            new Alert(Alert.AlertType.ERROR, "Could not send report: " + e.getMessage()).showAndWait();
+            Alert alert = new Alert(Alert.AlertType.ERROR,
+                    "Could not send report: " + e.getMessage());
+            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+            alert.showAndWait();
         }
     }
 }

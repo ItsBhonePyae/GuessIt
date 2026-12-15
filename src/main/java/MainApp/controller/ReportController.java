@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.dao.GameDao;
+import MainApp.util.ModalPositioning;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -69,7 +70,9 @@ public class ReportController {
         try {
             GameDao.insertReport(userId > 0 ? userId : GameDao.currentUserId(),
                     contentId, sceneId, key, message.trim());
-            new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!").showAndWait();
+            Alert alert = new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!");
+            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+            alert.showAndWait();
             onCancel();
         } catch (Exception e) {
             errorLabel.setText("Could not send: " + e.getMessage());
