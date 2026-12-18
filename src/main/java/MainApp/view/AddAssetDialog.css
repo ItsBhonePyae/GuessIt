@@ -1,0 +1,544 @@
+/* ---------- Tokens ---------- */
+.root {
+    -bg: #212121;
+    -surface: #2b2b2b;
+    -surface-alt: #262626;
+    -card: #2e2e2e;
+    -surface-hover: #363636;
+    -inset: #1a1a1a;
+    -chip: #343434;
+    -line: #3a3a3a;
+    -line-strong: #4a4a4a;
+    -ink: #f5f5f5;
+    -ink-soft: #cfcfcf;
+    -ink-faint: #9e9e9e;
+    -accent: #c6a15b;
+    -accent-hover: #d4b271;
+    -accent-pressed: #a8874a;
+    -accent-text: #e3cd95;
+    -accent-soft: #4b402f;
+    -on-accent: #1c160c;
+    -on-success: #ffffff;
+    -success-soft: #1f3b2d;
+    -success-text: #86d9a7;
+    -success-border: #2f8a58;
+    -success-fill: #1f8a4c;
+    -success-hover: #239a57;
+    -success-pressed: #187040;
+    -warn-soft: #43371f;
+    -warn-text: #e8c46c;
+    -warn-border: #a8823a;
+    -danger: #ef8a8a;
+    -danger-soft: #3d2426;
+    -danger-border: #a84a50;
+    -danger-hover: #4a2c2e;
+
+    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -fx-font-size: 13px;
+    -fx-text-fill: -ink;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+/* ---------- Page ---------- */
+.page { -fx-background-color: -bg; }
+
+.page-title { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.page-subtitle { -fx-font-size: 13px; -fx-text-fill: -ink-faint; }
+.section-title { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+.muted { -fx-text-fill: -ink-faint; -fx-font-size: 12px; }
+
+/* ---------- Stat strip ---------- */
+.stat-strip {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+.stat {
+    -fx-padding: 16 22 16 22;
+    -fx-border-color: transparent -line transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+.stat-last { -fx-border-width: 0; }
+.stat-label { -fx-text-fill: -ink-faint; -fx-font-size: 12px; }
+.stat-value { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+
+/* ---------- Inputs ---------- */
+.field, .search-field {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+    -fx-padding: 8 10 8 10;
+    -fx-prompt-text-fill: -ink-faint;
+    -fx-text-fill: -ink;
+}
+.field:focused, .search-field:focused {
+    -fx-border-color: -accent;
+    -fx-background-color: -surface;
+}
+.combo-box.field { -fx-padding: 0; }
+.combo-box.field .list-cell { -fx-padding: 8 10 8 10; -fx-text-fill: -ink; }
+.combo-box.field .text-field {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
+}
+.combo-box.field .arrow-button { -fx-background-color: transparent; -fx-padding: 0 10 0 4; }
+.combo-box.field .arrow { -fx-background-color: -ink-faint; }
+.combo-box-popup .list-view {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-background-insets: 0;
+}
+.combo-box-popup .list-cell { -fx-padding: 8 12 8 12; -fx-text-fill: -ink; }
+.combo-box-popup .list-cell:filled:hover,
+.combo-box-popup .list-cell:filled:selected { -fx-background-color: -accent-soft; -fx-text-fill: -ink; }
+
+.field-label { -fx-text-fill: -ink-soft; -fx-font-size: 12px; -fx-font-weight: bold; }
+.group-title { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+
+.check { -fx-text-fill: -ink; }
+.check .box { -fx-background-color: -surface; -fx-border-color: -line-strong; -fx-border-radius: 4; -fx-background-radius: 4; }
+.check:selected .box { -fx-background-color: -accent; -fx-border-color: -accent; }
+.check:selected .mark { -fx-background-color: -on-accent; }
+
+/* ---------- Buttons ---------- */
+.primary-button, .secondary-button {
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8 16 8 16;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.primary-button { -fx-background-color: -accent; -fx-text-fill: -on-accent; }
+.primary-button:hover { -fx-background-color: -accent-hover; }
+.primary-button:pressed { -fx-background-color: -accent-hover; -fx-padding: 9 16 7 16; }
+.primary-button:disabled { -fx-opacity: 0.45; }
+
+.secondary-button {
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
+}
+.secondary-button:hover { -fx-background-color: -surface-alt; }
+
+/* Row actions inside the table (create with styleClass "row-action" / "row-action-danger") */
+.row-action {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ink-soft;
+    -fx-padding: 4 8 4 8;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+.row-action:hover { -fx-background-color: -accent-soft; -fx-text-fill: -accent-text; }
+.row-action-danger:hover { -fx-background-color: -danger-soft; -fx-text-fill: -danger; }
+
+/* ---------- Table ---------- */
+.asset-table {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 0;
+}
+.asset-table .column-header-background {
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 8 8 0 0;
+    -fx-border-color: transparent transparent -line transparent;
+}
+.asset-table .column-header,
+.asset-table .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-size: 40;
+}
+.asset-table .column-header .label {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+.asset-table .table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -line transparent;
+    -fx-cell-size: 46;
+}
+.asset-table .table-row-cell:hover { -fx-background-color: -surface-alt; }
+.asset-table .table-row-cell:selected { -fx-background-color: -accent-soft; }
+.asset-table .table-cell {
+    -fx-text-fill: -ink;
+    -fx-padding: 0 12 0 12;
+    -fx-alignment: CENTER_LEFT;
+    -fx-border-color: transparent;
+}
+.asset-table .table-row-cell:selected .table-cell { -fx-text-fill: -ink; }
+
+.asset-table .scroll-bar { -fx-background-color: transparent; }
+.asset-table .scroll-bar .thumb { -fx-background-color: -line-strong; -fx-background-radius: 4; }
+.asset-table .scroll-bar .track,
+.asset-table .scroll-bar .increment-button,
+.asset-table .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.asset-table .scroll-bar .increment-arrow,
+.asset-table .scroll-bar .decrement-arrow { -fx-padding: 0; }
+
+/* ---------- Pills (status / scene state) ---------- */
+.pill {
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 20;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+.pill-active, .pill-ready { -fx-background-color: -accent-soft; -fx-text-fill: -accent-text; }
+.pill-inactive, .pill-idle { -fx-background-color: -chip; -fx-text-fill: -ink-faint; }
+.pill-error { -fx-background-color: -danger-soft; -fx-text-fill: -danger; }
+.pill-partial { -fx-background-color: -warn-soft; -fx-text-fill: -warn-text; }
+
+/* ---------- Dialog ---------- */
+.dialog {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+}
+.dialog-header {
+    -fx-padding: 18 24 14 24;
+    -fx-border-color: transparent transparent -line transparent;
+}
+.dialog-title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+
+.dialog-scroll, .dialog-scroll > .viewport { -fx-background-color: -surface; }
+.dialog-scroll { -fx-padding: 0; -fx-border-color: transparent; }
+.dialog-scroll .scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 10; }
+.dialog-scroll .scroll-bar .thumb { -fx-background-color: -line-strong; -fx-background-radius: 5; }
+.dialog-scroll .scroll-bar .track,
+.dialog-scroll .scroll-bar .increment-button,
+.dialog-scroll .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.dialog-scroll .scroll-bar .increment-arrow,
+.dialog-scroll .scroll-bar .decrement-arrow { -fx-padding: 0; }
+
+.dialog-body { -fx-padding: 20 24 24 24; -fx-background-color: -surface; }
+
+.dialog-footer {
+    -fx-padding: 10 24 10 24;
+    -fx-background-color: -surface;
+    -fx-background-radius: 0 0 11 11;
+    -fx-border-color: -line transparent transparent transparent;
+}
+.error-text { -fx-text-fill: -danger; -fx-font-size: 12px; }
+
+/* Segmented type switch */
+.segmented { -fx-background-color: -inset; -fx-background-radius: 8; -fx-padding: 3; -fx-spacing: 2; }
+.seg-left, .seg-right {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-text-fill: -ink-soft;
+    -fx-padding: 6 18 6 18;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.seg-left:selected, .seg-right:selected {
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
+}
+
+/* Scene / audio cards */
+.scene-card {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 12 14 12 14;
+}
+.scene-index { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: -line-strong; -fx-min-width: 34; }
+.scene-name { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+
+.meta-row {
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 6;
+    -fx-padding: 10 14 10 14;
+    -fx-spacing: 12;
+}
+.meta-key { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
+.meta-value { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -ink; }
+ 
+/* TMDB lookup inside the add-asset dialog */
+.tmdb-block {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 12;
+}
+.tmdb-results {
+    -fx-background-color: -surface-alt;
+    -fx-border-color: -line;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-control-inner-background: -surface-alt;
+}
+.tmdb-results .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 8 12;
+    -fx-text-fill: -ink;
+}
+.tmdb-result-name {
+    -fx-text-fill: -ink;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.tmdb-result-meta {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 11.5px;
+}
+.tmdb-empty-label {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 11.5px;
+    -fx-padding: 4 2 2 2;
+}
+
+/* Skeleton loading rows shown while a TMDB search runs */
+.tmdb-loading {
+    -fx-padding: 4 2 2 2;
+}
+.skeleton-block {
+    -fx-background-color: -surface-hover;
+    -fx-background-radius: 6;
+}
+.skeleton-shine {
+    -fx-background-color: linear-gradient(to right,
+        rgba(255, 255, 255, 0.0),
+        rgba(255, 255, 255, 0.10) 40%,
+        rgba(255, 255, 255, 0.18) 50%,
+        rgba(255, 255, 255, 0.10) 60%,
+        rgba(255, 255, 255, 0.0));
+}
+.tmdb-results .list-cell:filled:hover {
+    -fx-background-color: -surface-hover;
+}
+.tmdb-results .list-cell:filled:selected {
+    -fx-background-color: -accent-soft;
+}
+.poster-preview {
+    -fx-background-color: -surface-hover;
+    -fx-background-radius: 10;
+    -fx-border-color: -line;
+    -fx-border-radius: 10;
+}
+.poster-placeholder {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 30px;
+}
+
+/* Bigger TMDB search, easier to read while typing a title */
+.tmdb-search-field {
+    -fx-font-size: 15px;
+    -fx-min-height: 42;
+    -fx-pref-height: 42;
+    -fx-padding: 8 12;
+}
+.tmdb-search-button {
+    -fx-min-height: 42;
+    -fx-pref-height: 42;
+    -fx-font-size: 13px;
+    -fx-padding: 6 18;
+}
+
+/* Category: two choices, the selected one is coloured */
+.category-choice {
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 8;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -ink-soft;
+    -fx-padding: 7 14;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+.category-choice:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -line-strong;
+}
+.category-choice:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent-text;
+    -fx-font-weight: bold;
+}
+
+/* Genre tags */
+.genre-tags {
+    -fx-padding: 2 0;
+}
+.genre-tags-empty {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 11.5px;
+    -fx-padding: 4 2;
+}
+.genre-pill {
+    -fx-background-color: -accent-soft;
+    -fx-background-radius: 999;
+    -fx-border-color: -accent;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-padding: 3 4 3 10;
+}
+.genre-pill-name {
+    -fx-text-fill: -accent-text;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+.genre-pill-remove {
+    -fx-background-color: transparent;
+    -fx-text-fill: -accent-text;
+    -fx-font-size: 9px;
+    -fx-padding: 1 5;
+    -fx-cursor: hand;
+}
+.genre-pill-remove:hover {
+    -fx-text-fill: -danger;
+}
+
+/* Circular clear-file button on an uploaded scene/audio row. */
+.file-clear-button {
+    -fx-background-color: -surface-hover;
+    -fx-background-radius: 999;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-padding: 0;
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-pref-width: 20;
+    -fx-pref-height: 20;
+    -fx-max-width: 20;
+    -fx-max-height: 20;
+    -fx-alignment: center;
+    -fx-cursor: hand;
+    -fx-effect: none;
+}
+.file-clear-button:hover {
+    -fx-background-color: -danger-soft;
+    -fx-text-fill: -danger;
+}
+.file-clear-button:pressed {
+    -fx-background-color: -danger;
+    -fx-text-fill: -on-accent;
+}
+.file-clear-button .ikonli-font-icon { -fx-icon-color: -ink-soft; }
+.file-clear-button:hover .ikonli-font-icon { -fx-icon-color: -danger; }
+.file-clear-button:pressed .ikonli-font-icon { -fx-icon-color: -on-accent; }
+
+/* Read-only difficulty badge on a scene card */
+.difficulty-pill {
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 999;
+    -fx-border-color: -line;
+    -fx-border-radius: 999;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 10.5px;
+    -fx-padding: 3 9;
+}
+/* ---------- Player-profile modal inspired design ---------- */
+.dialog {
+    -fx-background-color: -bg;
+    -fx-border-color: -line-strong;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    /* No dropshadow here: an effect on the scroll-pane ancestor forces the
+       whole card to re-render into an offscreen texture on every scroll. */
+    -fx-effect: none;
+}
+.dialog-header {
+    -fx-padding: 20 30 16 30;
+    -fx-border-color: transparent transparent -line transparent;
+}
+.dialog-title { -fx-font-size: 22px; -fx-text-fill: -ink; }
+.dialog-header .muted { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
+.dialog-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 20px;
+    -fx-padding: 0 4;
+    -fx-cursor: hand;
+}
+.dialog-close:hover { -fx-text-fill: -ink; }
+.dialog-close .ikonli-font-icon { -fx-icon-color: -ink-soft; }
+.dialog-close:hover .ikonli-font-icon { -fx-icon-color: -ink; }
+.dialog-scroll, .dialog-scroll > .viewport { -fx-background-color: -bg; }
+.dialog-body { -fx-background-color: -bg; -fx-padding: 20 30 24 30; }
+.dialog-footer {
+    -fx-background-color: -bg;
+    -fx-background-radius: 0 0 9 9;
+    -fx-padding: 12 30 16 30;
+    -fx-border-color: -line transparent transparent transparent;
+}
+.group-title {
+    -fx-text-fill: -accent-text;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.field-label { -fx-text-fill: -ink-soft; -fx-font-size: 11px; }
+.field, .search-field {
+    -fx-background-color: -surface;
+    -fx-background-radius: 4;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
+}
+.field:focused, .search-field:focused { -fx-border-color: -accent; }
+.muted { -fx-text-fill: -ink-faint; }
+.primary-button {
+    -fx-background-color: -accent;
+    -fx-background-radius: 4;
+    -fx-text-fill: -on-accent;
+    -fx-font-weight: bold;
+    -fx-padding: 8 15;
+    -fx-cursor: hand;
+}
+.primary-button:hover { -fx-background-color: -accent-hover; }
+.secondary-button {
+    -fx-background-color: -surface-hover;
+    -fx-background-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-padding: 8 13;
+    -fx-cursor: hand;
+}
+.secondary-button:hover { -fx-background-color: -surface-alt; }
+.scene-card { -fx-background-color: -surface; -fx-border-color: -line; }
+.scene-name { -fx-text-fill: -ink; }
+.scene-index { -fx-text-fill: -ink-faint; }
+.tmdb-block, .tmdb-results, .poster-preview {
+    -fx-background-color: -inset;
+    -fx-border-color: -line;
+}
+.tmdb-results { -fx-control-inner-background: -inset; }
+.tmdb-results .list-cell:filled:hover { -fx-background-color: -surface-alt; }
+.tmdb-results .list-cell:filled:selected { -fx-background-color: -accent-soft; }
+.tmdb-result-name { -fx-text-fill: -ink; }
+.category-choice {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-text-fill: -ink-soft;
+}
+.category-choice:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent-text;
+}
+.genre-pill { -fx-background-color: -accent-soft; -fx-border-color: -accent; }
+.genre-pill-name { -fx-text-fill: -accent-text; }
+.genre-pill-remove { -fx-text-fill: -accent-text; }
+.genre-pill-remove:hover { -fx-text-fill: -danger; }
+.difficulty-pill { -fx-background-color: -surface; -fx-border-color: -line; -fx-text-fill: -ink-soft; }
+.segmented { -fx-background-color: -inset; }
+.seg-left:selected, .seg-right:selected {
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
+}

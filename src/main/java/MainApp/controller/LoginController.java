@@ -6,6 +6,7 @@ import MainApp.util.Anim;
 import MainApp.util.AuthDialogs;
 import MainApp.util.GoogleAuthService;
 import MainApp.util.Navigator;
+import MainApp.util.PasswordVisibility;
 import MainApp.util.Session;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -27,10 +28,16 @@ public class LoginController {
     @FXML private TextField identifierField;
     @FXML private HBox passwordWrap;
     @FXML private PasswordField passwordField;
+    @FXML private TextField passwordVisibleField;
+    @FXML private Button passwordEye;
     @FXML private Label statusLabel;
     @FXML private CheckBox rememberBox;
     @FXML private Button loginButton;
     @FXML private Button googleButton;
+
+    public void initialize() {
+        PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
+    }
 
     @FXML
     void handleLogin(ActionEvent event) {

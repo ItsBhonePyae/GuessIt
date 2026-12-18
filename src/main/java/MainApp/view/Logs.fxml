@@ -12,11 +12,11 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox spacing="14.0" styleClass="page" xmlns="http://javafx.com/javafx/8.0.171"
-      xmlns:fx="http://javafx.com/fxml/1"
+<VBox spacing="16.0" styleClass="logs-root" stylesheets="@Logs.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="MainApp.admin.controller.LogsController">
     <padding>
-        <Insets bottom="20.0" left="28.0" right="28.0" top="20.0" />
+        <Insets bottom="22.0" left="28.0" right="28.0" top="22.0" />
     </padding>
     <children>
         <HBox alignment="CENTER_LEFT">
@@ -28,59 +28,71 @@
                     </children>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS" />
-                <Button onAction="#exportCsv" styleClass="ghost-button" text="⬇ Export CSV" />
+                <Button fx:id="exportButton" onAction="#exportCsv" styleClass="logs-export"
+                        text="Export CSV" />
             </children>
         </HBox>
 
-        <HBox spacing="8.0">
+        <VBox spacing="16.0" styleClass="logs-panel" VBox.vgrow="ALWAYS">
             <children>
-                <Button onAction="#showActivity" styleClass="primary-button" text="Login activity" />
-                <Button onAction="#showAdmin" styleClass="ghost-button" text="Admin actions" />
+                <Label styleClass="page-title" text="Audit trail" />
+
+                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                    <children>
+                        <Button fx:id="activityTabButton" onAction="#showActivity"
+                                styleClass="logs-tab-active" text="Login activity" />
+                        <Button fx:id="adminTabButton" onAction="#showAdmin"
+                                styleClass="logs-tab" text="Admin actions" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="260.0"
+                                   promptText="Search e-mail, action or details"
+                                   styleClass="search-field" />
+                        <ComboBox fx:id="filterCombo" onAction="#applyFilters" prefWidth="170.0" />
+                        <Button onAction="#applyFilters" styleClass="logs-primary" text="Search" />
+                        <Button onAction="#clearFilters" styleClass="logs-ghost" text="Clear" />
+                    </children>
+                </HBox>
+
+                <StackPane fx:id="tablePane" VBox.vgrow="ALWAYS">
+                    <children>
+                        <TableView fx:id="activityTable" styleClass="logs-table" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colLogUser" prefWidth="230.0" text="Account / e-mail" />
+                                <TableColumn fx:id="colLogEvent" prefWidth="170.0" text="Event" />
+                                <TableColumn fx:id="colLogResult" prefWidth="110.0" text="Result" />
+                                <TableColumn fx:id="colLogReason" prefWidth="200.0" text="Failure reason" />
+                                <TableColumn fx:id="colLogDevice" prefWidth="220.0" text="Device" />
+                                <TableColumn fx:id="colLogTime" prefWidth="170.0" text="When" />
+                            </columns>
+                            <columnResizePolicy>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                            </columnResizePolicy>
+                            <placeholder>
+                                <Label styleClass="status" text="No login activity found" />
+                            </placeholder>
+                        </TableView>
+
+                        <TableView fx:id="adminTable" visible="false" styleClass="logs-table" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colAdminName" prefWidth="150.0" text="Admin" />
+                                <TableColumn fx:id="colAdminAction" prefWidth="190.0" text="Action" />
+                                <TableColumn fx:id="colAdminEntity" prefWidth="110.0" text="Entity" />
+                                <TableColumn fx:id="colAdminDetails" prefWidth="360.0" text="Details" />
+                                <TableColumn fx:id="colAdminImpact" prefWidth="120.0" text="Impact" />
+                                <TableColumn fx:id="colAdminTime" prefWidth="170.0" text="When" />
+                            </columns>
+                            <columnResizePolicy>
+                                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                            </columnResizePolicy>
+                            <placeholder>
+                                <Label styleClass="status" text="No admin actions found" />
+                            </placeholder>
+                        </TableView>
+                    </children>
+                </StackPane>
+
+                <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
             </children>
-        </HBox>
-
-        <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="filter-bar">
-            <children>
-                <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="280.0"
-                           promptText="Search e-mail, action or details" styleClass="search-field" />
-                <ComboBox fx:id="filterCombo" onAction="#applyFilters" prefWidth="180.0" />
-                <Button onAction="#applyFilters" styleClass="primary-button" text="Search" />
-                <Button onAction="#clearFilters" styleClass="ghost-button" text="Clear" />
-            </children>
-        </HBox>
-
-        <StackPane fx:id="tablePane" VBox.vgrow="ALWAYS">
-            <children>
-                <TableView fx:id="activityTable" styleClass="asset-table" VBox.vgrow="ALWAYS">
-                    <columns>
-                        <TableColumn fx:id="colLogId" prefWidth="70.0" text="ID" />
-                        <TableColumn fx:id="colLogUser" prefWidth="220.0" text="Account / e-mail" />
-                        <TableColumn fx:id="colLogEvent" prefWidth="170.0" text="Event" />
-                        <TableColumn fx:id="colLogReason" prefWidth="180.0" text="Failure reason" />
-                        <TableColumn fx:id="colLogDevice" prefWidth="240.0" text="Device" />
-                        <TableColumn fx:id="colLogTime" prefWidth="180.0" text="When" />
-                    </columns>
-                    <columnResizePolicy>
-                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
-                    </columnResizePolicy>
-                </TableView>
-
-                <TableView fx:id="adminTable" visible="false" styleClass="asset-table" VBox.vgrow="ALWAYS">
-                    <columns>
-                        <TableColumn fx:id="colAdminId" prefWidth="70.0" text="ID" />
-                        <TableColumn fx:id="colAdminName" prefWidth="140.0" text="Admin" />
-                        <TableColumn fx:id="colAdminAction" prefWidth="170.0" text="Action" />
-                        <TableColumn fx:id="colAdminEntity" prefWidth="110.0" text="Entity" />
-                        <TableColumn fx:id="colAdminDetails" prefWidth="420.0" text="Details" />
-                        <TableColumn fx:id="colAdminTime" prefWidth="180.0" text="When" />
-                    </columns>
-                    <columnResizePolicy>
-                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
-                    </columnResizePolicy>
-                </TableView>
-            </children>
-        </StackPane>
-
-        <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
+        </VBox>
     </children>
 </VBox>

@@ -38,7 +38,8 @@ public final class DashboardDao {
                   (SELECT COUNT(*) FROM content c
                     WHERE content_type = 'song' AND c.deleted_at IS NULL),
                   (SELECT COUNT(*) FROM game_match),
-                  (SELECT COUNT(*) FROM user_report WHERE report_status = 'pending'),
+                  (SELECT COUNT(*) FROM user_report
+                    WHERE report_status IN ('pending', 'reviewing')),
                   (SELECT COUNT(*) FROM account_activity_log WHERE event_type = 'login_failed')
                 """;
         try (Connection c = DBUtil.getConnection()) {
@@ -62,8 +63,9 @@ public final class DashboardDao {
     public static List<UserRow> newestUsers(int limit) throws SQLException {
         String sql = """
                 SELECT u.user_id, u.username, u.email, r.role_name, u.user_status,
-                       u.last_login_at, u.created_at, u.updated_at
+                       u.last_login_at, u.created_at, u.updated_at, a.avatar_file
                   FROM user_tbl u JOIN role r ON r.role_id = u.role_id
+                  LEFT JOIN avatar a ON a.avatar_id = u.avatar_id
                  ORDER BY u.created_at DESC, u.user_id DESC
                  LIMIT ?
                 """;
@@ -76,7 +78,8 @@ public final class DashboardDao {
                     rows.add(new UserRow(
                             rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
                             rs.getString(5), LogDao.text(rs.getTimestamp(6)),
-                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8))));
+                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
+                            rs.getString(9)));
                 }
             }
             return rows;

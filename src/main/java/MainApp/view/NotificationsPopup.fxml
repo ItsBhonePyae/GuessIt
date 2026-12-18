@@ -7,9 +7,10 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox prefHeight="440.0" prefWidth="380.0" spacing="12.0"
-      styleClass="admin-notification-popover"
+      styleClass="admin-notification-popover" stylesheets="@AdminTheme.css"
       xmlns="http://javafx.com/javafx/8.0.171"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="MainApp.admin.controller.NotificationPopupController">
@@ -21,7 +22,11 @@
             <children>
                 <Label styleClass="page-heading" text="Notifications" />
                 <Region HBox.hgrow="ALWAYS" />
-                <Button onAction="#close" styleClass="popover-close" text="×" />
+                <Button onAction="#close" styleClass="popover-close">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-x" iconSize="16" />
+                    </graphic>
+                </Button>
             </children>
         </HBox>
         <ListView fx:id="notificationList" styleClass="notification-list" VBox.vgrow="ALWAYS" />

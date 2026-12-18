@@ -308,3 +308,212 @@
     -fx-text-fill: #e88a7c;
     -fx-padding: 0 0 22 60;
 }
+
+/* ============================================================= history */
+.history-page {
+    -fx-background-color: #1e1e1e;
+}
+.history-kicker {
+    -fx-font-size: 11px;
+    -fx-text-fill: #9a958c;
+}
+.history-title {
+    -fx-font-size: 34px;
+    -fx-font-weight: 700;
+    -fx-text-fill: #f2efe8;
+}
+.history-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #9a958c;
+}
+
+.history-range-tag {
+    -fx-background-color: #ffcc17;
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1c160c;
+}
+
+/* ---------- Match cards: horizontal rail ---------- */
+.history-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.history-scroll > .viewport { -fx-background-color: transparent; }
+.history-cards { -fx-padding: 2; }
+
+/* Slim custom scrollbar for the card rail. */
+.history-scroll .scroll-bar:horizontal {
+    -fx-background-color: transparent;
+    -fx-padding: 12 0 0 0;
+    -fx-pref-height: 14;
+}
+.history-scroll .scroll-bar:horizontal .track {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 99;
+    -fx-border-color: transparent;
+}
+.history-scroll .scroll-bar:horizontal .thumb {
+    -fx-background-color: rgba(255, 204, 23, 0.35);
+    -fx-background-radius: 99;
+    -fx-background-insets: 3;
+}
+.history-scroll .scroll-bar:horizontal .thumb:hover { -fx-background-color: #ffcc17; }
+.history-scroll .scroll-bar:horizontal .increment-button,
+.history-scroll .scroll-bar:horizontal .decrement-button {
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+.history-scroll .scroll-bar:horizontal .increment-arrow,
+.history-scroll .scroll-bar:horizontal .decrement-arrow {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+.history-scroll .scroll-bar:horizontal:disabled { -fx-opacity: 0; }
+
+/* ---------- One match card ---------- */
+.history-card {
+    -fx-background-color: #262626;
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255, 255, 255, 0.07);
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 18 18 14 18;
+    -fx-cursor: hand;
+}
+.history-card:hover {
+    -fx-background-color: #2d2d2d;
+    -fx-border-color: rgba(255, 204, 23, 0.35);
+}
+.history-fan { -fx-padding: 4 0 2 0; }
+.history-poster {
+    -fx-background-color: #333333;
+    -fx-background-radius: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 8, 0.15, 0, 2);
+}
+.history-poster-empty { -fx-background-color: #2f2f2f; }
+.history-poster-letter {
+    -fx-text-fill: #8d8880;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.history-card-score {
+    -fx-text-fill: #ffcc17;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.history-card-date {
+    -fx-text-fill: #9a958c;
+    -fx-font-size: 11px;
+}
+.history-card-meta {
+    -fx-text-fill: #8d8880;
+    -fx-font-size: 11px;
+}
+.history-empty {
+    -fx-font-size: 13px;
+    -fx-text-fill: #a9a49b;
+}
+
+/* ---------- Match detail modal ---------- */
+.history-detail { -fx-background-color: transparent; }
+.history-detail-backdrop { -fx-background-color: rgba(8, 8, 8, 0.62); }
+.history-detail-card {
+    -fx-background-color: #242424;
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 28, 0.12, 0, 10);
+}
+.history-detail-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f2efe8;
+}
+.history-detail-subtitle {
+    -fx-font-size: 11px;
+    -fx-text-fill: #9a958c;
+}
+.history-detail-close {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-padding: 6;
+    -fx-cursor: hand;
+}
+.history-detail-close:hover { -fx-background-color: rgba(255, 255, 255, 0.08); }
+.history-detail-head {
+    -fx-padding: 0 0 10 0;
+    -fx-border-color: transparent transparent rgba(255, 255, 255, 0.10) transparent;
+    -fx-border-width: 0 0 1 0;
+}
+.history-detail-column {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: #8d8880;
+}
+.history-detail-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0 6 0 0;
+}
+.history-detail-scroll > .viewport { -fx-background-color: transparent; }
+.history-detail-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 10;
+}
+.history-detail-scroll .scroll-bar:vertical .track {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-background-radius: 99;
+}
+.history-detail-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: rgba(255, 204, 23, 0.35);
+    -fx-background-radius: 99;
+    -fx-background-insets: 2;
+}
+.history-detail-scroll .scroll-bar:vertical .thumb:hover { -fx-background-color: #ffcc17; }
+.history-detail-scroll .scroll-bar:vertical .increment-button,
+.history-detail-scroll .scroll-bar:vertical .decrement-button {
+    -fx-padding: 0;
+    -fx-opacity: 0;
+}
+.history-detail-row {
+    -fx-background-color: #2b2b2b;
+    -fx-background-radius: 10;
+    -fx-padding: 8 12;
+    -fx-alignment: center-left;
+}
+.history-detail-number {
+    -fx-text-fill: #8d8880;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.history-detail-movie {
+    -fx-text-fill: #eae6de;
+    -fx-font-size: 12px;
+}
+.history-detail-points {
+    -fx-text-fill: #ffcc17;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+.history-detail-time {
+    -fx-text-fill: #a9a49b;
+    -fx-font-size: 11px;
+}
+.history-result {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 9;
+    -fx-background-radius: 99;
+}
+.history-result-win {
+    -fx-background-color: rgba(60, 160, 100, 0.18);
+    -fx-text-fill: #7fd6a4;
+}
+.history-result-loss {
+    -fx-background-color: rgba(192, 54, 44, 0.18);
+    -fx-text-fill: #e88a7c;
+}

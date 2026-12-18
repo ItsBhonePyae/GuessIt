@@ -1,0 +1,56 @@
+/* Avatar chooser shared by the player profile and the admin settings dialog. */
+
+.avatar-picker {
+    -fx-spacing: 10;
+}
+
+.avatar-grid {
+    -fx-padding: 2 0 2 2;
+}
+
+.avatar-tile {
+    -fx-background-color: rgba(128, 128, 128, 0.12);
+    -fx-background-radius: 26;
+    -fx-border-color: rgba(128, 128, 128, 0.35);
+    -fx-border-radius: 26;
+    -fx-border-width: 2;
+    -fx-cursor: hand;
+}
+
+.avatar-tile:hover {
+    -fx-border-color: rgba(200, 200, 200, 0.75);
+}
+
+.avatar-tile-picked,
+.avatar-tile-picked:hover {
+    -fx-border-color: #f5c26b;
+    -fx-effect: dropshadow(gaussian, rgba(245, 194, 107, 0.45), 10, 0.2, 0, 0);
+}
+
+.avatar-tile-letter {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-opacity: 0.7;
+}
+
+.avatar-upload-button {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(128, 128, 128, 0.55);
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-border-width: 1;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: #9aa0a6;
+    -fx-padding: 6 12;
+    -fx-cursor: hand;
+}
+
+.avatar-upload-button:hover {
+    -fx-border-color: #f5c26b;
+    -fx-text-fill: #f5c26b;
+}
+
+.avatar-message {
+    -fx-font-size: 11px;
+    -fx-opacity: 0.7;
+}

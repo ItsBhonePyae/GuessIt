@@ -1,128 +1,161 @@
-/* GuessIt admin console theme */
-.root {
-    -fx-background-color: #EEF2F8;
-    -fx-font-family: "Segoe UI", Inter, Arial, sans-serif;
-    -fx-font-size: 13px;
-}
+/* Admin console — token-driven theme.
+   All colours come from the palette tokens defined by ThemeManager
+   (-bg, -surface, -card, -line, -ink, -accent, ...), so switching the
+   base colour or accent in Admin settings restyles the whole console. */
+@import "AdminPalette.css";
+@import "Asset_Management.css";
 
 .admin-modal-card {
-    -fx-background-color: #212121;
+    -fx-background-color: -surface-alt;
     -fx-background-radius: 10;
-    -fx-border-color: #454545;
+    -fx-border-color: -line-strong;
     -fx-border-radius: 10;
     -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 24, 0.12, 0, 8);
 }
 .admin-modal-overlay { -fx-background-color: transparent; }
-.admin-modal-backdrop { -fx-background-color: rgba(8, 10, 14, 0.32); }
-.admin-modal-message { -fx-text-fill: #d3d3d3; -fx-font-size: 13px; }
+/* Radial dim: lightest behind the card so the blurred page stays visible,
+   a touch deeper at the window edges to hide the blur fade. */
+.admin-modal-backdrop {
+    -fx-background-color: radial-gradient(
+        center 50% 50%, radius 85%,
+        rgba(8, 10, 14, 0.14) 0%,
+        rgba(8, 10, 14, 0.22) 60%,
+        rgba(8, 10, 14, 0.36) 100%);
+}
+.admin-modal-message { -fx-text-fill: -ink-soft; -fx-font-size: 13px; }
 .admin-modal-danger-button {
-    -fx-background-color: #3a2525;
+    -fx-background-color: -danger-soft;
     -fx-background-radius: 6;
-    -fx-border-color: #704141;
-    -fx-border-radius: 6;
-    -fx-text-fill: #e2a5a5;
+    -fx-text-fill: -danger;
     -fx-padding: 8 14;
     -fx-cursor: hand;
 }
-.admin-modal-danger-button:hover { -fx-background-color: #4a2b2b; }
+.admin-modal-danger-button:hover { -fx-background-color: -danger-hover; }
 .admin-modal-card .page-heading,
-.admin-modal-card .section-title { -fx-text-fill: #f3efe8; }
+.admin-modal-card .section-title { -fx-text-fill: -ink; }
 .admin-modal-card .page-subtitle,
-.admin-modal-card .status { -fx-text-fill: #a7a7a7; }
-.admin-modal-card .field-label { -fx-text-fill: #b7b7b7; }
+.admin-modal-card .status { -fx-text-fill: -ink-faint; }
+.admin-modal-card .field-label { -fx-text-fill: -ink-soft; }
 .admin-modal-card .search-field {
-    -fx-background-color: #292929;
-    -fx-border-color: #454545;
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
     -fx-background-radius: 6;
     -fx-border-radius: 6;
-    -fx-text-fill: #f3efe8;
-    -fx-prompt-text-fill: #858585;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
 }
 .admin-modal-card .badge {
-    -fx-background-color: #3a3324;
-    -fx-text-fill: #d8b878;
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent-text;
 }
 .admin-modal-card .ghost-button {
-    -fx-background-color: #303030;
-    -fx-border-color: #494949;
-    -fx-text-fill: #f3efe8;
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
 }
 .admin-modal-card .ghost-button:hover {
-    -fx-background-color: #3a3a3a;
-    -fx-border-color: #c6a15b;
+    -fx-background-color: -surface-hover;
 }
 .admin-modal-card .primary-button {
-    -fx-background-color: #c6a15b;
-    -fx-text-fill: #1a1409;
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
 }
-.admin-modal-card .primary-button:hover { -fx-background-color: #d8b878; }
-.admin-modal-card .separator .line { -fx-border-color: #414141; }
+.admin-modal-card .primary-button:hover { -fx-background-color: -accent-hover; }
+.admin-modal-card .separator .line { -fx-border-color: -line; }
 .admin-settings-option {
-    -fx-background-color: #292929;
+    -fx-background-color: -surface;
     -fx-background-radius: 8;
-    -fx-border-color: #414141;
+    -fx-border-color: -line;
     -fx-border-radius: 8;
     -fx-padding: 14;
 }
-.admin-settings-title { -fx-text-fill: #f3efe8; -fx-font-size: 13px; -fx-font-weight: bold; }
-.admin-settings-description { -fx-text-fill: #a7a7a7; -fx-font-size: 11px; }
+.admin-settings-title { -fx-text-fill: -ink; -fx-font-size: 13px; -fx-font-weight: bold; }
+.admin-settings-description { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
 .admin-settings-logout {
-    -fx-background-color: #3a2525;
-    -fx-background-radius: 6;
-    -fx-border-color: #704141;
-    -fx-border-radius: 6;
-    -fx-text-fill: #e2a5a5;
-    -fx-padding: 8 14;
+    -fx-background-color: -danger-soft;
+    -fx-background-radius: 8;
+    -fx-text-fill: -danger;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 8 16;
     -fx-cursor: hand;
 }
-.admin-settings-logout:hover { -fx-background-color: #4a2b2b; }
+.admin-settings-logout:hover { -fx-background-color: -danger-hover; }
+.admin-settings-logout:pressed { -fx-background-color: -danger-soft; }
+
+/* Palette pickers in Admin settings */
+.theme-swatch {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 2;
+    -fx-border-color: -line-strong;
+    -fx-padding: 0;
+    -fx-min-width: 38;
+    -fx-min-height: 34;
+    -fx-pref-width: 38;
+    -fx-pref-height: 34;
+    -fx-cursor: hand;
+}
+.theme-swatch:hover { -fx-border-color: -ink-faint; }
+.theme-swatch.selected { -fx-border-color: -accent-text; }
+.theme-swatch-accent {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-pref-width: 34;
+    -fx-pref-height: 34;
+    -fx-border-width: 3;
+    -fx-border-color: -line-strong;
+}
+.theme-swatch-accent:hover { -fx-border-color: -ink-faint; }
+.theme-swatch-accent.selected { -fx-border-color: -accent-text; }
+.theme-choice-caption { -fx-text-fill: -ink-soft; -fx-font-size: 11.5px; }
+.theme-swatch-row { -fx-spacing: 8; -fx-alignment: center-left; }
 
 .admin-account-popover,
 .admin-notification-popover {
-    -fx-background-color: #212121;
+    -fx-background-color: -surface-alt;
     -fx-background-radius: 10;
-    -fx-border-color: #454545;
+    -fx-border-color: -line-strong;
     -fx-border-radius: 10;
     -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 24, 0.12, 0, 8);
 }
 .admin-account-avatar {
-    -fx-background-color: #c6a15b;
+    -fx-background-color: -accent;
     -fx-background-radius: 999;
     -fx-alignment: center;
 }
 .admin-account-avatar-letter {
-    -fx-text-fill: #1a1409;
+    -fx-text-fill: -on-accent;
     -fx-font-size: 20px;
     -fx-font-weight: bold;
 }
-.admin-account-name { -fx-text-fill: #f3efe8; -fx-font-size: 14px; -fx-font-weight: bold; }
-.admin-account-email { -fx-text-fill: #a7a7a7; -fx-font-size: 11px; }
+.admin-account-name { -fx-text-fill: -ink; -fx-font-size: 14px; -fx-font-weight: bold; }
+.admin-account-email { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
 .admin-account-action {
-    -fx-background-color: #303030;
+    -fx-background-color: -surface;
     -fx-background-radius: 6;
-    -fx-border-color: #494949;
-    -fx-border-radius: 6;
-    -fx-text-fill: #f3efe8;
+    -fx-text-fill: -ink;
     -fx-padding: 9 12;
     -fx-cursor: hand;
 }
-.admin-account-action:hover { -fx-background-color: #3a3a3a; -fx-border-color: #c6a15b; }
-.admin-notification-popover .page-heading { -fx-text-fill: #f3efe8; -fx-font-size: 18px; }
-.admin-notification-popover .status { -fx-text-fill: #a7a7a7; }
+.admin-account-action:hover { -fx-background-color: -surface-hover; }
+.admin-notification-popover .page-heading { -fx-text-fill: -ink; -fx-font-size: 18px; }
+.admin-notification-popover .status { -fx-text-fill: -ink-faint; }
 .popover-close {
     -fx-background-color: transparent;
-    -fx-text-fill: #a7a7a7;
+    -fx-text-fill: -ink-faint;
     -fx-font-size: 20px;
     -fx-padding: 0 6;
     -fx-cursor: hand;
 }
-.popover-close:hover { -fx-text-fill: #f3efe8; }
+.popover-close:hover { -fx-text-fill: -ink; }
 .admin-notification-popover .notification-list {
-    -fx-background-color: #252525;
+    -fx-background-color: -surface;
     -fx-background-radius: 8;
-    -fx-border-color: #3b3b3b;
+    -fx-border-color: -line;
     -fx-border-radius: 8;
     -fx-padding: 6;
 }
@@ -131,220 +164,301 @@
     -fx-padding: 5 4;
 }
 .notification-item {
-    -fx-background-color: #2b2b2b;
+    -fx-background-color: -surface-alt;
     -fx-background-radius: 7;
-    -fx-border-color: #3b3b3b;
+    -fx-border-color: -line;
     -fx-border-radius: 7;
     -fx-padding: 10;
 }
-.notification-item-title { -fx-text-fill: #f3efe8; -fx-font-weight: bold; }
-.notification-item-message { -fx-text-fill: #c2c2c2; -fx-font-size: 12px; }
-.notification-item-time { -fx-text-fill: #929292; -fx-font-size: 10px; }
+.notification-item-title { -fx-text-fill: -ink; -fx-font-weight: bold; }
+.notification-item-message { -fx-text-fill: -ink-soft; -fx-font-size: 12px; }
+.notification-item-time { -fx-text-fill: -ink-faint; -fx-font-size: 10px; }
 
+/* ---------- Sidebar ---------- */
 .sidebar {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
     -fx-border-width: 0 1 0 0;
 }
 
 .brand {
-    -fx-font-size: 26px;
+    -fx-font-size: 24px;
     -fx-font-weight: bold;
-    -fx-text-fill: #2B59C3;
-    -fx-letter-spacing: 2;
+    -fx-text-fill: -accent-text;
 }
+.brand-sub { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
 
-.brand-sub {
-    -fx-font-size: 12px;
-    -fx-text-fill: #64748B;
+.sidebar-toggle {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 5;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-cursor: hand;
 }
+.sidebar-toggle:hover { -fx-background-color: -accent-soft; }
 
 .nav-button {
     -fx-background-color: transparent;
-    -fx-text-fill: #334155;
     -fx-alignment: CENTER_LEFT;
-    -fx-font-size: 13px;
-    -fx-padding: 10 12;
-    -fx-background-radius: 9;
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-background-radius: 8;
     -fx-cursor: hand;
 }
-.nav-button:hover {
-    -fx-background-color: #EEF4FF;
-    -fx-text-fill: #2B59C3;
+.nav-item {
+    -fx-spacing: 2;
+    -fx-padding: 10 0;
+    -fx-alignment: center-left;
 }
-.nav-button.logout {
-    -fx-text-fill: #B91C1C;
+/* Fixed icon column: the glyph stays put while the rail slides in and out. */
+.nav-icon-slot {
+    -fx-min-width: 40;
+    -fx-pref-width: 40;
+    -fx-max-width: 40;
+    -fx-alignment: center;
+}
+.nav-label { -fx-text-fill: -ink-soft; -fx-font-size: 13px; -fx-min-width: 0; }
+.nav-button:hover { -fx-background-color: -accent-soft; }
+.nav-button:hover .nav-label { -fx-text-fill: -accent-text; }
+.nav-button-active,
+.nav-button-active:hover {
+    -fx-background-color: -accent-soft;
+}
+.nav-button-active .nav-label {
+    -fx-text-fill: -accent-text;
+    -fx-font-weight: bold;
 }
 
+/* Quiet logout row: neutral until hovered, then clearly destructive. */
+.nav-button-logout {
+    -fx-background-color: -surface-alt;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.nav-button-logout .nav-label { -fx-text-fill: -ink-soft; -fx-font-size: 13px; -fx-min-width: 0; }
+.nav-button-logout:hover {
+    -fx-background-color: -danger-soft;
+}
+.nav-button-logout:hover .nav-label { -fx-text-fill: -danger; }
+.nav-button-logout:pressed { -fx-background-color: -danger-soft; }
+
+/* ---------- Top bar ---------- */
 .topbar {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
     -fx-border-width: 0 0 1 0;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.04), 8, 0, 0, 2);
 }
 
-.page-title {
-    -fx-font-size: 18px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #1E293B;
-}
-
-.admin-name {
-    -fx-font-size: 12px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #334155;
-}
+.page-title, .page-heading { -fx-text-fill: -ink; }
+.admin-name { -fx-text-fill: -ink-soft; -fx-font-weight: bold; }
+.content { -fx-background-color: -bg; }
 
 .icon-button {
-    -fx-background-color: #F8FAFC;
-    -fx-border-color: #E2E8F0;
-    -fx-background-radius: 50%;
-    -fx-border-radius: 50%;
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 999;
     -fx-pref-width: 38;
     -fx-pref-height: 38;
-    -fx-font-size: 15px;
+    -fx-min-width: 38;
+    -fx-min-height: 38;
+    -fx-padding: 0;
     -fx-cursor: hand;
 }
-.icon-button:hover {
-    -fx-background-color: #EEF4FF;
-}
-
-.content {
-    -fx-background-color: #EEF2F8;
-}
-
-.page-heading {
-    -fx-font-size: 22px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #1E293B;
-}
-
-.page-subtitle {
-    -fx-font-size: 12px;
-    -fx-text-fill: #64748B;
-}
-
-.section-title {
-    -fx-font-size: 15px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #1E293B;
-}
-
-.field-label {
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #64748B;
-}
-
-.badge {
-    -fx-background-color: #E0E7FF;
-    -fx-text-fill: #3730A3;
-    -fx-padding: 3 8;
-    -fx-background-radius: 10;
-    -fx-font-size: 11px;
-}
-
-.stat-strip {
-    -fx-fill-height: true;
-}
+.icon-button:hover { -fx-background-color: -accent-soft; }
 
 .stat-card {
-    -fx-background-color: #FFFFFF;
-    -fx-background-radius: 14;
-    -fx-border-color: #E8EDF4;
-    -fx-border-radius: 14;
-    -fx-padding: 16;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.05), 12, 0, 0, 4);
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 16 22 16 22;
 }
+.stat-label { -fx-text-fill: -ink-faint; -fx-font-size: 12px; }
+.stat-value { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: -ink; }
 
-.stat-label {
-    -fx-font-size: 11px;
-    -fx-text-fill: #64748B;
-}
-
-.stat-value {
-    -fx-font-size: 24px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #2B59C3;
-}
-
-.filter-bar,
-.table-card {
-    -fx-background-color: #FFFFFF;
-    -fx-background-radius: 14;
-    -fx-border-color: #E8EDF4;
-    -fx-border-radius: 14;
+.filter-bar {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
     -fx-padding: 12 14;
 }
 
 .table-card {
-    -fx-padding: 20;
-    -fx-background-radius: 20;
-    -fx-border-color: #EEF2F6;
-    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.06), 18, 0, 0, 6);
-}
-
-.primary-button {
-    -fx-background-color: #2B59C3;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-weight: bold;
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
     -fx-background-radius: 8;
-    -fx-padding: 8 16;
-    -fx-cursor: hand;
-}
-.primary-button:hover {
-    -fx-background-color: #1E40AF;
+    -fx-border-radius: 8;
+    -fx-padding: 16;
 }
 
 .ghost-button {
-    -fx-background-color: #F8FAFC;
-    -fx-text-fill: #334155;
-    -fx-border-color: #E2E8F0;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
-    -fx-padding: 8 14;
+    -fx-background-color: -surface;
+    -fx-background-radius: 6;
+    -fx-text-fill: -ink;
+    -fx-padding: 8 16;
     -fx-cursor: hand;
-}
-.ghost-button:hover {
-    -fx-background-color: #EEF4FF;
-}
-
-.search-field,
-.combo-box {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
-    -fx-padding: 7 10;
-}
-
-.table-view {
-    -fx-background-color: transparent;
-    -fx-table-cell-border-color: transparent;
-    -fx-selection-bar: #EEF4FF;
-    -fx-selection-bar-non-focused: #EEF4FF;
-    -fx-background-radius: 10;
-}
-
-.table-view .column-header {
-    -fx-background-color: #F8FAFC;
-    -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-text-fill: #64748B;
+}
+.ghost-button:hover { -fx-background-color: -surface-hover; }
+
+.badge {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent-text;
+    -fx-padding: 3 10;
+    -fx-background-radius: 20;
+    -fx-font-size: 11.5px;
 }
 
-.table-row-cell:odd {
-    -fx-background-color: #FBFCFE;
-}
-
-.status {
-    -fx-text-fill: #64748B;
-    -fx-font-size: 12px;
-}
+.status { -fx-text-fill: -ink-faint; -fx-font-size: 12px; }
+.field-label { -fx-text-fill: -ink-soft; -fx-font-size: 12px; -fx-font-weight: bold; }
 
 .list-view {
-    -fx-background-color: #FFFFFF;
-    -fx-border-color: #E2E8F0;
-    -fx-background-radius: 10;
-    -fx-border-radius: 10;
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
 }
+.list-view .list-cell { -fx-text-fill: -ink; }
+
+.separator .line { -fx-border-color: -line; }
+
+.context-menu { -fx-background-color: -surface; }
+.menu-item .label { -fx-text-fill: -ink; }
+
+.list-view .list-cell:filled:hover { -fx-background-color: -surface-hover; }
+.list-view .list-cell:filled:selected { -fx-background-color: -accent-soft; -fx-text-fill: -ink; }
+
+/* Dialogs and forms shared by Admin users / filters / profile / add-admin. */
+.profile-modal-root {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+}
+.profile-modal-card {
+    -fx-background-color: -surface-alt;
+    -fx-background-radius: 10;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 24, 0.12, 0, 8);
+}
+.profile-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.profile-scroll > .viewport { -fx-background-color: transparent; }
+.profile-scroll .scroll-bar:vertical { -fx-background-color: transparent; -fx-pref-width: 8; }
+.profile-scroll .scroll-bar:vertical .track { -fx-background-color: transparent; }
+.profile-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: -line-strong;
+    -fx-background-radius: 4;
+}
+.profile-avatar {
+    -fx-background-color: -accent;
+    -fx-background-radius: 999;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
+.profile-avatar-letter { -fx-text-fill: -on-accent; -fx-font-size: 24px; -fx-font-weight: bold; }
+.profile-title { -fx-text-fill: -ink; -fx-font-size: 22px; -fx-font-weight: bold; }
+.profile-subtitle { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
+.profile-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 22px;
+    -fx-padding: 0 4;
+    -fx-cursor: hand;
+}
+.profile-close:hover { -fx-text-fill: -ink; }
+.profile-section-title {
+    -fx-text-fill: -accent-text;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.profile-field-label { -fx-text-fill: -ink-soft; -fx-font-size: 11px; }
+.profile-field {
+    -fx-background-color: -surface;
+    -fx-background-radius: 4;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
+    -fx-padding: 9 11;
+}
+.profile-field:focused { -fx-border-color: -accent; }
+.profile-help { -fx-text-fill: -ink-faint; -fx-font-size: 10px; }
+.profile-info-grid { -fx-padding: 4 0 0 0; }
+.profile-info-key { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
+.profile-info-value { -fx-text-fill: -ink; -fx-font-size: 11px; -fx-font-weight: bold; }
+.profile-error { -fx-text-fill: -danger; -fx-font-size: 11px; }
+.profile-secondary-button {
+    -fx-background-color: -surface;
+    -fx-background-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-padding: 8 13;
+    -fx-cursor: hand;
+}
+.profile-secondary-button:hover { -fx-background-color: -surface-hover; }
+.profile-save-button {
+    -fx-background-color: -accent;
+    -fx-background-radius: 4;
+    -fx-text-fill: -on-accent;
+    -fx-font-weight: bold;
+    -fx-padding: 8 15;
+    -fx-cursor: hand;
+}
+.profile-save-button:hover { -fx-background-color: -accent-hover; }
+
+/* Avatar picker embedded in admin profile / add-admin dialogs. */
+.admin-modal-card .avatar-tile {
+    -fx-background-color: -chip;
+    -fx-border-color: -line-strong;
+}
+.admin-modal-card .avatar-tile:hover { -fx-border-color: -ink-faint; }
+.admin-modal-card .avatar-tile-picked,
+.admin-modal-card .avatar-tile-picked:hover {
+    -fx-border-color: -accent-text;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 8, 0.15, 0, 2);
+}
+.admin-modal-card .avatar-tile-letter { -fx-text-fill: -ink-soft; }
+.admin-modal-card .avatar-upload-button {
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink-soft;
+}
+.admin-modal-card .avatar-upload-button:hover {
+    -fx-background-color: -accent-soft;
+    -fx-text-fill: -accent-text;
+}
+.admin-modal-card .avatar-message { -fx-text-fill: -ink-faint; }
+
+/* ---------- Ikonli icons ----------
+   Feather glyphs are Text nodes, so their colour comes from -fx-icon-color
+   (which follows the theme tokens) rather than -fx-text-fill. */
+.ikonli-font-icon { -fx-icon-color: -ink-soft; }
+
+.nav-button .ikonli-font-icon { -fx-icon-color: -ink-faint; }
+.nav-button:hover .ikonli-font-icon,
+.nav-button-active .ikonli-font-icon { -fx-icon-color: -accent-text; }
+.nav-button-logout .ikonli-font-icon { -fx-icon-color: -danger; }
+.nav-button-logout:hover .ikonli-font-icon { -fx-icon-color: -danger; }
+
+.sidebar-toggle .ikonli-font-icon { -fx-icon-color: -ink-faint; }
+.sidebar-toggle:hover .ikonli-font-icon { -fx-icon-color: -accent-text; }
+
+.icon-button .ikonli-font-icon { -fx-icon-color: -ink; }
+.icon-button:hover .ikonli-font-icon { -fx-icon-color: -accent-text; }
+
+.profile-close .ikonli-font-icon,
+.popover-close .ikonli-font-icon { -fx-icon-color: -ink-soft; }
+.profile-close:hover .ikonli-font-icon,
+.popover-close:hover .ikonli-font-icon { -fx-icon-color: -ink; }
+
+.admin-settings-logout .ikonli-font-icon { -fx-icon-color: -danger; }

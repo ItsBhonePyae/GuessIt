@@ -6,6 +6,7 @@ import MainApp.util.Anim;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordPolicy;
+import MainApp.util.PasswordVisibility;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -28,10 +29,19 @@ public class RegisterController {
     @FXML private TextField emailField;
     @FXML private HBox passwordWrap;
     @FXML private PasswordField passwordField;
+    @FXML private TextField passwordVisibleField;
+    @FXML private Button passwordEye;
     @FXML private HBox confirmWrap;
     @FXML private PasswordField confirmField;
+    @FXML private TextField confirmVisibleField;
+    @FXML private Button confirmEye;
     @FXML private Label statusLabel;
     @FXML private Button createButton;
+
+    public void initialize() {
+        PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
+        PasswordVisibility.install(confirmField, confirmVisibleField, confirmEye, 16);
+    }
 
     @FXML
     void openLogin(MouseEvent event) {

@@ -59,7 +59,7 @@ public final class GameHost {
             Scene scene = new Scene(root, 680, 560, Color.TRANSPARENT);
             MainApp.util.Theme.apply(scene);
             Stage owner = Navigator.stage();
-            String setupCss = GameHost.class.getResource("/css/MoviePlay.css").toExternalForm();
+            String setupCss = GameHost.class.getResource("/fxml/MainApp/MoviePlay.css").toExternalForm();
             if (!scene.getStylesheets().contains(setupCss)) {
                 scene.getStylesheets().add(setupCss);
             }

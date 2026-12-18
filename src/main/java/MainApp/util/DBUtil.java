@@ -1,13 +1,16 @@
 package MainApp.util;
 
-import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Properties;
 
 public final class DBUtil {
-    private static final Properties PROPS = new Properties();
+
+    private static final String DEFAULT_URL =
+            "jdbc:mysql://localhost:3306/java_project_guessit"
+                    + "?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true";
+    private static final String DEFAULT_USER = "root";
+    private static final String DEFAULT_PASSWORD = "";
 
     static {
         try {
@@ -17,17 +20,6 @@ public final class DBUtil {
         } catch (ClassNotFoundException ignored) {
             // The service loader can still find the driver on the module path.
         }
-        try (InputStream in = DBUtil.class.getResourceAsStream("/db.properties")) {
-            if (in != null) {
-                PROPS.load(in);
-            }
-        } catch (Exception e) {
-            System.err.println("Could not load db.properties: " + e.getMessage());
-        }
-        PROPS.putIfAbsent("db.url",
-            "jdbc:mysql://localhost:3306/java_project_guessit?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true");
-        PROPS.putIfAbsent("db.user", "root");
-        PROPS.putIfAbsent("db.password", "");
     }
 
     private DBUtil() {
@@ -35,9 +27,22 @@ public final class DBUtil {
 
     public static Connection getConnection() throws SQLException {
         return DriverManager.getConnection(
-            PROPS.getProperty("db.url"),
-            PROPS.getProperty("db.user"),
-            PROPS.getProperty("db.password"));
+                value("db.url", "DB_URL", DEFAULT_URL),
+                value("db.user", "DB_USER", DEFAULT_USER),
+                value("db.password", "DB_PASSWORD", DEFAULT_PASSWORD));
+    }
+
+    private static String value(String propertyKey, String environmentKey, String fallback) {
+        String value = System.getProperty(propertyKey);
+        if (EnvConfig.present(value)) {
+            return value.trim();
+        }
+        value = EnvConfig.os(environmentKey);
+        if (EnvConfig.present(value)) {
+            return value;
+        }
+        value = EnvConfig.dotenv(environmentKey);
+        return EnvConfig.present(value) ? value : fallback;
     }
 
     public static boolean isAvailable() {

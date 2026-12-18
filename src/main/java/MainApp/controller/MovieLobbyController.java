@@ -26,6 +26,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
@@ -35,6 +36,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
 
 import java.net.URL;
@@ -98,7 +100,16 @@ public class MovieLobbyController {
     @FXML private Label avatarLetter;
     @FXML private Label lblLogout;
     @FXML private Button playButton;
-
+    @FXML private Button singleplayerButton;
+    @FXML private Button historyButton;
+    @FXML private VBox historyPage;
+    @FXML private ScrollPane historyScroll;
+    @FXML private HBox historyCards;
+    @FXML private Label historyEmptyLabel;
+    @FXML private StackPane historyDetail;
+    @FXML private VBox historyDetailRounds;
+    @FXML private Label historyDetailTitle;
+    @FXML private Label historyDetailSubtitle;
     private final List<Node> posters = new ArrayList<>();
     private final List<Animation> introAnimations = new ArrayList<>();
     private final List<Timeline> rowDrifts = new ArrayList<>();
@@ -106,10 +117,14 @@ public class MovieLobbyController {
     private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
 
     private boolean introPlayed;
+    private boolean historyOpen;
+    private LobbyHistory historyView;
 
     @FXML
     void initialize() {
         applySession();
+        historyView = new LobbyHistory(historyScroll, historyCards, historyEmptyLabel,
+                historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle);
         lblRounds.setText("5 rounds  ·  60 sec");
         posterWall.setFillWidth(false);
         clipStage();
@@ -492,10 +507,29 @@ public class MovieLobbyController {
         rowDrifts.clear();
     }
 
+    /** Holds the wall still while the history page covers it. */
+    private void pauseDrifts() {
+        for (Timeline drift : rowDrifts) {
+            drift.pause();
+        }
+    }
+
+    private void resumeDrifts() {
+        for (Timeline drift : rowDrifts) {
+            drift.play();
+        }
+    }
+
     private void installShortcuts() {
         EventHandler<KeyEvent> escape = event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
-                home();
+                if (historyView != null && historyView.isDetailOpen()) {
+                    historyView.closeDetail();
+                } else if (historyOpen) {
+                    showLobby();
+                } else {
+                    home();
+                }
                 event.consume();
             }
         };
@@ -513,25 +547,76 @@ public class MovieLobbyController {
 
     @FXML
     void play() {
+        // The Singleplayer entry doubles as "back to the lobby" while History is open.
+        if (historyOpen) {
+            showLobby();
+            return;
+        }
         GameHost.openSetup();
     }
 
     @FXML
     void howTo() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION,
-                "Each round plays a short movie scene. Guess the title before the timer ends.\n\n"
-                        + "Hint: -1,500 pts   ·   More timeline: -1,000 / -1,500 pts\n"
-                        + "Another scene: -1,500 pts (timer resets to 3s)\n"
-                        + "Perfect round: 10,000 pts");
-        alert.setTitle("How to play");
-        alert.setHeaderText("Guess the movie");
-        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-        alert.showAndWait();
+        HowToPlay.start();
     }
 
     @FXML
     void history() {
-        info("Match history is coming soon. Play a round and your score will be saved.");
+        setHistoryOpen(true);
+        if (historyView != null) {
+            historyView.open();
+        }
+    }
+
+    @FXML
+    void closeHistoryDetail() {
+        if (historyView != null) {
+            historyView.closeDetail();
+        }
+    }
+
+    /** Shows the history page over the hero; the table body is filled later. */
+    private void setHistoryOpen(boolean open) {
+        historyOpen = open;
+        historyPage.setVisible(open);
+        historyPage.setManaged(open);
+        heroPanel.setVisible(!open);
+        heroPanel.setManaged(!open);
+        statusLabel.setVisible(!open);
+
+        setNavActive(singleplayerButton, !open);
+        setNavActive(historyButton, open);
+
+        // The opaque history page hides the wall, so its drift can rest.
+        if (open) {
+            pauseDrifts();
+        } else {
+            resumeDrifts();
+        }
+
+        if (open) {
+            FadeTransition fade = new FadeTransition(Duration.millis(180), historyPage);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+            fade.play();
+        }
+    }
+
+    private void showLobby() {
+        setHistoryOpen(false);
+    }
+
+    private static void setNavActive(Button button, boolean active) {
+        if (button == null) {
+            return;
+        }
+        button.getStyleClass().removeAll("nav-item", "nav-item-active");
+        button.getStyleClass().add(active ? "nav-item-active" : "nav-item");
+        if (button.getGraphic() instanceof SVGPath icon) {
+            icon.getStyleClass().removeAll("icon-nav", "icon-nav-gold");
+            icon.getStyleClass().add(active ? "icon-nav-gold" : "icon-nav");
+        }
     }
 
     @FXML

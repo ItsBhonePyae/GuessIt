@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="dialogRoot" prefHeight="720.0" prefWidth="780.0" styleClass="dialog" stylesheets="@AddAssetDialog.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.AddAssetDialogController">
+
+    <!-- Dialog header -->
+    <HBox fx:id="headerBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="dialog-header">
+        <children>
+            <VBox spacing="3.0">
+                <children>
+                    <Label fx:id="dialogTitleLabel" styleClass="dialog-title" text="Add asset" />
+                    <Label fx:id="dialogSubtitleLabel" styleClass="muted" text="Add a movie or a song to the guessing game" />
+                </children>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS" />
+            <Button fx:id="closeButton" onAction="#onClose" styleClass="dialog-close" />
+        </children>
+    </HBox>
+
+    <!-- Scrollable form body -->
+    <ScrollPane fx:id="formScroll" fitToHeight="true" fitToWidth="true" hbarPolicy="NEVER" styleClass="dialog-scroll" VBox.vgrow="ALWAYS">
+        <content>
+            <VBox spacing="16.0" styleClass="dialog-body">
+                <children>
+
+                    <!-- Movie / song lookup -->
+                    <VBox spacing="8.0" styleClass="tmdb-block">
+                        <children>
+                            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                <children>
+                                    <Label fx:id="searchTitleLabel" styleClass="group-title" text="Find a movie" />
+                                    <Region HBox.hgrow="ALWAYS" />
+                                    <Label fx:id="tmdbStatusLabel" maxWidth="380.0" styleClass="muted"
+                                           textAlignment="RIGHT" wrapText="true" />
+                                </children>
+                            </HBox>
+                            <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                <children>
+                                    <TextField fx:id="tmdbSearchField" onAction="#onTmdbSearch"
+                                               promptText="Movie title, then Enter"
+                                               styleClass="field, tmdb-search-field"
+                                               HBox.hgrow="ALWAYS" />
+                                    <Button fx:id="tmdbSearchButton" onAction="#onTmdbSearch"
+                                            styleClass="secondary-button, tmdb-search-button" text="Search" />
+                                </children>
+                            </HBox>
+                            <Label fx:id="tmdbEmptyLabel" styleClass="tmdb-empty-label"
+                                   text="Type a movie title to search." wrapText="true" />
+                            <ListView fx:id="tmdbResults" managed="false" maxHeight="320.0"
+                                      minHeight="200.0" prefHeight="250.0"
+                                      styleClass="tmdb-results" visible="false" />
+                            <!-- Skeleton rows with a left-to-right shine while the search runs -->
+                            <StackPane fx:id="tmdbLoading" managed="false" minHeight="220.0"
+                                       styleClass="tmdb-loading" visible="false">
+                                <children>
+                                    <VBox spacing="10.0">
+                                        <children>
+                                            <Label styleClass="muted" text="Searching…" />
+                                            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                                <children>
+                                                    <Region prefHeight="66.0" prefWidth="44.0" styleClass="skeleton-block" />
+                                                    <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                                                        <children>
+                                                            <Region maxWidth="260.0" prefHeight="12.0" styleClass="skeleton-block" />
+                                                            <Region maxWidth="170.0" prefHeight="10.0" styleClass="skeleton-block" />
+                                                        </children>
+                                                    </VBox>
+                                                </children>
+                                            </HBox>
+                                            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                                <children>
+                                                    <Region prefHeight="66.0" prefWidth="44.0" styleClass="skeleton-block" />
+                                                    <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                                                        <children>
+                                                            <Region maxWidth="230.0" prefHeight="12.0" styleClass="skeleton-block" />
+                                                            <Region maxWidth="150.0" prefHeight="10.0" styleClass="skeleton-block" />
+                                                        </children>
+                                                    </VBox>
+                                                </children>
+                                            </HBox>
+                                            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                                <children>
+                                                    <Region prefHeight="66.0" prefWidth="44.0" styleClass="skeleton-block" />
+                                                    <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                                                        <children>
+                                                            <Region maxWidth="250.0" prefHeight="12.0" styleClass="skeleton-block" />
+                                                            <Region maxWidth="160.0" prefHeight="10.0" styleClass="skeleton-block" />
+                                                        </children>
+                                                    </VBox>
+                                                </children>
+                                            </HBox>
+                                        </children>
+                                    </VBox>
+                                    <Region fx:id="skeletonShine" maxHeight="Infinity" maxWidth="160.0"
+                                             prefWidth="160.0" mouseTransparent="true"
+                                             styleClass="skeleton-shine"
+                                             StackPane.alignment="CENTER_LEFT" />
+                                </children>
+                            </StackPane>
+                            <HBox fx:id="tmdbSelection" alignment="CENTER_LEFT" managed="false"
+                                  spacing="14.0" visible="false">
+                                <children>
+                                    <StackPane fx:id="posterPreview" maxHeight="171.0"
+                                               maxWidth="114.0" minHeight="171.0" minWidth="114.0"
+                                               styleClass="poster-preview" />
+                                    <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+                                        <children>
+                                            <Label fx:id="tmdbTitleLabel" styleClass="scene-name" />
+                                            <Label fx:id="tmdbMetaLabel" styleClass="muted" wrapText="true" />
+                                            <Label fx:id="tmdbGenresLabel" styleClass="muted" wrapText="true" />
+                                        </children>
+                                    </VBox>
+                                    <Button fx:id="clearTmdbButton" onAction="#clearTmdbSelection"
+                                            styleClass="row-action" />
+                                </children>
+                            </HBox>
+                            <Label styleClass="muted"
+                                   text="Pick a match to fill the title, category, genres and poster. You can also type everything yourself."
+                                   wrapText="true" />
+                        </children>
+                    </VBox>
+
+                    <!-- Type + title -->
+                    <HBox alignment="BOTTOM_LEFT" spacing="18.0">
+                        <children>
+                            <VBox spacing="6.0">
+                                <children>
+                                    <Label styleClass="field-label" text="Content type" />
+                                    <HBox spacing="0.0" styleClass="segmented">
+                                        <children>
+                                            <ToggleButton fx:id="movieToggle" onAction="#onMovieSelected" selected="true" styleClass="seg-left" text="Movie" />
+                                            <ToggleButton fx:id="songToggle" onAction="#onSongSelected" styleClass="seg-right" text="Song" />
+                                        </children>
+                                    </HBox>
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
+                                <children>
+                                    <Label styleClass="field-label" text="Title" />
+                                    <TextField fx:id="titleField" promptText="e.g. The Lord of the Rings" styleClass="field" />
+                                </children>
+                            </VBox>
+                        </children>
+                    </HBox>
+
+                    <!-- Category / genre / status -->
+                    <GridPane hgap="18.0" vgap="14.0">
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="38.0" />
+                            <ColumnConstraints percentWidth="62.0" />
+                        </columnConstraints>
+                        <children>
+                            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <children>
+                                    <Label styleClass="field-label" text="Category" />
+                                    <HBox spacing="6.0">
+                                        <children>
+                                            <ToggleButton fx:id="internationalToggle"
+                                                          onAction="#onInternationalSelected"
+                                                          selected="true" styleClass="category-choice"
+                                                          text="International" />
+                                            <ToggleButton fx:id="domesticToggle"
+                                                          onAction="#onDomesticSelected"
+                                                          styleClass="category-choice"
+                                                          text="Domestic" />
+                                        </children>
+                                    </HBox>
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <children>
+                                    <Label styleClass="field-label" text="Genre" />
+                                    <FlowPane fx:id="genreTags" hgap="6.0" minHeight="34.0"
+                                              styleClass="genre-tags" vgap="6.0" VBox.vgrow="ALWAYS" />
+                                    <HBox alignment="CENTER_LEFT" spacing="8.0">
+                                        <children>
+                                            <TextField fx:id="genreInput" onAction="#addGenre"
+                                                       promptText="Add a genre, then Enter"
+                                                       styleClass="field" HBox.hgrow="ALWAYS" />
+                                            <Button fx:id="addGenreButton" onAction="#addGenre"
+                                                    styleClass="secondary-button" text="Add" />
+                                        </children>
+                                    </HBox>
+                                </children>
+                            </VBox>
+                            <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="2">
+                                <children>
+                                    <Label styleClass="field-label" text="Status" />
+                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active — available in the guessing game" />
+                                </children>
+                            </VBox>
+                        </children>
+                    </GridPane>
+
+                    <!-- Hints -->
+                    <VBox spacing="8.0">
+                        <children>
+                            <Label styleClass="group-title" text="Hints" />
+                            <Label styleClass="muted" text="Shown to the player from easiest to hardest. Leave a hint blank to skip it." wrapText="true" />
+                            <TextField fx:id="hint1Field" promptText="Hint 1 (easiest)" styleClass="field" />
+                            <TextField fx:id="hint2Field" promptText="Hint 2" styleClass="field" />
+                            <TextField fx:id="hint3Field" promptText="Hint 3 (hardest)" styleClass="field" />
+                        </children>
+                    </VBox>
+
+                    <!-- Scenes / audio -->
+                    <VBox spacing="0.0">
+                        <children>
+                            <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                <children>
+                                    <Label fx:id="scenesTitleLabel" styleClass="group-title" text="Scenes" />
+                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips — duration is read from the file." wrapText="true" />
+                                </children>
+                            </HBox>
+
+                            <StackPane fx:id="scene1CardWrap" styleClass="scene-card-wrap">
+                                <children>
+                                    <HBox fx:id="scene1Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                        <children>
+                                            <Label styleClass="scene-index" text="1" />
+                                            <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                                <children>
+                                                    <Label fx:id="scene1NameLabel" styleClass="scene-name" text="No file selected" />
+                                                    <Label fx:id="scene1MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                                </children>
+                                            </VBox>
+                                            <Label fx:id="scene1DifficultyLabel" styleClass="difficulty-pill" text="Difficulty 3" />
+                                            <Button fx:id="scene1BrowseButton" onAction="#onBrowse1" styleClass="secondary-button" text="Choose file" />
+                                        </children>
+                                    </HBox>
+                                    <Button fx:id="scene1ClearButton" onAction="#onClear1"
+                                            managed="false" styleClass="file-clear-button" visible="false" />
+                                </children>
+                            </StackPane>
+
+                            <StackPane fx:id="scene2CardWrap" styleClass="scene-card-wrap">
+                                <children>
+                                    <HBox fx:id="scene2Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                        <children>
+                                            <Label styleClass="scene-index" text="2" />
+                                            <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                                <children>
+                                                    <Label fx:id="scene2NameLabel" styleClass="scene-name" text="No file selected" />
+                                                    <Label fx:id="scene2MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                                </children>
+                                            </VBox>
+                                            <Label fx:id="scene2DifficultyLabel" styleClass="difficulty-pill" text="Difficulty 2" />
+                                            <Button fx:id="scene2BrowseButton" onAction="#onBrowse2" styleClass="secondary-button" text="Choose file" />
+                                        </children>
+                                    </HBox>
+                                    <Button fx:id="scene2ClearButton" onAction="#onClear2"
+                                            managed="false" styleClass="file-clear-button" visible="false" />
+                                </children>
+                            </StackPane>
+
+                            <StackPane fx:id="scene3CardWrap" styleClass="scene-card-wrap">
+                                <children>
+                                    <HBox fx:id="scene3Card" alignment="CENTER_LEFT" spacing="14.0" styleClass="scene-card">
+                                        <children>
+                                            <Label styleClass="scene-index" text="3" />
+                                            <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                                                <children>
+                                                    <Label fx:id="scene3NameLabel" styleClass="scene-name" text="No file selected" />
+                                                    <Label fx:id="scene3MetaLabel" styleClass="muted" text="Browse for a video file" />
+                                                </children>
+                                            </VBox>
+                                            <Label fx:id="scene3DifficultyLabel" styleClass="difficulty-pill" text="Difficulty 1" />
+                                            <Button fx:id="scene3BrowseButton" onAction="#onBrowse3" styleClass="secondary-button" text="Choose file" />
+                                        </children>
+                                    </HBox>
+                                    <Button fx:id="scene3ClearButton" onAction="#onClear3"
+                                            managed="false" styleClass="file-clear-button" visible="false" />
+                                </children>
+                            </StackPane>
+                        </children>
+                    </VBox>
+
+                </children>
+            </VBox>
+        </content>
+    </ScrollPane>
+
+    <!-- Footer -->
+    <HBox alignment="CENTER_RIGHT" spacing="12.0" styleClass="dialog-footer">
+        <children>
+            <Label fx:id="errorLabel" maxWidth="400.0" styleClass="error-text" wrapText="true" HBox.hgrow="ALWAYS" />
+            <Button fx:id="cancelButton" onAction="#onClose" styleClass="secondary-button" text="Cancel" />
+            <Button fx:id="saveButton" onAction="#onSave" styleClass="primary-button" text="Save asset" />
+        </children>
+    </HBox>
+</VBox>

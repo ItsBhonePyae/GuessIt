@@ -217,15 +217,6 @@
                     <include>*.css</include>
                 </includes>
             </resource>
-            <resource>
-                <!-- Play / Result / Report FXML reference their stylesheet
-                     relative to fxml/MainApp, so ship the player CSS there too. -->
-                <directory>src/main/java/CSS_Style</directory>
-                <targetPath>fxml/MainApp</targetPath>
-                <includes>
-                    <include>MoviePlay.css</include>
-                </includes>
-            </resource>
         </resources>
         <plugins>
             <plugin>
@@ -243,83 +234,18 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
             </plugin>
-            <!-- The login-test FXMLs and their stylesheet live under
-                 src/main/java, which Maven does not copy to the classpath.
-                 Copy them to /fxml and /css so controllers can load them. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-resources-plugin</artifactId>
-                <version>3.3.1</version>
-                <executions>
-                    <execution>
-                        <id>copy-login-test-resources</id>
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.outputDirectory}</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/java/local_test_files/Login_Test</directory>
-                                    <includes>
-                                        <include>*.fxml</include>
-                                    </includes>
-                                    <targetPath>fxml</targetPath>
-                                </resource>
-                                <resource>
-                                    <directory>src/main/java/CSS_Style</directory>
-                                    <includes>
-                                        <include>otp.css</include>
-                                        <include>MoviePlay.css</include>
-                                    </includes>
-                                    <targetPath>css</targetPath>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>copy-admin-test-resources</id>
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.outputDirectory}/fxml/admin</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/java/local_test_files/Admin_Test/view</directory>
-                                    <includes>
-                                        <include>*.fxml</include>
-                                        <include>*.css</include>
-                                    </includes>
-                                </resource>
-                                <resource>
-                                    <directory>src/main/java/CSS_Style</directory>
-                                    <includes>
-                                        <include>Asset_Management.css</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
+            <!-- App views live under src/main/java/MainApp/view and are copied to
+                 fxml/MainApp by the resources block above. -->
             <plugin>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
                 <executions>
                     <execution>
-                        <!-- Default configuration for running with: mvn clean javafx:run -->
+                        <!-- Default configuration for running with: mvnw javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <!-- FIX: the old entry point
-                                 com.guessit.guessitauth.GuessItLauncher did not exist anywhere in
-                                 the project, so "mvnw javafx:run" failed with "Could not find or
-                                 load main class". Point it at the real launcher class. -->
-                            <mainClass>com.example.javagroupproject/Controller.Main
-                            </mainClass>
+                            <mainClass>com.example.javagroupproject/MainApp.Main</mainClass>
                             <launcher>app</launcher>
                             <jlinkZipName>app</jlinkZipName>
                             <jlinkImageName>app</jlinkImageName>
@@ -329,35 +255,10 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <!-- Auth test screens: mvn clean javafx:run@auth-test -->
-                        <id>auth-test</id>
-                        <configuration>
-                            <mainClass>com.example.javagroupproject/com.guessit.actualapp.test_controller.AuthDemo
-                            </mainClass>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- Login_Test screens: .\mvnw.cmd javafx:run@login-test -->
-                        <id>login-test</id>
-                        <configuration>
-                            <mainClass>com.example.javagroupproject/local_test_files.Login_Test.LoginTestMain
-                            </mainClass>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- Full app: .\mvnw.cmd javafx:run@main-app -->
+                        <!-- Alias: .\mvnw.cmd javafx:run@main-app -->
                         <id>main-app</id>
                         <configuration>
-                            <mainClass>com.example.javagroupproject/MainApp.Main
-                            </mainClass>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <!-- Admin console: .\mvnw.cmd javafx:run@admin-test -->
-                        <id>admin-test</id>
-                        <configuration>
-                            <mainClass>com.example.javagroupproject/local_test_files.Admin_Test.Main
-                            </mainClass>
+                            <mainClass>com.example.javagroupproject/MainApp.Main</mainClass>
                         </configuration>
                     </execution>
                 </executions>

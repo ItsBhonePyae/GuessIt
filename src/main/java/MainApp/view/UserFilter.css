@@ -1,92 +1,94 @@
+@import "AdminPalette.css";
+
 .profile-modal-root {
     -fx-background-color: transparent;
     -fx-background: transparent;
 }
 
 .filter-field {
-    -fx-background-color: #292929;
+    -fx-background-color: -surface;
     -fx-background-radius: 4;
-    -fx-border-color: #484848;
+    -fx-border-color: -line-strong;
     -fx-border-radius: 4;
-    -fx-text-fill: #f3efe8;
-    -fx-prompt-text-fill: #777777;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
     -fx-padding: 9 11;
 }
 
 .filter-field:focused {
-    -fx-border-color: #c6a15b;
+    -fx-border-color: -accent;
 }
 
 .filter-combo {
-    -fx-background-color: #292929;
+    -fx-background-color: -surface;
     -fx-background-radius: 4;
-    -fx-border-color: #484848;
+    -fx-border-color: -line-strong;
     -fx-border-radius: 4;
-    -fx-text-fill: #f3efe8;
+    -fx-text-fill: -ink;
 }
 
 .filter-combo:focused {
-    -fx-border-color: #c6a15b;
+    -fx-border-color: -accent;
 }
 
 .filter-combo .list-cell {
-    -fx-background-color: #292929;
-    -fx-text-fill: #f3efe8;
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
 }
 
 .filter-combo .prompt-text {
-    -fx-fill: #777777;
+    -fx-fill: -ink-faint;
 }
 
 .filter-combo .arrow,
 .filter-combo .arrow-button .arrow {
-    -fx-background-color: #c6a15b;
+    -fx-background-color: -accent;
 }
 
 .filter-combo-popup .list-view {
-    -fx-background-color: #212121;
-    -fx-border-color: #454545;
+    -fx-background-color: -bg;
+    -fx-border-color: -line-strong;
 }
 
 .filter-combo-popup .list-cell:hover {
-    -fx-background-color: #303030;
-    -fx-text-fill: #c6a15b;
+    -fx-background-color: -surface-hover;
+    -fx-text-fill: -accent-text;
 }
 
 .filter-combo-popup .list-cell:selected {
-    -fx-background-color: #c6a15b;
-    -fx-text-fill: #1a1409;
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
     -fx-font-weight: bold;
 }
 
 .filter-date-picker {
-    -fx-background-color: #292929;
+    -fx-background-color: -surface;
     -fx-background-radius: 4;
-    -fx-border-color: #484848;
+    -fx-border-color: -line-strong;
     -fx-border-radius: 4;
 }
 
 .filter-date-picker:focused {
-    -fx-border-color: #c6a15b;
+    -fx-border-color: -accent;
 }
 
 .filter-date-picker .text-field {
-    -fx-background-color: #292929;
-    -fx-text-fill: #f3efe8;
-    -fx-prompt-text-fill: #777777;
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
 }
 
 .filter-date-picker .arrow-button {
-    -fx-background-color: #303030;
-    -fx-border-color: transparent transparent transparent #484848;
+    -fx-background-color: -surface-hover;
+    -fx-border-color: transparent transparent transparent -line-strong;
     -fx-background-radius: 0 4 4 0;
 }
 
 .filter-date-picker .arrow-button .arrow {
-    -fx-background-color: #c6a15b;
+    -fx-background-color: -accent;
 }
 
 .filter-date-picker .date-picker-popup {
-    -fx-background-color: #212121;
-    -fx-border-color: #454545;
+    -fx-background-color: -bg;
+    -fx-border-color: -line-strong;
 }

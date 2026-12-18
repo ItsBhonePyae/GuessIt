@@ -31,21 +31,9 @@ module com.example.javagroupproject {
     requires jakarta.mail;
     requires mysql.connector.j;
 
-    opens com.example.javagroupproject to javafx.graphics, javafx.fxml;
-    exports com.example.javagroupproject;
-    opens Controller to javafx.graphics, javafx.fxml;
-    opens local_test_files to javafx.graphics, javafx.fxml;
-    opens local_test_files.Login_Test to javafx.graphics, javafx.fxml;
     opens MainApp to javafx.graphics;
     opens MainApp.app to javafx.graphics;
     opens MainApp.controller to javafx.graphics, javafx.fxml;
     opens MainApp.admin.controller to javafx.fxml;
-
-    opens local_test_files.Admin_Test.app to javafx.graphics;
-    opens local_test_files.Admin_Test.controller to javafx.graphics, javafx.fxml;
-    opens com.guessit.actualapp to javafx.graphics;
-    opens com.guessit.actualapp.test_controller to javafx.graphics, javafx.fxml;
-    opens com.guessit.actualapp.view to javafx.fxml;
-
 }
 

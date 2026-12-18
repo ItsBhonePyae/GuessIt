@@ -8,7 +8,9 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
+import javafx.scene.CacheHint;
 import javafx.scene.control.*;
+import javafx.scene.effect.GaussianBlur;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelBuffer;
 import javafx.scene.image.PixelFormat;
@@ -146,6 +148,8 @@ public class MoviePlay {
     @FXML private TextField searchField;
     @FXML private ListView<String> suggestionList;
     @FXML private ImageView videoView;
+    @FXML private StackPane countdownOverlay;
+    @FXML private Label countdownLabel;
     @FXML private Circle loadingRing;
     @FXML private Slider volumeSlider;
     @FXML private ToggleButton loopToggle;
@@ -195,6 +199,12 @@ public class MoviePlay {
     private RotateTransition ringSpin;
     private ParallelTransition toastAnim;
     private Popover settingsPopover;
+
+    // 3-2-1 countdown that holds the clip before a round starts.
+    private final GaussianBlur countdownBlur = new GaussianBlur(26);
+    private Timeline countdownTimeline;
+    private boolean countdownActive;
+    private boolean countdownHold;
 
     /** Throttled to ~4 fps to save CPU; playhead updates don't need 60 fps. */
     private final Timeline frameLoop = new Timeline(new KeyFrame(Duration.millis(250), e -> onFrame()));
@@ -467,8 +477,16 @@ public class MoviePlay {
             refreshButtons();
             return;
         }
-        loadScene(0);
-        roundTimer.playFromStart();
+        if (cfg.roundNumber() <= 1) {
+            // Only the first round of a match gets the countdown; the clip
+            // loads (held) underneath while 3-2-1 plays.
+            countdownHold = true;
+            startCountdown();
+            loadScene(0);
+        } else {
+            loadScene(0);
+            roundTimer.playFromStart();
+        }
     }
 
     /**
@@ -498,12 +516,28 @@ public class MoviePlay {
         refreshButtons();
     }
 
+    /** Ends the 3-2-1 intro immediately (used by the how-to-play tour). */
+    public void skipCountdown() {
+        if (countdownActive) {
+            finishCountdown();
+        }
+    }
+
+    /** Pauses playback without locking the round (used by the how-to-play tour). */
+    public void pauseVideo() {
+        if (hasMedia && mediaPlayer.status().isPlaying()) {
+            mediaPlayer.controls().setPause(true);
+        }
+        frameLoop.stop();
+    }
+
     /** Release VLC. Call this when the screen is closed. */
     public void dispose() {
         if (disposed) return;
         disposed = true;
         frameLoop.stop();
         if (roundTimer != null) roundTimer.stop();
+        if (countdownTimeline != null) countdownTimeline.stop();
         if (settingsPopover != null) settingsPopover.hide();
         // Release pixel buffer to free RAM
         pixelBuffer = null;
@@ -549,6 +583,75 @@ public class MoviePlay {
     }
 
     // ------------------------------------------------------------------
+    //  3-2-1 countdown
+    // ------------------------------------------------------------------
+
+    /** Shows the countdown while the clip is loaded (and held) underneath. */
+    private void startCountdown() {
+        countdownActive = true;
+        roundLocked = true;
+        refreshButtons();
+
+        countdownOverlay.setVisible(true);
+        countdownOverlay.setManaged(true);
+        rootPane.setCache(true);
+        rootPane.setCacheHint(CacheHint.SPEED);
+        rootPane.setEffect(countdownBlur);
+
+        if (countdownTimeline != null) countdownTimeline.stop();
+        countdownTimeline = new Timeline(
+                new KeyFrame(Duration.ZERO, e -> showCountdownNumber("3")),
+                new KeyFrame(Duration.seconds(1), e -> showCountdownNumber("2")),
+                new KeyFrame(Duration.seconds(2), e -> showCountdownNumber("1")),
+                new KeyFrame(Duration.seconds(3), e -> finishCountdown()));
+        countdownTimeline.playFromStart();
+    }
+
+    private void showCountdownNumber(String text) {
+        countdownLabel.setText(text);
+        countdownLabel.setOpacity(1);
+        countdownLabel.setScaleX(0.55);
+        countdownLabel.setScaleY(0.55);
+
+        ScaleTransition pop = new ScaleTransition(Duration.millis(260), countdownLabel);
+        pop.setFromX(0.55);
+        pop.setFromY(0.55);
+        pop.setToX(1);
+        pop.setToY(1);
+        pop.setInterpolator(Interpolator.EASE_OUT);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(420), countdownLabel);
+        fade.setFromValue(1);
+        fade.setToValue(0);
+        fade.setDelay(Duration.millis(480));
+
+        new ParallelTransition(pop, fade).play();
+    }
+
+    /** Lifts the blur, starts the clock and lets the held clip play. */
+    private void finishCountdown() {
+        if (!countdownActive) return;
+        countdownActive = false;
+        countdownHold = false;
+        countdownOverlay.setVisible(false);
+        countdownOverlay.setManaged(false);
+        rootPane.setEffect(null);
+        rootPane.setCache(false);
+
+        roundLocked = scenes.isEmpty();
+        refreshButtons();
+        if (roundLocked) return;
+
+        roundStartNanos = System.nanoTime();
+        roundTimer.playFromStart();
+        if (hasMedia) {
+            mediaPlayer.controls().setTime(0);
+            mediaPlayer.controls().play();
+            frameLoop.play();
+        }
+    }
+
+    // ------------------------------------------------------------------
     //  Player events
     // ------------------------------------------------------------------
     private void onPlaying() {
@@ -558,6 +661,9 @@ public class MoviePlay {
         setPlayIcon(true);
         frameLoop.play(); // Start frame updates only when playing
         if (pendingPause) { pendingPause = false; mediaPlayer.controls().setPause(true); }
+        // The countdown wants the clip loaded and showing its first frame,
+        // not advancing, so pause the moment playback begins.
+        if (countdownHold) mediaPlayer.controls().setPause(true);
     }
 
     private void onFinished() {

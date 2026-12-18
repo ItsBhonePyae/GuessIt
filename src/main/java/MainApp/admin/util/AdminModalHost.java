@@ -1,6 +1,7 @@
 package MainApp.admin.util;
 
 import javafx.geometry.Insets;
+import javafx.scene.CacheHint;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -26,6 +27,8 @@ public final class AdminModalHost {
     private static Parent currentModal;
     private static Effect previousEffect;
     private static GaussianBlur activeBlur;
+    private static boolean previousCache;
+    private static CacheHint previousCacheHint;
 
     private AdminModalHost() {
     }
@@ -36,6 +39,10 @@ public final class AdminModalHost {
         overlay.setVisible(false);
         overlay.setPickOnBounds(true);
         backdrop.getStyleClass().setAll("admin-modal-backdrop");
+        // A Region's max size defaults to its pref size (0), which would
+        // collapse the backdrop inside the StackPane.
+        backdrop.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        backdrop.setMouseTransparent(true);
     }
 
     public static boolean isAttached() {
@@ -60,8 +67,23 @@ public final class AdminModalHost {
 
         if (currentModal == null) {
             previousEffect = ownerRoot.getEffect();
-            activeBlur = new GaussianBlur(9);
+            previousCache = ownerRoot.isCache();
+            previousCacheHint = ownerRoot.getCacheHint();
+            // Blur the page behind the card and let the backdrop do the
+            // dimming. A brightness cut on the content would crush the
+            // already dark admin page to pure black in the middle of the
+            // blur, which made the backdrop look like a hole.
+            activeBlur = new GaussianBlur(16);
             ownerRoot.setEffect(activeBlur);
+            // Cache the blurred page so scrolling the modal card does not
+            // re-blur the whole admin background on every frame.
+            ownerRoot.setCache(true);
+            ownerRoot.setCacheHint(CacheHint.SPEED);
+
+            // The blur fades out at the window edges, revealing the scene
+            // fill behind it. Leaving that fill at the page colour keeps the
+            // fade invisible, so the window no longer gets a bright rim.
+            // (The backdrop gradient darkens the edges a little more.)
         } else {
             previousModals.push(currentModal);
         }
@@ -92,6 +114,8 @@ public final class AdminModalHost {
         overlay.setVisible(false);
         if (ownerRoot.getEffect() == activeBlur) {
             ownerRoot.setEffect(previousEffect);
+            ownerRoot.setCache(previousCache);
+            ownerRoot.setCacheHint(previousCacheHint);
         }
         previousEffect = null;
         activeBlur = null;

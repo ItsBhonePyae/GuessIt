@@ -8,8 +8,6 @@ import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Properties;
 
 /** SMTP delivery for account verification and security codes. */
@@ -19,15 +17,14 @@ public final class EmailService {
 
     public static void sendOtp(String recipient, String purpose, String code)
             throws Exception {
-        Properties config = loadConfig();
-        String username = setting(config, "GUESSIT_MAIL_EMAIL", "email");
-        String password = setting(config, "GUESSIT_MAIL_APP_PASSWORD", "app.password");
-        String host = setting(config, "GUESSIT_MAIL_HOST", "smtp.host", "smtp.gmail.com");
-        String port = setting(config, "GUESSIT_MAIL_PORT", "smtp.port", "587");
+        String username = setting("GUESSIT_MAIL_EMAIL", "guessit.email", "");
+        String password = setting("GUESSIT_MAIL_APP_PASSWORD", "guessit.app.password", "");
+        String host = setting("GUESSIT_MAIL_HOST", "guessit.smtp.host", "smtp.gmail.com");
+        String port = setting("GUESSIT_MAIL_PORT", "guessit.smtp.port", "587");
         if (username.isBlank() || password.isBlank()) {
             throw new IllegalStateException(
                     "Email is not configured. Set GUESSIT_MAIL_EMAIL and "
-                            + "GUESSIT_MAIL_APP_PASSWORD or configure email.properties.");
+                            + "GUESSIT_MAIL_APP_PASSWORD in .env or the environment.");
         }
 
         Properties mail = new Properties();
@@ -177,30 +174,15 @@ public final class EmailService {
         };
     }
 
-    private static Properties loadConfig() throws IOException {
-        Properties properties = new Properties();
-        try (InputStream input = EmailService.class.getResourceAsStream("/email.properties")) {
-            if (input != null) {
-                properties.load(input);
-            }
+    private static String setting(String environmentKey, String systemProperty,
+                                   String fallback) {
+        String value = System.getProperty(systemProperty);
+        if (!EnvConfig.present(value)) {
+            value = EnvConfig.os(environmentKey);
         }
-        return properties;
-    }
-
-    private static String setting(Properties config, String environmentKey,
-                                   String propertyKey) {
-        return setting(config, environmentKey, propertyKey, "");
-    }
-
-    private static String setting(Properties config, String environmentKey,
-                                   String propertyKey, String fallback) {
-        String value = System.getenv(environmentKey);
-        if (value == null || value.isBlank()) {
-            value = System.getProperty("guessit." + propertyKey);
+        if (!EnvConfig.present(value)) {
+            value = EnvConfig.dotenv(environmentKey);
         }
-        if (value == null || value.isBlank()) {
-            value = config.getProperty(propertyKey);
-        }
-        return value == null || value.isBlank() ? fallback : value.trim();
+        return EnvConfig.present(value) ? value.trim() : fallback;
     }
 }

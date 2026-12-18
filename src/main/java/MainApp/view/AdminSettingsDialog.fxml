@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox fx:id="root" prefHeight="470.0" prefWidth="600.0" spacing="12.0"
+      styleClass="admin-modal-card" stylesheets="@AdminTheme.css"
+      xmlns="http://javafx.com/javafx/8.0.171"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="MainApp.admin.controller.AdminSettingsController">
+    <padding>
+        <Insets bottom="20.0" left="24.0" right="24.0" top="20.0" />
+    </padding>
+    <children>
+        <VBox spacing="4.0">
+            <children>
+                <Label styleClass="page-heading" text="Admin settings" />
+                <Label styleClass="page-subtitle"
+                       text="Choose the console colours and manage the current session." />
+            </children>
+        </VBox>
+        <Separator />
+        <VBox spacing="14.0" styleClass="admin-settings-option">
+            <children>
+                <VBox spacing="3.0">
+                    <children>
+                        <Label styleClass="admin-settings-title" text="Appearance" />
+                        <Label styleClass="admin-settings-description" wrapText="true"
+                               text="Pick a base colour and an accent for buttons, highlights and focus rings. Labels and text adjust automatically to stay readable." />
+                    </children>
+                </VBox>
+                <VBox spacing="7.0">
+                    <children>
+                        <Label fx:id="baseSummary" styleClass="theme-choice-caption" />
+                        <HBox fx:id="baseSwatches" styleClass="theme-swatch-row" />
+                    </children>
+                </VBox>
+                <VBox spacing="7.0">
+                    <children>
+                        <Label fx:id="accentSummary" styleClass="theme-choice-caption" />
+                        <HBox fx:id="accentSwatches" styleClass="theme-swatch-row" />
+                    </children>
+                </VBox>
+            </children>
+        </VBox>
+        <VBox spacing="8.0" styleClass="admin-settings-option">
+            <children>
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <VBox spacing="3.0">
+                            <children>
+                                <Label styleClass="admin-settings-title" text="Refresh data" />
+                                <Label styleClass="admin-settings-description"
+                                       text="Reload the page you are currently viewing." />
+                            </children>
+                        </VBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button onAction="#refreshPage" styleClass="ghost-button" text="Refresh" />
+                    </children>
+                </HBox>
+            </children>
+        </VBox>
+        <HBox alignment="CENTER_RIGHT" spacing="10.0">
+            <children>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button onAction="#logout" styleClass="admin-settings-logout" text="Log out">
+                    <graphic>
+                        <FontIcon iconLiteral="fth-log-out" iconSize="15" />
+                    </graphic>
+                </Button>
+                <Button onAction="#close" styleClass="ghost-button" text="Close" />
+            </children>
+        </HBox>
+    </children>
+</VBox>

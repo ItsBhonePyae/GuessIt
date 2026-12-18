@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="16.0" styleClass="report-management-root"
+      stylesheets="@UserManagement.css, @ReportManagement.css"
+      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="MainApp.admin.controller.ReportManagementController">
+    <padding>
+        <Insets bottom="22.0" left="28.0" right="28.0" top="22.0" />
+    </padding>
+    <children>
+        <HBox alignment="CENTER_LEFT">
+            <children>
+                <VBox spacing="2.0">
+                    <children>
+                        <Label styleClass="page-heading" text="Report Management" />
+                        <Label styleClass="page-subtitle"
+                               text="Review player-submitted problem reports" />
+                    </children>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="reloadButton" onAction="#reload" styleClass="filter-button"
+                        text="Refresh" />
+            </children>
+        </HBox>
+
+        <VBox spacing="18.0" styleClass="dashboard-panel" VBox.vgrow="ALWAYS">
+            <children>
+                <Label styleClass="page-title" text="User Reports" />
+
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <TextField fx:id="searchField" onAction="#applyFilters"
+                                   prefWidth="300.0"
+                                   promptText="Search reporter, content or message"
+                                   styleClass="search-field" />
+                        <Button onAction="#applyFilters" text="Search" />
+                        <Button onAction="#clearFilters" styleClass="filter-button"
+                                text="Clear" />
+                        <Region HBox.hgrow="ALWAYS" />
+                    </children>
+                </HBox>
+
+                <HBox spacing="16.0">
+                    <children>
+                        <VBox spacing="10.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <children>
+                                <HBox alignment="CENTER_LEFT">
+                                    <children>
+                                        <Label fx:id="pendingStatIcon" styleClass="stat-icon" />
+                                    </children>
+                                </HBox>
+                                <VBox spacing="2.0">
+                                    <children>
+                                        <Label fx:id="pendingCountLabel" styleClass="stat-number"
+                                               text="0" />
+                                        <Label styleClass="stat-description" text="Pending" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+                        <VBox spacing="10.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <children>
+                                <HBox alignment="CENTER_LEFT">
+                                    <children>
+                                        <Label fx:id="resolvedStatIcon" styleClass="stat-icon" />
+                                    </children>
+                                </HBox>
+                                <VBox spacing="2.0">
+                                    <children>
+                                        <Label fx:id="resolvedCountLabel" styleClass="stat-number"
+                                               text="0" />
+                                        <Label styleClass="stat-description" text="Resolved" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+                        <VBox spacing="10.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <children>
+                                <HBox alignment="CENTER_LEFT">
+                                    <children>
+                                        <Label fx:id="totalStatIcon" styleClass="stat-icon" />
+                                    </children>
+                                </HBox>
+                                <VBox spacing="2.0">
+                                    <children>
+                                        <Label fx:id="totalCountLabel" styleClass="stat-number"
+                                               text="0" />
+                                        <Label styleClass="stat-description" text="Total reports" />
+                                    </children>
+                                </VBox>
+                            </children>
+                        </VBox>
+                    </children>
+                </HBox>
+
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <Button fx:id="pendingFilterButton" onAction="#filterPending"
+                                styleClass="filter-button-active" text="Pending" />
+                        <Button fx:id="resolvedFilterButton" onAction="#filterResolved"
+                                styleClass="filter-button" text="Resolved" />
+                        <Region HBox.hgrow="ALWAYS" />
+                    </children>
+                </HBox>
+
+                <VBox spacing="8.0" VBox.vgrow="ALWAYS">
+                    <children>
+                        <ScrollPane fx:id="cardScroll" fitToWidth="true"
+                                    hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                                    styleClass="card-scroll" VBox.vgrow="ALWAYS">
+                            <content>
+                                <GridPane fx:id="cardGrid" hgap="12.0"
+                                          styleClass="report-card-grid" vgap="12.0" />
+                            </content>
+                        </ScrollPane>
+                        <HBox alignment="CENTER" spacing="10.0" styleClass="pager">
+                            <children>
+                                <Region HBox.hgrow="ALWAYS" />
+                                <Button fx:id="prevPageButton" onAction="#previousPage"
+                                        styleClass="page-button" />
+                                <Label fx:id="pageLabel" styleClass="page-indicator"
+                                       text="1 / 1" />
+                                <Button fx:id="nextPageButton" onAction="#nextPage"
+                                        styleClass="page-button" />
+                                <Region HBox.hgrow="ALWAYS" />
+                                <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+            </children>
+        </VBox>
+    </children>
+</VBox>
