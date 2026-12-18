@@ -367,7 +367,7 @@ public class AdminShellController implements Initializable {
                     getClass().getResource("/fxml/MainApp/AdminSettingsDialog.fxml"));
             Parent root = loader.load();
             if (root instanceof javafx.scene.layout.Region region) {
-                region.setPrefSize(600, 470);
+                region.setPrefSize(600, 600);
             }
             loader.<AdminSettingsController>getController().init(
                     contentPane.getScene(), () -> navigate(currentPage), this::logout);

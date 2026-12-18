@@ -66,6 +66,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -86,6 +87,7 @@ public class AddAssetDialogController {
             Path.of("src/main/resources/assets/VideoFiles");
     private static final Path MEDIA_LIBRARY_BUILD =
             Path.of("target/classes/assets/VideoFiles");
+    private static final String MEDIA_RESOURCE_PREFIX = "/assets/VideoFiles/";
 
     @FXML private VBox dialogRoot;
     @FXML private HBox headerBox;
@@ -252,7 +254,6 @@ public class AddAssetDialogController {
         Label[] difficultyLabels = {scene1DifficultyLabel, scene2DifficultyLabel, scene3DifficultyLabel};
         Label[] nameLabels = {scene1NameLabel, scene2NameLabel, scene3NameLabel};
         Label[] metaLabels = {scene1MetaLabel, scene2MetaLabel, scene3MetaLabel};
-        Button[] browseButtons = {scene1BrowseButton, scene2BrowseButton, scene3BrowseButton};
         editDifficulties.clear();
         for (int i = 0; i < 3; i++) {
             editExistingCleared[i] = false;
@@ -263,9 +264,9 @@ public class AddAssetDialogController {
             setDifficultyLabel(difficultyLabels[i], level);
             nameLabels[i].setText(fileName(data.scenes().get(i).filePath()));
             metaLabels[i].setText("Already in the library");
-            browseButtons[i].setDisable(true);
         }
-        scenesHintLabel.setText("Clear a file with ✕ to upload a replacement; difficulty is kept from the library.");
+        scenesHintLabel.setText("Pick a new file to overwrite a scene in the library; "
+                + "difficulty is kept. ✕ removes the clip.");
         for (int i = 0; i < 3; i++) {
             updateClearButton(i);
         }
@@ -1247,28 +1248,29 @@ public class AddAssetDialogController {
 
     /** Removes an uploaded file from the form without touching the library. */
     private void clearFile(int index) {
-        boolean clearingSavedEditFile = editContentId != null
-                && pendingFiles[index] == null
-                && hasExistingFile(index)
-                && !editExistingCleared[index];
+        boolean hadPendingFile = pendingFiles[index] != null;
+        boolean savedFileKept = hasExistingFile(index) && !editExistingCleared[index];
 
         pendingFiles[index] = null;
         durations[index] = null;
         readTokens[index]++;
         errorLabel.setText("");
 
-        if (clearingSavedEditFile) {
+        if (hadPendingFile && savedFileKept) {
+            // The picked replacement is dropped; the saved clip is kept.
+            nameLabel(index).setText(fileName(editData.scenes().get(index).filePath()));
+            metaLabel(index).setText("Already in the library");
+        } else if (savedFileKept) {
+            // The saved clip itself is removed, so a replacement is required.
             editExistingCleared[index] = true;
             nameLabel(index).setText("No file selected");
             metaLabel(index).setText("Choose a replacement file");
-            setBrowseDisabled(index, false);
         } else if (restoreContentId != null) {
             nameLabel(index).setText("Media file removed");
             metaLabel(index).setText("Choose a replacement file");
         } else if (editContentId != null) {
             nameLabel(index).setText("No file selected");
             metaLabel(index).setText("Choose a replacement file");
-            setBrowseDisabled(index, false);
         } else {
             nameLabel(index).setText("No file selected");
             metaLabel(index).setText(defaultMetaText(index));
@@ -1281,14 +1283,6 @@ public class AddAssetDialogController {
                 && index < editData.scenes().size()
                 && editData.scenes().get(index).filePath() != null
                 && !editData.scenes().get(index).filePath().isBlank();
-    }
-
-    private void setBrowseDisabled(int index, boolean disabled) {
-        switch (index) {
-            case 0 -> scene1BrowseButton.setDisable(disabled);
-            case 1 -> scene2BrowseButton.setDisable(disabled);
-            default -> scene3BrowseButton.setDisable(disabled);
-        }
     }
 
     private String defaultMetaText(int index) {
@@ -1537,6 +1531,7 @@ public class AddAssetDialogController {
                         levels.add(difficulty[i]);
                     }
                     CopyResult replacementCopy = null;
+                    ReplacementResult replacement = null;
                     try {
                         List<AssetAdminDao.SceneReplacement> replacements = new ArrayList<>();
                         boolean replacing = false;
@@ -1547,8 +1542,8 @@ public class AddAssetDialogController {
                             }
                         }
                         if (replacing) {
-                            replacementCopy = copyReplacementsIntoLibrary(
-                                    title, files, required, movie);
+                            replacement = replaceSceneFilesInLibrary(
+                                    title, files, required, movie, editData);
                             for (int i = 0; i < required; i++) {
                                 if (files[i] == null) {
                                     continue;
@@ -1559,18 +1554,20 @@ public class AddAssetDialogController {
                                 }
                                 replacements.add(new AssetAdminDao.SceneReplacement(
                                         editData.scenes().get(i).sceneId(),
-                                        replacementCopy.resourcePaths().get(i),
+                                        replacement.resourcePaths().get(i),
                                         capturedDurations[i]));
                             }
                         }
                         AssetAdminDao.update(editingId, AdminSession.id(), title,
                                 category.toLowerCase(Locale.ROOT), finalGenres, active, hints, levels,
                                 newPoster, newTmdbId, newYear, newOverview, replacements);
+                        if (replacement != null) {
+                            replacement.commit();
+                        }
                         return editingId;
                     } catch (Exception ex) {
-                        if (replacementCopy != null) {
-                            deleteRecursively(replacementCopy.directory());
-                            deleteRecursively(replacementCopy.buildDirectory());
+                        if (replacement != null) {
+                            replacement.rollback();
                         }
                         throw ex;
                     }
@@ -1712,51 +1709,189 @@ public class AddAssetDialogController {
         return new CopyResult(directory, buildDirectory, resourcePaths);
     }
 
-    /** Copies only replacement files chosen in the edit form into a new library folder. */
-    private static CopyResult copyReplacementsIntoLibrary(String title, File[] files,
-                                                           int count, boolean movie)
-            throws IOException {
-        Files.createDirectories(MEDIA_LIBRARY);
-        String baseName = sanitizeFolderName(title);
-        Path directory = MEDIA_LIBRARY.resolve(baseName);
-        int suffix = 2;
-        while (Files.exists(directory)) {
-            directory = MEDIA_LIBRARY.resolve(baseName + " (" + suffix++ + ")");
-        }
-        Files.createDirectories(directory);
+    /**
+     * Overwrites the chosen scene files inside the library folder that already
+     * holds the asset, so replacing a clip does not leave the old file behind
+     * in a second folder. Every file that is overwritten is backed up and put
+     * back when saving the database rows fails.
+     */
+    private static ReplacementResult replaceSceneFilesInLibrary(
+            String title, File[] files, int count, boolean movie,
+            AssetAdminDao.EditData editData) throws IOException {
+        return replaceSceneFilesInLibrary(title, files, count, movie, editData,
+                MEDIA_LIBRARY, MEDIA_LIBRARY_BUILD, Path.of("target/classes"));
+    }
 
-        Path buildDirectory = null;
-        if (Files.isDirectory(Path.of("target/classes"))) {
-            Files.createDirectories(MEDIA_LIBRARY_BUILD);
-            buildDirectory = MEDIA_LIBRARY_BUILD.resolve(directory.getFileName().toString());
-            Files.createDirectories(buildDirectory);
-        }
-
-        List<String> resourcePaths = new ArrayList<>();
+    /** Testable core: the library roots are explicit instead of project paths. */
+    static ReplacementResult replaceSceneFilesInLibrary(
+            String title, File[] files, int count, boolean movie,
+            AssetAdminDao.EditData editData,
+            Path library, Path buildLibrary, Path buildRoot) throws IOException {
+        List<String> resourcePaths = new ArrayList<>(Collections.nCopies(count, (String) null));
+        ReplacementResult result = new ReplacementResult(resourcePaths);
+        boolean mirror = Files.isDirectory(buildRoot);
         try {
             for (int i = 0; i < count; i++) {
                 if (files[i] == null) {
-                    resourcePaths.add(null);
                     continue;
                 }
-                String extension = extensionOf(files[i].getName());
-                String fileName = (movie ? "scene" + (i + 1) : "audio") + extension;
-                Files.copy(files[i].toPath(), directory.resolve(fileName),
-                        StandardCopyOption.REPLACE_EXISTING);
-                if (buildDirectory != null) {
-                    Files.copy(files[i].toPath(), buildDirectory.resolve(fileName),
-                            StandardCopyOption.REPLACE_EXISTING);
+                String savedPath = editData != null && i < editData.scenes().size()
+                        ? editData.scenes().get(i).filePath() : null;
+                Path folder = libraryFolder(title, savedPath, library);
+                Files.createDirectories(folder);
+
+                String savedName = savedPath == null ? null : fileName(savedPath);
+                Path target = uniqueTarget(folder,
+                        targetName(savedName, files[i], i, movie), savedName);
+                result.install(files[i], target);
+                if (savedName != null && !target.getFileName().toString().equals(savedName)) {
+                    // A new extension gives a new name; the old clip is retired
+                    // instead of being left next to it.
+                    result.retire(folder.resolve(savedName));
                 }
-                resourcePaths.add("/assets/VideoFiles/"
-                        + directory.getFileName() + "/" + fileName);
+                if (mirror) {
+                    // The running app reads clips from target/classes, so the
+                    // build copy is overwritten too.
+                    Path buildFolder = buildLibrary.resolve(folder.getFileName().toString());
+                    result.install(files[i], buildFolder.resolve(target.getFileName().toString()));
+                    if (savedName != null
+                            && !target.getFileName().toString().equals(savedName)) {
+                        result.retire(buildFolder.resolve(savedName));
+                    }
+                }
+                resourcePaths.set(i, MEDIA_RESOURCE_PREFIX
+                        + folder.getFileName() + "/" + target.getFileName());
             }
-        } catch (IOException ex) {
-            deleteRecursively(directory);
-            deleteRecursively(buildDirectory);
+            return result;
+        } catch (IOException | RuntimeException ex) {
+            result.rollback();
             throw ex;
         }
-        return new CopyResult(directory, buildDirectory, resourcePaths);
     }
+
+    /**
+     * The folder that already holds the asset's clips. Falls back to the
+     * asset's own folder when the saved path is not in the library.
+     */
+    private static Path libraryFolder(String title, String savedPath, Path library) {
+        if (savedPath != null && savedPath.startsWith(MEDIA_RESOURCE_PREFIX)) {
+            String rest = savedPath.substring(MEDIA_RESOURCE_PREFIX.length());
+            int slash = rest.indexOf('/');
+            if (slash > 0) {
+                Path saved = library.resolve(rest.substring(0, slash));
+                if (Files.isDirectory(saved)) {
+                    return saved;
+                }
+            }
+        }
+        return library.resolve(sanitizeFolderName(title));
+    }
+
+    /** Keeps the saved file name so the clip is overwritten in place. */
+    private static String targetName(String savedName, File file, int index, boolean movie) {
+        String newExtension = extensionOf(file.getName());
+        String savedExtension = savedName == null ? "" : extensionOf(savedName);
+        if (savedName != null
+                && (newExtension.isEmpty() || newExtension.equalsIgnoreCase(savedExtension))) {
+            return savedName;
+        }
+        return (movie ? "scene" + (index + 1) : "audio") + newExtension;
+    }
+
+    /** Avoids clobbering another scene when the uploaded extension changes. */
+    private static Path uniqueTarget(Path folder, String fileName, String savedName) {
+        Path target = folder.resolve(fileName);
+        if (savedName != null && savedName.equals(fileName)) {
+            return target; // Overwrite the saved clip itself.
+        }
+        if (!Files.exists(target)) {
+            return target;
+        }
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String extension = dot > 0 ? fileName.substring(dot) : "";
+        int suffix = 2;
+        Path candidate;
+        do {
+            candidate = folder.resolve(base + " (" + suffix++ + ")" + extension);
+        } while (Files.exists(candidate));
+        return candidate;
+    }
+
+    /** A replaced clip plus the backup kept until the database rows are saved. */
+    static final class ReplacementResult {
+        private final List<String> resourcePaths;
+        private final List<FileBackup> backups = new ArrayList<>();
+        private final List<Path> created = new ArrayList<>();
+
+        ReplacementResult(List<String> resourcePaths) {
+            this.resourcePaths = resourcePaths;
+        }
+
+        List<String> resourcePaths() {
+            return resourcePaths;
+        }
+
+        /** Copies one clip over its target, keeping the previous file aside. */
+        void install(File source, Path target) throws IOException {
+            Files.createDirectories(target.getParent());
+            if (Files.exists(target)) {
+                Path backup = target.resolveSibling(
+                        target.getFileName() + ".old-" + System.nanoTime());
+                Files.move(target, backup, StandardCopyOption.REPLACE_EXISTING);
+                backups.add(new FileBackup(target, backup));
+            }
+            created.add(target);
+            Files.copy(source.toPath(), target, StandardCopyOption.REPLACE_EXISTING);
+        }
+
+        /** Moves an old clip out of the way until the save succeeds. */
+        void retire(Path file) throws IOException {
+            if (!Files.exists(file)) {
+                return;
+            }
+            Path backup = file.resolveSibling(file.getFileName() + ".old-" + System.nanoTime());
+            Files.move(file, backup, StandardCopyOption.REPLACE_EXISTING);
+            backups.add(new FileBackup(file, backup));
+        }
+
+        /** Drops the backups once the database points at the new clips. */
+        void commit() {
+            for (FileBackup backup : backups) {
+                try {
+                    Files.deleteIfExists(backup.backup());
+                } catch (IOException ignored) {
+                    // A leftover backup is harmless.
+                }
+            }
+            backups.clear();
+            created.clear();
+        }
+
+        /** Puts every overwritten clip back after a failed save. */
+        void rollback() {
+            for (Path path : created) {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException ignored) {
+                    // Best effort cleanup.
+                }
+            }
+            for (int i = backups.size() - 1; i >= 0; i--) {
+                FileBackup backup = backups.get(i);
+                try {
+                    Files.move(backup.backup(), backup.target(),
+                            StandardCopyOption.REPLACE_EXISTING);
+                } catch (IOException ignored) {
+                    // Best effort restore.
+                }
+            }
+            backups.clear();
+            created.clear();
+        }
+    }
+
+    private record FileBackup(Path target, Path backup) { }
 
     private static String sanitizeFolderName(String title) {
         String cleaned = title

@@ -5,6 +5,7 @@ target/
 !.env.example
 VideoFiles
 TMDB movie posters
+guessit_schema.sql
 test/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
