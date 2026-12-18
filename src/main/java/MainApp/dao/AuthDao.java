@@ -65,6 +65,10 @@ public final class AuthDao {
                         throw new SQLTransientException(
                                 "Too many failed attempts. Try again in 15 minutes.");
                     }
+                    if ("deleted".equals(status)) {
+                        c.commit();
+                        throw new SQLException("This account has been removed.");
+                    }
                     if (!"active".equals(status) && !"pending".equals(status)) {
                         c.commit();
                         throw new SQLException("This account is not available for sign-in.");
@@ -152,7 +156,8 @@ public final class AuthDao {
     }
 
     public static boolean isEmailTaken(String email) throws SQLException {
-        return Db.count("SELECT COUNT(*) FROM user_tbl WHERE email = ?", email) > 0;
+        return Db.count("SELECT COUNT(*) FROM user_tbl "
+                + "WHERE email = ? AND user_status <> 'deleted'", email) > 0;
     }
 
     public static boolean isUsernameTaken(String username) throws SQLException {

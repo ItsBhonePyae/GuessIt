@@ -10,6 +10,9 @@ import MainApp.admin.dao.AdminDao;
 import MainApp.admin.model.AdminUser;
 import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
+import MainApp.controller.AvatarPicker;
+import MainApp.dao.AvatarDao;
+import javafx.scene.layout.VBox;
 
 import java.net.URL;
 import java.sql.SQLException;
@@ -25,7 +28,10 @@ public class ProfileDialogController implements Initializable {
     @FXML private PasswordField oldPasswordField;
     @FXML private PasswordField newPasswordField;
     @FXML private Label statusLabel;
+    @FXML private VBox avatarHost;
     private Runnable onSaved = () -> { };
+    private AvatarPicker avatarPicker;
+    private int selectedAvatarId;
 
     public void init(Runnable onSaved) {
         this.onSaved = onSaved == null ? () -> { } : onSaved;
@@ -39,7 +45,20 @@ public class ProfileDialogController implements Initializable {
             roleLabel.setText(admin.role());
             usernameField.setText(admin.username());
             emailField.setText(admin.email());
+            setUpAvatar(admin.id());
         }
+    }
+
+    private void setUpAvatar(int adminId) {
+        avatarPicker = new AvatarPicker(adminId, false);
+        avatarHost.getChildren().add(avatarPicker);
+        try {
+            selectedAvatarId = AvatarDao.userAvatarId(adminId);
+        } catch (SQLException e) {
+            selectedAvatarId = 0;
+        }
+        avatarPicker.setSelectedId(selectedAvatarId);
+        avatarPicker.setOnChange(id -> selectedAvatarId = id);
     }
 
     @FXML
@@ -58,6 +77,9 @@ public class ProfileDialogController implements Initializable {
 
         try {
             boolean changed = AdminDao.updateProfile(AdminSession.id(), username, email);
+            if (selectedAvatarId > 0) {
+                AvatarDao.setUserAvatar(AdminSession.id(), selectedAvatarId);
+            }
             if (next != null && !next.isBlank()) {
                 changed = AdminDao.changePassword(AdminSession.id(),
                         oldPasswordField.getText() == null ? "" : oldPasswordField.getText(), next)

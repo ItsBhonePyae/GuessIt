@@ -1,16 +1,29 @@
 package MainApp.admin.controller;
 
 import MainApp.admin.util.AdminModalHost;
+import MainApp.util.Icons;
+import javafx.animation.Animation;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Orientation;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
+import org.kordamp.ikonli.feather.Feather;
 import MainApp.admin.dao.LogDao;
 import MainApp.admin.model.ActivityLogRow;
 import MainApp.admin.model.AdminLogRow;
@@ -22,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
@@ -33,45 +47,83 @@ public class LogsController implements Initializable, AdminPage {
     @FXML private StackPane tablePane;
     @FXML private TableView<ActivityLogRow> activityTable;
     @FXML private TableView<AdminLogRow> adminTable;
+    @FXML private Button activityTabButton;
+    @FXML private Button adminTabButton;
+    @FXML private Button exportButton;
     @FXML private Label statusLabel;
 
-    @FXML private TableColumn<ActivityLogRow, Number> colLogId;
     @FXML private TableColumn<ActivityLogRow, String> colLogUser;
     @FXML private TableColumn<ActivityLogRow, String> colLogEvent;
+    @FXML private TableColumn<ActivityLogRow, String> colLogResult;
     @FXML private TableColumn<ActivityLogRow, String> colLogReason;
     @FXML private TableColumn<ActivityLogRow, String> colLogDevice;
     @FXML private TableColumn<ActivityLogRow, String> colLogTime;
 
-    @FXML private TableColumn<AdminLogRow, Number> colAdminId;
     @FXML private TableColumn<AdminLogRow, String> colAdminName;
     @FXML private TableColumn<AdminLogRow, String> colAdminAction;
     @FXML private TableColumn<AdminLogRow, String> colAdminEntity;
     @FXML private TableColumn<AdminLogRow, String> colAdminDetails;
+    @FXML private TableColumn<AdminLogRow, String> colAdminImpact;
     @FXML private TableColumn<AdminLogRow, String> colAdminTime;
 
     private boolean adminTab;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        colLogId.setCellValueFactory(c -> new javafx.beans.property.SimpleLongProperty(c.getValue().id()));
+        Icons.on(exportButton, Feather.DOWNLOAD, 15);
         colLogUser.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().email() == null ? "#" + c.getValue().userId() : c.getValue().email()));
         colLogEvent.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().event()));
+        colLogResult.setCellValueFactory(c -> new SimpleStringProperty(activityResult(c.getValue())));
+        colLogResult.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = new Label();
+
+            @Override
+            protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(null);
+                if (empty || value == null || value.isBlank()) {
+                    setGraphic(null);
+                    return;
+                }
+                badge.setText(value);
+                badge.getStyleClass().setAll("status-pill", activityStyle(value));
+                setGraphic(badge);
+            }
+        });
         colLogReason.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().failureReason() == null ? "—" : c.getValue().failureReason()));
         colLogDevice.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().device() == null ? "—" : c.getValue().device()));
         colLogTime.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().createdAt()));
 
-        colAdminId.setCellValueFactory(c -> new javafx.beans.property.SimpleIntegerProperty(c.getValue().id()));
         colAdminName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().adminName()));
         colAdminAction.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().action()));
         colAdminEntity.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().entityType() == null ? "—" : c.getValue().entityType()));
         colAdminDetails.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().details() == null ? "—" : c.getValue().details()));
+        colAdminImpact.setCellValueFactory(c -> new SimpleStringProperty(adminImpact(c.getValue())));
+        colAdminImpact.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = new Label();
+
+            @Override
+            protected void updateItem(String value, boolean empty) {
+                super.updateItem(value, empty);
+                setText(null);
+                if (empty || value == null || value.isBlank()) {
+                    setGraphic(null);
+                    return;
+                }
+                badge.setText(value);
+                badge.getStyleClass().setAll("status-pill", adminStyle(value));
+                setGraphic(badge);
+            }
+        });
         colAdminTime.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().createdAt()));
 
+        installSmoothScroll(activityTable);
+        installSmoothScroll(adminTable);
         showActivity();
     }
 
@@ -81,6 +133,7 @@ public class LogsController implements Initializable, AdminPage {
         filterCombo.setValue("All events");
         activityTable.setVisible(true);
         adminTable.setVisible(false);
+        updateTabs();
         load();
     }
 
@@ -90,6 +143,7 @@ public class LogsController implements Initializable, AdminPage {
         filterCombo.setValue("All entities");
         activityTable.setVisible(false);
         adminTable.setVisible(true);
+        updateTabs();
         load();
     }
 
@@ -102,6 +156,66 @@ public class LogsController implements Initializable, AdminPage {
         searchField.clear();
         filterCombo.setValue(adminTab ? "All entities" : "All events");
         load();
+    }
+
+    private void updateTabs() {
+        setTabStyle(activityTabButton, !adminTab);
+        setTabStyle(adminTabButton, adminTab);
+    }
+
+    private static void setTabStyle(Button button, boolean active) {
+        if (button == null) {
+            return;
+        }
+        button.getStyleClass().removeAll("logs-tab", "logs-tab-active");
+        button.getStyleClass().add(active ? "logs-tab-active" : "logs-tab");
+    }
+
+    /** Login rows: green success, red failure, neutral for anything informational. */
+    private static String activityResult(ActivityLogRow row) {
+        String event = row.event() == null ? "" : row.event().toLowerCase(Locale.ROOT);
+        String reason = row.failureReason();
+        boolean failed = (reason != null && !reason.isBlank())
+                || event.contains("fail")
+                || event.contains("locked")
+                || event.contains("revoked");
+        if (failed) {
+            return "Failed";
+        }
+        if (event.contains("login") || event.contains("success")
+                || event.contains("verified") || event.contains("register")
+                || event.contains("logout")) {
+            return "Success";
+        }
+        return "Info";
+    }
+
+    private static String activityStyle(String result) {
+        return switch (result) {
+            case "Success" -> "pill-login";
+            case "Failed" -> "pill-failed";
+            default -> "pill-neutral";
+        };
+    }
+
+    /** Admin rows: amber for routine work, red when the action destroys something. */
+    private static String adminImpact(AdminLogRow row) {
+        String action = row.action() == null ? "" : row.action().toLowerCase(Locale.ROOT);
+        if (action.contains("delete") || action.contains("ban") || action.contains("remove")
+                || action.contains("revoke") || action.contains("reject")
+                || action.contains("suspend") || action.contains("reset")) {
+            return "Destructive";
+        }
+        return "Admin";
+    }
+
+    private static String adminStyle(String impact) {
+        return "Destructive".equals(impact) ? "pill-failed" : "pill-admin";
+    }
+
+    private void installSmoothScroll(TableView<?> table) {
+        SmoothScroller scroller = new SmoothScroller();
+        table.addEventFilter(ScrollEvent.SCROLL, event -> scroller.handle(event, table));
     }
 
     private void load() {
@@ -155,5 +269,54 @@ public class LogsController implements Initializable, AdminPage {
             line.append('"').append(text.replace("\"", "\"\"")).append('"');
         }
         return line.toString();
+    }
+
+    /**
+     * Wheel scrolling that glides instead of jumping. Kept short (120 ms) and
+     * slightly amplified so the long log tables feel light rather than heavy.
+     */
+    private static final class SmoothScroller {
+        private static final double STEP = 1.15;
+        private static final Duration GLIDE = Duration.millis(120);
+        private Timeline animation;
+        private double target;
+        private boolean initialized;
+
+        void handle(ScrollEvent event, TableView<?> table) {
+            if (event.getDeltaY() == 0 || event.isShiftDown()) {
+                return;
+            }
+            ScrollBar bar = table.lookupAll(".scroll-bar").stream()
+                    .filter(ScrollBar.class::isInstance)
+                    .map(ScrollBar.class::cast)
+                    .filter(b -> b.getOrientation() == Orientation.VERTICAL)
+                    .findFirst()
+                    .orElse(null);
+            if (bar == null || bar.isDisabled()) {
+                return;
+            }
+
+            event.consume();
+            if (!initialized) {
+                target = bar.getValue();
+                initialized = true;
+            } else if (animation == null || animation.getStatus() != Animation.Status.RUNNING) {
+                target = bar.getValue();
+            }
+            double visible = bar.getVisibleAmount();
+            double viewport = Math.max(1, table.getHeight());
+            double perPixel = visible >= 1
+                    ? 0
+                    : visible / (viewport * Math.max(0.01, 1 - visible));
+            target = Math.max(bar.getMin(), Math.min(bar.getMax(),
+                    target - event.getDeltaY() * perPixel * STEP));
+
+            if (animation != null) {
+                animation.stop();
+            }
+            animation = new Timeline(new KeyFrame(GLIDE,
+                    new KeyValue(bar.valueProperty(), target, Interpolator.EASE_OUT)));
+            animation.play();
+        }
     }
 }

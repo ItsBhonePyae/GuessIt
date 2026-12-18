@@ -104,7 +104,7 @@ public final class GameDao {
                 SELECT scene_id, difficulty_level, file_path, duration_seconds
                   FROM scene
                  WHERE content_id = ? AND is_active = 1
-                 ORDER BY difficulty_level, scene_id
+                 ORDER BY difficulty_level DESC, scene_id
                 """;
         List<SceneInfo> scenes = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql)) {

@@ -1,11 +1,16 @@
 package MainApp.controller;
 
 import MainApp.dao.AuthDao;
+import MainApp.dao.AvatarDao;
+import MainApp.model.AvatarOption;
 import MainApp.model.User;
 import MainApp.util.Session;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.sql.SQLIntegrityConstraintViolationException;
@@ -15,6 +20,8 @@ import java.util.Locale;
 public class ProfileController {
 
     @FXML private Label avatarLetter;
+    @FXML private StackPane avatarPreview;
+    @FXML private VBox avatarHost;
     @FXML private Label statusLabel;
     @FXML private Label roleLabel;
     @FXML private Label levelLabel;
@@ -24,6 +31,8 @@ public class ProfileController {
     @FXML private TextField emailField;
 
     private Stage stage;
+    private AvatarPicker avatarPicker;
+    private int selectedAvatarId;
 
     @FXML
     void initialize() {
@@ -39,6 +48,43 @@ public class ProfileController {
         roleLabel.setText(value(user.role()));
         levelLabel.setText(String.valueOf(user.level()));
         expLabel.setText(String.valueOf(user.totalExp()));
+        setUpAvatars(user.id());
+    }
+
+    private void setUpAvatars(int userId) {
+        avatarPicker = new AvatarPicker(userId, false);
+        avatarHost.getChildren().add(avatarPicker);
+        try {
+            selectedAvatarId = AvatarDao.userAvatarId(userId);
+        } catch (Exception e) {
+            selectedAvatarId = 0;
+        }
+        avatarPicker.setSelectedId(selectedAvatarId);
+        avatarPicker.setOnChange(this::selectAvatar);
+        showAvatar(selectedAvatarId);
+    }
+
+    private void selectAvatar(int avatarId) {
+        selectedAvatarId = avatarId;
+        showAvatar(avatarId);
+    }
+
+    private void showAvatar(int avatarId) {
+        avatarPreview.getChildren().removeIf(ImageView.class::isInstance);
+        String file = null;
+        try {
+            AvatarOption option = AvatarDao.find(avatarId);
+            file = option == null ? null : option.file();
+        } catch (Exception ignored) {
+            // The letter placeholder stays when the avatar cannot be read.
+        }
+        ImageView view = AvatarPicker.preview(file, 58);
+        if (view.getImage() == null) {
+            avatarLetter.setVisible(true);
+            return;
+        }
+        avatarLetter.setVisible(false);
+        avatarPreview.getChildren().add(0, view);
     }
 
     void setStage(Stage value) {
@@ -82,6 +128,9 @@ public class ProfileController {
             if (!AuthDao.updateProfile(user.id(), username, email, emailChanged)) {
                 showError("Your profile could not be updated.");
                 return;
+            }
+            if (selectedAvatarId > 0) {
+                AvatarDao.setUserAvatar(user.id(), selectedAvatarId);
             }
 
             Session.signIn(new User(user.id(), username, email, user.status(), user.role(),

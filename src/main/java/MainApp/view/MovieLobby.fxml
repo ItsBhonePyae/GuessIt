@@ -3,7 +3,10 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -85,7 +88,7 @@
                         <!-- navigation -->
                         <VBox spacing="5.0">
                             <children>
-                                <Button alignment="CENTER_LEFT" contentDisplay="LEFT" graphicTextGap="12.0"
+                                <Button fx:id="singleplayerButton" alignment="CENTER_LEFT" contentDisplay="LEFT" graphicTextGap="12.0"
                                         maxWidth="Infinity" mnemonicParsing="false" onAction="#play"
                                         styleClass="nav-item-active" text="Singleplayer">
                                     <graphic>
@@ -197,6 +200,108 @@
 
                         <Label fx:id="statusLabel" maxWidth="760.0" styleClass="lobby-status" text=""
                                wrapText="true" StackPane.alignment="BOTTOM_LEFT" />
+
+                        <!-- History page: header labels, filters and the (still empty) table body. -->
+                        <VBox fx:id="historyPage" managed="false" maxHeight="Infinity" maxWidth="Infinity"
+                              spacing="20.0" styleClass="history-page" visible="false">
+                            <padding>
+                                <Insets bottom="28.0" left="48.0" right="48.0" top="36.0" />
+                            </padding>
+                            <children>
+                                <VBox spacing="6.0">
+                                    <children>
+                                        <Label styleClass="history-kicker" text="Recent Rounds" />
+                                        <Label styleClass="history-title" text="History" />
+                                        <Label maxWidth="640.0" styleClass="history-subtitle"
+                                               text="Example entries are shown here; each round you play is added to this list."
+                                               wrapText="true" />
+                                    </children>
+                                </VBox>
+                                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                    <children>
+                                        <Label styleClass="history-range-tag" text="All Rounds" />
+                                    </children>
+                                </HBox>
+                                <StackPane VBox.vgrow="ALWAYS">
+                                    <children>
+                                        <ScrollPane fx:id="historyScroll" fitToHeight="true"
+                                                    hbarPolicy="AS_NEEDED" vbarPolicy="NEVER"
+                                                    styleClass="history-scroll">
+                                            <content>
+                                                <HBox fx:id="historyCards" alignment="CENTER_LEFT"
+                                                      spacing="18.0" styleClass="history-cards" />
+                                            </content>
+                                        </ScrollPane>
+                                        <Label fx:id="historyEmptyLabel" styleClass="history-empty"
+                                               text="No matches played yet" />
+                                    </children>
+                                </StackPane>
+                            </children>
+                        </VBox>
+
+                        <!-- Match detail: opened by clicking a history card. -->
+                        <StackPane fx:id="historyDetail" managed="false" styleClass="history-detail"
+                                   visible="false">
+                            <children>
+                                <Region fx:id="historyDetailBackdrop" onMouseClicked="#closeHistoryDetail"
+                                        styleClass="history-detail-backdrop" />
+                                <VBox maxHeight="560.0" maxWidth="780.0" spacing="14.0"
+                                      styleClass="history-detail-card">
+                                    <padding>
+                                        <Insets bottom="20.0" left="22.0" right="22.0" top="20.0" />
+                                    </padding>
+                                    <children>
+                                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                            <children>
+                                                <VBox spacing="3.0">
+                                                    <children>
+                                                        <Label fx:id="historyDetailTitle"
+                                                               styleClass="history-detail-title" text="Match" />
+                                                        <Label fx:id="historyDetailSubtitle"
+                                                               styleClass="history-detail-subtitle" />
+                                                    </children>
+                                                </VBox>
+                                                <Region HBox.hgrow="ALWAYS" />
+                                                <Button onAction="#closeHistoryDetail"
+                                                        styleClass="history-detail-close">
+                                                    <graphic>
+                                                        <SVGPath content="M18 6L6 18M6 6l12 12"
+                                                                 styleClass="icon-stroke" />
+                                                    </graphic>
+                                                </Button>
+                                            </children>
+                                        </HBox>
+                                        <GridPane styleClass="history-detail-head">
+                                            <columnConstraints>
+                                                <ColumnConstraints percentWidth="8.0" />
+                                                <ColumnConstraints percentWidth="46.0" />
+                                                <ColumnConstraints percentWidth="16.0" />
+                                                <ColumnConstraints percentWidth="15.0" />
+                                                <ColumnConstraints percentWidth="15.0" />
+                                            </columnConstraints>
+                                            <children>
+                                                <Label styleClass="history-detail-column" text="#"
+                                                       GridPane.columnIndex="0" />
+                                                <Label styleClass="history-detail-column" text="Movie"
+                                                       GridPane.columnIndex="1" />
+                                                <Label styleClass="history-detail-column" text="Result"
+                                                       GridPane.columnIndex="2" />
+                                                <Label styleClass="history-detail-column" text="Points"
+                                                       GridPane.columnIndex="3" />
+                                                <Label styleClass="history-detail-column" text="Time"
+                                                       GridPane.columnIndex="4" />
+                                            </children>
+                                        </GridPane>
+                                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+                                                    styleClass="history-detail-scroll" VBox.vgrow="ALWAYS">
+                                            <content>
+                                                <VBox fx:id="historyDetailRounds" spacing="8.0" />
+                                            </content>
+                                        </ScrollPane>
+                                    </children>
+                                </VBox>
+                            </children>
+                        </StackPane>
                     </children>
                 </StackPane>
             </center>

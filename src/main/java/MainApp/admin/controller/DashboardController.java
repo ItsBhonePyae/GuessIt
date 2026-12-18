@@ -3,14 +3,17 @@ package MainApp.admin.controller;
 import MainApp.admin.dao.DashboardDao;
 import MainApp.admin.model.DashboardStats;
 import MainApp.admin.util.AdminSession;
+import MainApp.util.Icons;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.feather.Feather;
 
 import java.net.URL;
 import java.time.LocalDate;
@@ -27,10 +30,12 @@ public class DashboardController implements Initializable, AdminPage {
             DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH);
 
     @FXML private Label welcomeLabel;
+    @FXML private Button refreshButton;
     @FXML private Label statDailyActive;
     @FXML private Label statActiveUsers;
     @FXML private Label statActiveAssets;
     @FXML private Label statMatches;
+    @FXML private Label statPendingReports;
     @FXML private Label statusLabel;
     @FXML private LineChart<String, Number> userActivityChart;
     @FXML private NumberAxis activeUsersAxis;
@@ -38,6 +43,7 @@ public class DashboardController implements Initializable, AdminPage {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        Icons.on(refreshButton, Feather.REFRESH_CW, 15);
         welcomeLabel.setText("Welcome back, " + AdminSession.name() + "!");
         activeUsersAxis.setLowerBound(0);
         activeUsersAxis.setTickUnit(1);
@@ -57,6 +63,7 @@ public class DashboardController implements Initializable, AdminPage {
             statActiveUsers.setText(String.valueOf(stats.activeUsers()));
             statActiveAssets.setText(String.valueOf(stats.activeAssets()));
             statMatches.setText(String.valueOf(stats.matches()));
+            statPendingReports.setText(String.valueOf(stats.pendingReports()));
             updateActivityChart(dailyUsers);
             updateCategories(DashboardDao.topCategories(4));
             welcomeLabel.setText("Welcome back, " + AdminSession.name() + "!");
@@ -98,6 +105,11 @@ public class DashboardController implements Initializable, AdminPage {
     @FXML
     void goAssets() {
         AdminSession.navigate("assets");
+    }
+
+    @FXML
+    void goReports() {
+        AdminSession.navigate("reports");
     }
 
     @FXML

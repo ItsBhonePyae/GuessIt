@@ -1,112 +1,105 @@
 package MainApp.admin.controller;
 
-import javafx.beans.property.SimpleStringProperty;
-import javafx.collections.FXCollections;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.PauseTransition;
+import javafx.animation.TranslateTransition;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollBar;
-import javafx.geometry.Orientation;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.util.Duration;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.animation.Interpolator;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
-import javafx.animation.Timeline;
-import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Circle;
+import javafx.scene.layout.VBox;
+import MainApp.util.Icons;
+import org.kordamp.ikonli.feather.Feather;
 import MainApp.admin.dao.UserDao;
 import MainApp.admin.model.UserFilterCriteria;
 import MainApp.admin.model.UserRow;
 import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
+import MainApp.admin.util.SmoothScroll;
 
 import java.io.IOException;
 import java.net.URL;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
-import javafx.util.Duration;
 
-/** User Management page: search, filter and real status/role/password changes. */
+/**
+ * User Management page: accounts are shown as cards, four per row and twelve
+ * per page, with the page buttons underneath.
+ */
 public class UserManagementController implements javafx.fxml.Initializable, AdminPage {
 
+    private static final int COLUMNS = 4;
+    private static final int ROWS_VISIBLE = 3;
+    private static final int PAGE_SIZE = COLUMNS * ROWS_VISIBLE;
+
     @FXML private TextField searchField;
-    @FXML private TableView<UserRow> userTable;
-    @FXML private TableColumn<UserRow, String> colUsername;
-    @FXML private TableColumn<UserRow, String> colEmail;
-    @FXML private TableColumn<UserRow, String> colRole;
-    @FXML private TableColumn<UserRow, String> colStatus;
-    @FXML private TableColumn<UserRow, String> colLastLogin;
-    @FXML private TableColumn<UserRow, Void> colAction;
+    @FXML private ScrollPane cardScroll;
+    @FXML private GridPane cardGrid;
+    @FXML private Button prevPageButton;
+    @FXML private Button nextPageButton;
+    @FXML private Label pageLabel;
     @FXML private Label statusLabel;
     @FXML private Label totalPlayersLabel;
     @FXML private Label adminsCountLabel;
+    @FXML private Label playersStatIcon;
+    @FXML private Label adminsStatIcon;
     @FXML private Button activeFilterButton;
     @FXML private Button suspendFilterButton;
     @FXML private Button banFilterButton;
+    @FXML private Button deletedFilterButton;
 
     private String selectedRole = "All roles";
     private String selectedStatus = "All statuses";
     private LocalDate registeredFrom;
     private LocalDate registeredTo;
-    private Timeline scrollAnimation;
-    private double scrollTarget;
-    private boolean scrollTargetInitialized;
+
+    private final List<UserRow> visibleUsers = new ArrayList<>();
+    private final PauseTransition searchDebounce = new PauseTransition(Duration.millis(120));
+    private boolean quietSearch;
+    private int page = 1;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        userTable.addEventFilter(ScrollEvent.SCROLL, this::smoothVerticalScroll);
-        colUsername.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().username()));
-        colEmail.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().email()));
-        colRole.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().role()));
-        colStatus.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().status()));
-        colLastLogin.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().lastLogin()));
-        colStatus.setCellFactory(column -> new TableCell<>() {
-            private final Label badge = new Label();
+        Icons.on(playersStatIcon, Feather.USERS, 18);
+        Icons.on(adminsStatIcon, Feather.SHIELD, 18);
+        Icons.on(prevPageButton, Feather.CHEVRON_LEFT, 16);
+        Icons.on(nextPageButton, Feather.CHEVRON_RIGHT, 16);
 
-            @Override
-            protected void updateItem(String status, boolean empty) {
-                super.updateItem(status, empty);
-                setText(null);
-                if (empty || status == null || status.isBlank()) {
-                    setGraphic(null);
-                    return;
-                }
+        SmoothScroll.install(cardScroll);
+        cardScroll.setFitToWidth(true);
 
-                String normalized = status.toLowerCase(java.util.Locale.ROOT);
-                String statusStyle = switch (normalized) {
-                    case "active" -> "status-active";
-                    case "suspended" -> "status-suspended";
-                    case "banned", "deleted" -> "status-banned";
-                    default -> "status-neutral";
-                };
-                badge.setText(status.substring(0, 1).toUpperCase(java.util.Locale.ROOT)
-                        + status.substring(1));
-                badge.getStyleClass().setAll("status-pill", statusStyle);
-                setGraphic(badge);
-            }
+        cardGrid.getColumnConstraints().clear();
+        for (int i = 0; i < COLUMNS; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(100.0 / COLUMNS);
+            cardGrid.getColumnConstraints().add(column);
+        }
+
+        // Live search: every typed letter filters the cards straight away.
+        searchDebounce.setOnFinished(event -> {
+            page = 1;
+            load();
         });
-
-        colAction.setCellFactory(column -> new TableCell<>() {
-            private final HBox box = new HBox(6);
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                if (empty || getIndex() >= getTableView().getItems().size()) {
-                    setGraphic(null);
-                    return;
-                }
-                UserRow user = getTableView().getItems().get(getIndex());
-                box.getChildren().setAll(buttons(user));
-                box.setPadding(new Insets(2));
-                setGraphic(box);
+        searchField.textProperty().addListener((observable, before, after) -> {
+            if (!quietSearch) {
+                searchDebounce.playFromStart();
             }
         });
 
@@ -118,107 +111,17 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     public void refresh() {
         String pending = AdminSession.consumePendingSearch();
         if (!pending.isBlank()) {
+            quietSearch = true;
             searchField.setText(pending);
+            quietSearch = false;
         }
         load();
     }
 
-    private HBox buttons(UserRow user) {
-        HBox box = new HBox(4);
-        if (user.id() == AdminSession.id()) {
-            box.getChildren().add(new Label("You"));
-            return box;
-        }
-
-        boolean active = "active".equals(user.status());
-        Button statusBtn = new Button(active ? "Suspend" : "Activate");
-        styleActionButton(statusBtn, "user-action-primary");
-        statusBtn.setOnAction(e -> change(user, () -> UserDao.setStatus(user.id(),
-                active ? "suspended" : "active", AdminSession.id(), user.username())));
-
-        Button unlockBtn = new Button("Unlock");
-        styleActionButton(unlockBtn);
-        unlockBtn.setOnAction(e -> change(user, () -> UserDao.unlock(user.id(),
-                AdminSession.id(), user.username())));
-
-        Button banBtn = new Button("Ban");
-        styleActionButton(banBtn, "user-action-danger");
-        banBtn.setDisable("banned".equals(user.status()));
-        banBtn.setOnAction(e -> {
-            AdminModalHost.showConfirmation("Ban user", "Ban " + user.username()
-                    + "? They will no longer be able to use their account.", confirmed -> {
-                if (confirmed) {
-                    change(user, () -> UserDao.setStatus(user.id(), "banned",
-                            AdminSession.id(), user.username()));
-                }
-            });
-        });
-
-        box.getChildren().addAll(statusBtn, unlockBtn, banBtn);
-        return box;
-    }
-
-    private void smoothVerticalScroll(ScrollEvent event) {
-        if (event.getDeltaY() == 0 || event.isShiftDown()) {
-            return;
-        }
-        ScrollBar verticalBar = userTable.lookupAll(".scroll-bar").stream()
-                .filter(ScrollBar.class::isInstance)
-                .map(ScrollBar.class::cast)
-                .filter(bar -> bar.getOrientation() == Orientation.VERTICAL)
-                .findFirst()
-                .orElse(null);
-        if (verticalBar == null || verticalBar.isDisabled()) {
-            return;
-        }
-
-        event.consume();
-        if (!scrollTargetInitialized) {
-            scrollTarget = verticalBar.getValue();
-            scrollTargetInitialized = true;
-        } else if (scrollAnimation == null
-                || scrollAnimation.getStatus() != javafx.animation.Animation.Status.RUNNING) {
-            scrollTarget = verticalBar.getValue();
-        }
-        double visible = verticalBar.getVisibleAmount();
-        double viewportHeight = Math.max(1, userTable.getHeight());
-        double valuePerPixel = visible >= 1
-                ? 0
-                : visible / (viewportHeight * Math.max(0.01, 1 - visible));
-        scrollTarget = Math.max(verticalBar.getMin(), Math.min(verticalBar.getMax(),
-                scrollTarget - event.getDeltaY() * valuePerPixel));
-
-        if (scrollAnimation != null) {
-            scrollAnimation.stop();
-        }
-        scrollAnimation = new Timeline(new KeyFrame(Duration.millis(180),
-                new KeyValue(verticalBar.valueProperty(), scrollTarget, Interpolator.EASE_OUT)));
-        scrollAnimation.play();
-    }
-
-    private static void styleActionButton(Button button, String... variants) {
-        button.getStyleClass().add("user-action-button");
-        button.getStyleClass().addAll(variants);
-    }
-
-    @FunctionalInterface
-    private interface DbAction {
-        boolean run() throws SQLException;
-    }
-
-    private void change(UserRow user, DbAction action) {
-        try {
-            if (action.run()) {
-                load();
-                statusLabel.setText("Updated " + user.username() + " · logged to admin_log");
-            }
-        } catch (SQLException e) {
-            info("Database error: " + e.getMessage());
-        }
-    }
-
     @FXML
     void applyFilters() {
+        searchDebounce.stop();
+        page = 1;
         load();
     }
 
@@ -237,8 +140,30 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         setStatusFilter("banned");
     }
 
+    @FXML
+    void filterDeleted() {
+        setStatusFilter("deleted");
+    }
+
+    @FXML
+    void previousPage() {
+        if (page > 1) {
+            page--;
+            renderPage();
+        }
+    }
+
+    @FXML
+    void nextPage() {
+        if (page < pageCount()) {
+            page++;
+            renderPage();
+        }
+    }
+
     private void setStatusFilter(String status) {
         selectedStatus = status;
+        page = 1;
         updateStatusFilterButtons();
         load();
     }
@@ -247,6 +172,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         setFilterButtonActive(activeFilterButton, "active".equals(selectedStatus));
         setFilterButtonActive(suspendFilterButton, "suspended".equals(selectedStatus));
         setFilterButtonActive(banFilterButton, "banned".equals(selectedStatus));
+        setFilterButtonActive(deletedFilterButton, "deleted".equals(selectedStatus));
     }
 
     private static void setFilterButtonActive(Button button, boolean active) {
@@ -277,21 +203,28 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     }
 
     private void applyCriteria(UserFilterCriteria criteria) {
+        quietSearch = true;
         searchField.setText(criteria.search());
+        quietSearch = false;
         selectedRole = criteria.role();
         selectedStatus = criteria.status();
         registeredFrom = criteria.registeredFrom();
         registeredTo = criteria.registeredTo();
+        page = 1;
         updateStatusFilterButtons();
         load();
     }
 
     @FXML void clearFilters() {
+        quietSearch = true;
         searchField.clear();
+        quietSearch = false;
+        searchDebounce.stop();
         selectedRole = "All roles";
         selectedStatus = "All statuses";
         registeredFrom = null;
         registeredTo = null;
+        page = 1;
         updateStatusFilterButtons();
         load();
     }
@@ -317,16 +250,247 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
             Map<String, Integer> roleCounts = UserDao.roleCounts();
             totalPlayersLabel.setText(String.valueOf(roleCounts.getOrDefault("player", 0)));
             adminsCountLabel.setText(String.valueOf(roleCounts.getOrDefault("admin", 0)));
-            var rows = UserDao.list(searchField.getText(), selectedRole, selectedStatus,
-                    registeredFrom, registeredTo);
-            userTable.setItems(FXCollections.observableArrayList(rows));
-            statusLabel.setText(rows.size() + " user(s) found");
+            visibleUsers.clear();
+            visibleUsers.addAll(UserDao.list(searchField.getText(), selectedRole,
+                    selectedStatus, registeredFrom, registeredTo));
+            renderPage();
         } catch (SQLException e) {
             statusLabel.setText("Database error: " + e.getMessage());
         }
     }
 
-    private static void info(String message) {
-        AdminModalHost.showMessage("User management", message);
+    private int pageCount() {
+        return Math.max(1, (visibleUsers.size() + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
+    private void renderPage() {
+        page = Math.max(1, Math.min(page, pageCount()));
+
+        cardGrid.getChildren().clear();
+        int from = (page - 1) * PAGE_SIZE;
+        int to = Math.min(visibleUsers.size(), from + PAGE_SIZE);
+        List<UserRow> pageUsers = visibleUsers.subList(from, to);
+
+        for (int i = 0; i < pageUsers.size(); i++) {
+            cardGrid.add(userCard(pageUsers.get(i)), i % COLUMNS, i / COLUMNS);
+        }
+        if (pageUsers.isEmpty()) {
+            Label empty = new Label("No users found");
+            empty.getStyleClass().add("status");
+            cardGrid.add(empty, 0, 0);
+        }
+
+        animateCards(pageUsers.size());
+
+        pageLabel.setText(page + " / " + pageCount());
+        prevPageButton.setDisable(page <= 1);
+        nextPageButton.setDisable(page >= pageCount());
+        statusLabel.setText(visibleUsers.size() + " user(s) found"
+                + " · " + COLUMNS + " per row");
+        cardScroll.setVvalue(0);
+    }
+
+    private void animateCards(int count) {
+        for (int i = 0; i < count && i < cardGrid.getChildren().size(); i++) {
+            Node card = cardGrid.getChildren().get(i);
+            // Each card rises from under the grid, left to right.
+            Duration delay = Duration.millis(Math.min(i, 11) * 38.0);
+            card.setTranslateY(58);
+            card.setOpacity(0);
+
+            TranslateTransition rise = new TranslateTransition(Duration.millis(190), card);
+            rise.setFromY(58);
+            rise.setToY(0);
+            rise.setDelay(delay);
+            rise.setInterpolator(Interpolator.EASE_OUT);
+
+            FadeTransition fade = new FadeTransition(Duration.millis(150), card);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setDelay(delay);
+
+            rise.play();
+            fade.play();
+        }
+    }
+
+    private StackPane userCard(UserRow user) {
+        StackPane card = new StackPane();
+        card.getStyleClass().add("user-card");
+        boolean deleted = "deleted".equalsIgnoreCase(user.status());
+        if (deleted) {
+            card.getStyleClass().add("user-card-deleted");
+        }
+        card.setMaxWidth(Double.MAX_VALUE);
+
+        StackPane avatar = new StackPane();
+        javafx.scene.image.Image photo = MainApp.util.AvatarImages.load(user.avatarFile(), 128);
+        if (photo != null) {
+            javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(photo);
+            view.setFitWidth(58);
+            view.setFitHeight(58);
+            view.setPreserveRatio(true);
+            view.setSmooth(true);
+            Circle clip = new Circle(29, 29, 29);
+            view.setClip(clip);
+            avatar.getChildren().add(view);
+            avatar.getStyleClass().addAll("user-card-avatar", "user-card-avatar-photo");
+        } else {
+            Label initial = new Label(user.username() == null || user.username().isBlank()
+                    ? "?" : user.username().substring(0, 1).toUpperCase(Locale.ROOT));
+            initial.getStyleClass().add("user-card-avatar-letter");
+            avatar.getChildren().add(initial);
+            avatar.getStyleClass().addAll("user-card-avatar", avatarStyle(user.status()));
+        }
+
+        boolean self = user.id() == AdminSession.id();
+        boolean locked = self || deleted;
+
+        Button close = new Button();
+        close.setGraphic(Icons.of(Feather.X, 14));
+        close.getStyleClass().add("user-card-close");
+        close.setFocusTraversable(false);
+        close.setVisible(!locked);
+        close.setManaged(!locked);
+        close.setOnAction(e -> confirmDelete(user));
+        if (!locked) {
+            close.setTooltip(new javafx.scene.control.Tooltip("Delete account"));
+        }
+
+        javafx.scene.control.ContextMenu actionsMenu = new javafx.scene.control.ContextMenu();
+        actionsMenu.getItems().addAll(actions(user));
+        Button menu = new Button();
+        menu.setGraphic(Icons.of(Feather.MORE_HORIZONTAL, 16));
+        menu.getStyleClass().add("user-card-menu");
+        menu.setFocusTraversable(false);
+        menu.setOnAction(e -> actionsMenu.show(menu, javafx.geometry.Side.BOTTOM, 0, 0));
+        menu.setVisible(!locked);
+        menu.setManaged(!locked);
+        if (!locked) {
+            menu.setTooltip(new javafx.scene.control.Tooltip("Account actions"));
+        }
+
+        Label you = new Label(deleted ? "Removed" : "You");
+        you.getStyleClass().add("user-card-you");
+        you.setVisible(locked);
+        you.setManaged(locked);
+
+        Label name = new Label(nvl(user.username()));
+        name.getStyleClass().add("user-card-name");
+        Label email = new Label(nvl(user.email()));
+        email.getStyleClass().add("user-card-email");
+        email.setTooltip(new javafx.scene.control.Tooltip(nvl(user.email())));
+
+        Label role = new Label(nvl(user.role()));
+        role.getStyleClass().add("user-card-role");
+
+        HBox meta = new HBox(8, statusPill(user.status()), role);
+        meta.setAlignment(Pos.CENTER);
+
+        VBox info = new VBox(6, avatar, name, email, meta);
+        info.setAlignment(Pos.CENTER);
+
+        HBox controls = new HBox(4, menu, you, close);
+        controls.setAlignment(Pos.TOP_RIGHT);
+        StackPane.setAlignment(controls, Pos.TOP_RIGHT);
+
+        card.getChildren().addAll(info, controls);
+        return card;
+    }
+
+    private static Label statusPill(String status) {
+        String raw = nvl(status);
+        Label pill = new Label(raw.isBlank() ? "Unknown"
+                : raw.substring(0, 1).toUpperCase(Locale.ROOT) + raw.substring(1));
+        pill.getStyleClass().addAll("status-pill", switch (raw.toLowerCase(Locale.ROOT)) {
+            case "active" -> "status-active";
+            case "suspended" -> "status-suspended";
+            case "banned" -> "status-banned";
+            default -> "status-neutral";
+        });
+        return pill;
+    }
+
+    private static String avatarStyle(String status) {
+        return switch (nvl(status).toLowerCase(Locale.ROOT)) {
+            case "active" -> "user-card-avatar-active";
+            case "suspended" -> "user-card-avatar-suspended";
+            case "banned" -> "user-card-avatar-banned";
+            case "deleted" -> "user-card-avatar-deleted";
+            default -> "user-card-avatar-neutral";
+        };
+    }
+
+    /** Compact replacement for the table's action buttons: suspend, unlock, ban. */
+    private java.util.List<javafx.scene.control.MenuItem> actions(UserRow user) {
+        java.util.List<javafx.scene.control.MenuItem> items = new ArrayList<>();
+        boolean active = "active".equals(user.status());
+
+        javafx.scene.control.MenuItem toggle = new javafx.scene.control.MenuItem(
+                active ? "Suspend" : "Activate");
+        toggle.setOnAction(e -> change(user, () -> UserDao.setStatus(user.id(),
+                active ? "suspended" : "active", AdminSession.id(), user.username())));
+
+        javafx.scene.control.MenuItem unlock = new javafx.scene.control.MenuItem("Unlock");
+        unlock.setOnAction(e -> change(user, () -> UserDao.unlock(user.id(),
+                AdminSession.id(), user.username())));
+
+        javafx.scene.control.MenuItem ban = new javafx.scene.control.MenuItem("Ban");
+        ban.setDisable("banned".equals(user.status()));
+        ban.setOnAction(e -> AdminModalHost.showConfirmation("Ban user",
+                "Ban " + nvl(user.username()) + "? They will no longer be able to use their account.",
+                confirmed -> {
+                    if (confirmed) {
+                        change(user, () -> UserDao.setStatus(user.id(), "banned",
+                                AdminSession.id(), user.username()));
+                    }
+                }));
+
+        items.add(toggle);
+        items.add(unlock);
+        items.add(ban);
+        return items;
+    }
+
+    @FunctionalInterface
+    private interface DbAction {
+        boolean run() throws SQLException;
+    }
+
+    private void change(UserRow user, DbAction action) {
+        try {
+            if (action.run()) {
+                load();
+                statusLabel.setText("Updated " + nvl(user.username()) + " · logged to admin_log");
+            }
+        } catch (SQLException e) {
+            AdminModalHost.showMessage("User management", "Database error: " + e.getMessage());
+        }
+    }
+
+    private void confirmDelete(UserRow user) {
+        AdminModalHost.showConfirmation("Delete account",
+                "Remove " + nvl(user.username()) + "? They will no longer be able to sign in,"
+                        + " and the account disappears from this list."
+                        + " Their records stay in the database and the e-mail can be used again.",
+                confirmed -> {
+                    if (!confirmed) {
+                        return;
+                    }
+                    try {
+                        if (UserDao.softDelete(user.id(), AdminSession.id(),
+                                user.username(), user.email())) {
+                            load();
+                            statusLabel.setText("Removed " + nvl(user.username())
+                                    + " · logged to admin_log");
+                        }
+                    } catch (SQLException e) {
+                        AdminModalHost.showMessage("Delete failed", e.getMessage());
+                    }
+                });
+    }
+
+    private static String nvl(String value) {
+        return value == null ? "" : value;
     }
 }

@@ -39,6 +39,11 @@ public final class AssetAdminDao {
                           FROM scene s WHERE s.content_id = c.content_id) AS difficulties,
                        (SELECT COALESCE(SUM(s.duration_seconds), 0)
                           FROM scene s WHERE s.content_id = c.content_id) AS duration,
+                       (SELECT g.genre_name
+                          FROM content_genre cg JOIN genre g ON g.genre_id = cg.genre_id
+                         WHERE cg.content_id = c.content_id
+                         ORDER BY g.genre_id LIMIT 1) AS genre,
+                       c.poster_file, c.release_year, c.overview,
                        c.is_active, c.deleted_at, c.created_at
                   FROM content c
                  WHERE 1 = 1
@@ -66,6 +71,7 @@ public final class AssetAdminDao {
 
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
+            ContentSchema.ensure(c);
             try (PreparedStatement ps = c.prepareStatement(sql.toString())) {
                 int i = 1;
                 if (has(search)) {
@@ -100,7 +106,12 @@ public final class AssetAdminDao {
                                 difficulties(rs.getString("difficulties")),
                                 duration(rs.getBigDecimal("duration")),
                                 deleted ? "Deleted" : active ? "Active" : "Inactive",
-                                LogDao.text(rs.getTimestamp("created_at"))));
+                                LogDao.text(rs.getTimestamp("created_at")),
+                                rs.getString("poster_file"),
+                                rs.getString("genre"),
+                                rs.getObject("release_year") == null
+                                        ? 0 : rs.getInt("release_year"),
+                                rs.getString("overview")));
                     }
                 }
                 return rows;
@@ -151,8 +162,361 @@ public final class AssetAdminDao {
 
     public record SceneMedia(int sceneId, int difficulty, String filePath) { }
 
+    /** An asset that still has no poster downloaded. */
+    public record PosterTarget(int id, String title) { }
+
+    /** Every live asset without a poster, oldest first. */
+    public static List<PosterTarget> missingPosters() throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            ensureDeletedAt(c);
+            ContentSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT content_id, title
+                      FROM content
+                     WHERE deleted_at IS NULL
+                       AND (poster_file IS NULL OR poster_file = '')
+                     ORDER BY content_id
+                    """);
+                 ResultSet rs = ps.executeQuery()) {
+                List<PosterTarget> targets = new ArrayList<>();
+                while (rs.next()) {
+                    targets.add(new PosterTarget(rs.getInt(1), rs.getString(2)));
+                }
+                return targets;
+            }
+        }
+    }
+
+    /** Writes the TMDB artwork and metadata onto an existing content row. */
+    public static void savePoster(int contentId, String posterFile, int tmdbId,
+                                  int releaseYear, String overview) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            ensureDeletedAt(c);
+            ContentSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement("""
+                    UPDATE content
+                       SET poster_file = ?, tmdb_id = ?, release_year = ?, overview = ?,
+                           updated_at = updated_at
+                     WHERE content_id = ?
+                    """)) {
+                ps.setString(1, posterFile);
+                if (tmdbId > 0) {
+                    ps.setInt(2, tmdbId);
+                } else {
+                    ps.setNull(2, Types.INTEGER);
+                }
+                if (releaseYear > 0) {
+                    ps.setInt(3, releaseYear);
+                } else {
+                    ps.setNull(3, Types.SMALLINT);
+                }
+                if (overview == null || overview.isBlank()) {
+                    ps.setNull(4, Types.LONGVARCHAR);
+                } else {
+                    ps.setString(4, overview);
+                }
+                ps.setInt(5, contentId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
     public record RestoreData(String type, String title, String category, String genre,
                               List<String> hints, List<SceneMedia> scenes) { }
+
+    /** A replacement media file for one scene in the edit form. */
+    public record SceneReplacement(int sceneId, String filePath, Double durationSeconds) { }
+
+    /** Everything the edit form shows for one asset. */
+    public record EditData(int id, String type, String title, String category,
+                           List<String> genres, boolean active, List<String> hints,
+                           List<SceneMedia> scenes, String posterFile, int tmdbId,
+                           int releaseYear, String overview) { }
+
+    public static EditData editData(int contentId) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            ensureDeletedAt(c);
+            ContentSchema.ensure(c);
+            String sql = """
+                    SELECT c.content_type, c.title, c.category, c.is_active,
+                           c.poster_file, c.tmdb_id, c.release_year, c.overview
+                      FROM content c
+                     WHERE c.content_id = ? AND c.deleted_at IS NULL
+                    """;
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setInt(1, contentId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new SQLException("This asset is no longer available for editing.");
+                    }
+                    List<String> hints = new ArrayList<>();
+                    try (PreparedStatement hintQuery = c.prepareStatement(
+                            "SELECT hint_text FROM hint WHERE content_id = ? ORDER BY hint_order")) {
+                        hintQuery.setInt(1, contentId);
+                        try (ResultSet hintRows = hintQuery.executeQuery()) {
+                            while (hintRows.next()) {
+                                hints.add(hintRows.getString(1));
+                            }
+                        }
+                    }
+                    return new EditData(
+                            contentId,
+                            rs.getString("content_type"),
+                            rs.getString("title"),
+                            capitalize(rs.getString("category")),
+                            genres(c, contentId),
+                            rs.getInt("is_active") == 1,
+                            hints,
+                            sceneMedia(c, contentId),
+                            rs.getString("poster_file"),
+                            rs.getObject("tmdb_id") == null ? 0 : rs.getInt("tmdb_id"),
+                            rs.getObject("release_year") == null ? 0 : rs.getInt("release_year"),
+                            rs.getString("overview"));
+                }
+            }
+        }
+    }
+
+    /** Every genre linked to the asset, in link order. */
+    private static List<String> genres(Connection c, int contentId) throws SQLException {
+        List<String> genres = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT g.genre_name
+                  FROM content_genre cg JOIN genre g ON g.genre_id = cg.genre_id
+                 WHERE cg.content_id = ?
+                 ORDER BY g.genre_id
+                """)) {
+            ps.setInt(1, contentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    genres.add(rs.getString(1));
+                }
+            }
+        }
+        return genres;
+    }
+
+    /**
+     * Saves the editable fields of one asset: title, category, genre, status,
+     * hints and scene difficulty. Media files are never touched here.
+     *
+     * @param posterFile {@code null} keeps the stored poster; any other value
+     *                   replaces the poster and its TMDB metadata
+     */
+    public static void update(int contentId, int adminId, String title, String category,
+                              List<String> genres, boolean active, List<String> hints,
+                              List<Integer> difficulties, String posterFile, int tmdbId,
+                              int releaseYear, String overview,
+                              List<SceneReplacement> replacements) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            ensureDeletedAt(c);
+            ContentSchema.ensure(c);
+            c.setAutoCommit(false);
+            try {
+                String type;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT content_type FROM content WHERE content_id = ? "
+                                + "AND deleted_at IS NULL")) {
+                    ps.setInt(1, contentId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new SQLException("This asset is no longer available for editing.");
+                        }
+                        type = rs.getString(1);
+                    }
+                }
+
+                if (posterFile == null) {
+                    try (PreparedStatement ps = c.prepareStatement("""
+                            UPDATE content
+                               SET title = ?, category = ?, is_active = ?, updated_at = NOW()
+                             WHERE content_id = ?
+                            """)) {
+                        ps.setString(1, title);
+                        ps.setString(2, category);
+                        ps.setInt(3, active ? 1 : 0);
+                        ps.setInt(4, contentId);
+                        ps.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement ps = c.prepareStatement("""
+                            UPDATE content
+                               SET title = ?, category = ?, is_active = ?, poster_file = ?,
+                                   tmdb_id = ?, release_year = ?, overview = ?, updated_at = NOW()
+                             WHERE content_id = ?
+                            """)) {
+                        ps.setString(1, title);
+                        ps.setString(2, category);
+                        ps.setInt(3, active ? 1 : 0);
+                        ps.setString(4, posterFile);
+                        if (tmdbId > 0) {
+                            ps.setInt(5, tmdbId);
+                        } else {
+                            ps.setNull(5, Types.INTEGER);
+                        }
+                        if (releaseYear > 0) {
+                            ps.setInt(6, releaseYear);
+                        } else {
+                            ps.setNull(6, Types.SMALLINT);
+                        }
+                        if (overview == null || overview.isBlank()) {
+                            ps.setNull(7, Types.LONGVARCHAR);
+                        } else {
+                            ps.setString(7, overview);
+                        }
+                        ps.setInt(8, contentId);
+                        ps.executeUpdate();
+                    }
+                }
+
+                replaceGenres(c, contentId, type, genres);
+                replaceHints(c, contentId, hints);
+                updateDifficulties(c, contentId, difficulties);
+                updateSceneMedia(c, contentId, replacements);
+                LogDao.insert(adminId, "asset_updated", "asset",
+                        "Updated asset #" + contentId + " (" + title + ")");
+                c.commit();
+            } catch (SQLException ex) {
+                c.rollback();
+                throw ex;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
+    private static void replaceGenres(Connection c, int contentId, String contentType,
+                                      List<String> genres) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "DELETE FROM content_genre WHERE content_id = ?")) {
+            ps.setInt(1, contentId);
+            ps.executeUpdate();
+        }
+        if (genres == null || genres.isEmpty()) {
+            return;
+        }
+        for (String genre : genres) {
+            if (genre == null || genre.isBlank()) {
+                continue;
+            }
+            String name = genre.trim();
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT IGNORE INTO genre (content_type, genre_name) VALUES (?, ?)")) {
+                ps.setString(1, contentType);
+                ps.setString(2, name);
+                ps.executeUpdate();
+            }
+            int genreId = 0;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT genre_id FROM genre WHERE genre_name = ? LIMIT 1")) {
+                ps.setString(1, name);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        genreId = rs.getInt(1);
+                    }
+                }
+            }
+            if (genreId > 0) {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT IGNORE INTO content_genre (content_id, genre_id) VALUES (?, ?)")) {
+                    ps.setInt(1, contentId);
+                    ps.setInt(2, genreId);
+                    ps.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private static void replaceHints(Connection c, int contentId, List<String> hints)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "DELETE FROM hint WHERE content_id = ?")) {
+            ps.setInt(1, contentId);
+            ps.executeUpdate();
+        }
+        if (hints == null || hints.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement ps = c.prepareStatement("""
+                INSERT INTO hint (content_id, hint_order, hint_text, created_at)
+                VALUES (?, ?, ?, NOW())
+                """)) {
+            int order = 1;
+            for (String hint : hints) {
+                if (hint == null || hint.isBlank()) {
+                    continue;
+                }
+                ps.setInt(1, contentId);
+                ps.setInt(2, order++);
+                ps.setString(3, hint.trim());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private static void updateDifficulties(Connection c, int contentId, List<Integer> difficulties)
+            throws SQLException {
+        if (difficulties == null || difficulties.isEmpty()) {
+            return;
+        }
+        List<SceneMedia> scenes = sceneMedia(c, contentId);
+        if (scenes.size() != difficulties.size()) {
+            throw new SQLException("This asset's scene layout changed. Reopen the edit form.");
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE scene SET difficulty_level = ? WHERE scene_id = ? AND content_id = ?")) {
+            for (int i = 0; i < scenes.size(); i++) {
+                Integer level = difficulties.get(i);
+                ps.setInt(1, level == null || level < 1 ? 1 : Math.min(level, 5));
+                ps.setInt(2, scenes.get(i).sceneId());
+                ps.setInt(3, contentId);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private static void updateSceneMedia(Connection c, int contentId,
+                                         List<SceneReplacement> replacements)
+            throws SQLException {
+        if (replacements == null || replacements.isEmpty()) {
+            return;
+        }
+        List<SceneMedia> scenes = sceneMedia(c, contentId);
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE scene SET file_path = ?, duration_seconds = ? "
+                        + "WHERE scene_id = ? AND content_id = ?")) {
+            for (SceneReplacement replacement : replacements) {
+                boolean belongs = false;
+                for (SceneMedia scene : scenes) {
+                    if (scene.sceneId() == replacement.sceneId()) {
+                        belongs = true;
+                        break;
+                    }
+                }
+                if (!belongs || replacement.filePath() == null
+                        || replacement.filePath().isBlank()) {
+                    throw new SQLException(
+                            "This asset's scene layout changed. Reopen the edit form.");
+                }
+                ps.setString(1, replacement.filePath());
+                Double duration = replacement.durationSeconds();
+                if (duration != null && duration > 0) {
+                    BigDecimal value = BigDecimal.valueOf(duration)
+                            .setScale(1, RoundingMode.HALF_UP)
+                            .min(BigDecimal.valueOf(999.9));
+                    ps.setBigDecimal(2, value);
+                } else {
+                    ps.setNull(2, Types.DECIMAL);
+                }
+                ps.setInt(3, replacement.sceneId());
+                ps.setInt(4, contentId);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
 
     public static RestoreData restoreData(int contentId) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {

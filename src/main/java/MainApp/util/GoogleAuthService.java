@@ -39,15 +39,19 @@ public final class GoogleAuthService {
     }
 
     public static User signIn() throws Exception {
-        String clientId = System.getenv("GUESSIT_GOOGLE_CLIENT_ID");
-        if (clientId == null || clientId.isBlank()) {
-            clientId = System.getProperty("guessit.google.clientId");
+        String clientId = System.getProperty("guessit.google.clientId");
+        if (!EnvConfig.present(clientId)) {
+            clientId = EnvConfig.os("GUESSIT_GOOGLE_CLIENT_ID");
         }
-        if (clientId == null || clientId.isBlank()) {
+        if (!EnvConfig.present(clientId)) {
+            clientId = EnvConfig.dotenv("GUESSIT_GOOGLE_CLIENT_ID");
+        }
+        if (!EnvConfig.present(clientId)) {
             throw new IllegalStateException(
                     "Google sign-in is not configured. Set GUESSIT_GOOGLE_CLIENT_ID "
-                            + "to your Google OAuth desktop client ID.");
+                            + "in .env or the environment to your Google OAuth desktop client ID.");
         }
+        clientId = clientId.trim();
 
         String state = randomUrlToken(32);
         String verifier = randomUrlToken(64);
@@ -154,12 +158,15 @@ public final class GoogleAuthService {
         parameters.put("redirect_uri", redirectUri);
         parameters.put("grant_type", "authorization_code");
         parameters.put("code_verifier", verifier);
-        String clientSecret = System.getenv("GUESSIT_GOOGLE_CLIENT_SECRET");
-        if (clientSecret == null || clientSecret.isBlank()) {
-            clientSecret = System.getProperty("guessit.google.clientSecret");
+        String clientSecret = System.getProperty("guessit.google.clientSecret");
+        if (!EnvConfig.present(clientSecret)) {
+            clientSecret = EnvConfig.os("GUESSIT_GOOGLE_CLIENT_SECRET");
         }
-        if (clientSecret != null && !clientSecret.isBlank()) {
-            parameters.put("client_secret", clientSecret);
+        if (!EnvConfig.present(clientSecret)) {
+            clientSecret = EnvConfig.dotenv("GUESSIT_GOOGLE_CLIENT_SECRET");
+        }
+        if (EnvConfig.present(clientSecret)) {
+            parameters.put("client_secret", clientSecret.trim());
         }
         String body = form(parameters);
         HttpRequest request = HttpRequest.newBuilder(

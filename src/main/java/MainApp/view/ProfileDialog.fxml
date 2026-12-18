@@ -10,7 +10,7 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox spacing="14.0" styleClass="admin-modal-card"
+<VBox spacing="14.0" styleClass="admin-modal-card" stylesheets="@AdminTheme.css"
       xmlns="http://javafx.com/javafx/8.0.171"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="MainApp.admin.controller.ProfileDialogController">
@@ -42,6 +42,16 @@
             <children>
                 <Label styleClass="field-label" text="E-MAIL" />
                 <TextField fx:id="emailField" styleClass="search-field" />
+            </children>
+        </VBox>
+
+        <VBox spacing="3.0">
+            <children>
+                <Label styleClass="section-title" text="AVATAR" />
+                <VBox fx:id="avatarHost" />
+                <Label styleClass="page-subtitle"
+                       text="Pick an animal avatar or upload your own picture."
+                       wrapText="true" />
             </children>
         </VBox>
 

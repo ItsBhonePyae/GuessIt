@@ -31,7 +31,7 @@
                             </children>
                         </VBox>
                         <Region HBox.hgrow="ALWAYS" />
-                        <Button onAction="#close" styleClass="profile-close" text="×" />
+                        <Button fx:id="closeButton" onAction="#close" styleClass="profile-close" />
                     </children>
                 </HBox>
                 <Separator />

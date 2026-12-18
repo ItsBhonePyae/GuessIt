@@ -28,8 +28,8 @@
                     </children>
                 </VBox>
                 <Region HBox.hgrow="ALWAYS" />
-                <Button onAction="#reloadPage" styleClass="dashboard-refresh"
-                        text="↻  Refresh" />
+                <Button fx:id="refreshButton" onAction="#reloadPage"
+                        styleClass="dashboard-refresh" text="Refresh" />
             </children>
         </HBox>
 
@@ -57,6 +57,12 @@
                     <children>
                         <Label fx:id="statMatches" styleClass="dashboard-stat-number" text="0" />
                         <Label styleClass="dashboard-stat-description" text="Total Matches" />
+                    </children>
+                </VBox>
+                <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
+                    <children>
+                        <Label fx:id="statPendingReports" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Pending Reports" />
                     </children>
                 </VBox>
             </children>

@@ -1,0 +1,143 @@
+@import "AdminPalette.css";
+
+/* Report Management builds on the User Management look; the FXML loads
+   UserManagement.css first and this file only adds page-specific tweaks. */
+
+.report-management-root {
+    -fx-background-color: -bg;
+}
+
+/* The page keeps a dark canvas in both themes, so the header text must stay light. */
+.report-management-root .page-heading {
+    -fx-text-fill: -ink;
+}
+
+.report-management-root .page-subtitle {
+    -fx-text-fill: -ink-faint;
+}
+
+/* ---------- Report cards (two per row, three rows per page) ---------- */
+
+.report-card-grid {
+    -fx-padding: 2 8 2 2;
+}
+
+.report-card {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 16;
+    -fx-pref-height: 196;
+}
+
+.report-card:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -line-strong;
+}
+
+.report-card-avatar {
+    -fx-min-width: 46;
+    -fx-min-height: 46;
+    -fx-max-width: 46;
+    -fx-max-height: 46;
+    -fx-background-radius: 23;
+}
+
+.report-card-avatar-active { -fx-background-color: -accent-text; }
+.report-card-avatar-suspended { -fx-background-color: -accent; }
+.report-card-avatar-neutral { -fx-background-color: -line-strong; }
+.report-card-avatar-photo { -fx-background-color: transparent; }
+
+.report-card-avatar-letter {
+    -fx-text-fill: -on-accent;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.report-card-avatar-active .report-card-avatar-letter { -fx-text-fill: -bg; }
+.report-card-avatar-neutral .report-card-avatar-letter { -fx-text-fill: -ink; }
+
+.report-card-name {
+    -fx-text-fill: -ink;
+    -fx-font-size: 13.5px;
+    -fx-font-weight: bold;
+}
+
+.report-card-email {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 10.5px;
+}
+
+.report-card-message {
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 12.5px;
+    -fx-background-color: -inset;
+    -fx-background-radius: 8;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-padding: 10 12;
+}
+
+.report-card-meta {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 10.5px;
+}
+
+.report-card-resolved {
+    -fx-text-fill: -accent-text;
+    -fx-font-size: 10.5px;
+}
+
+.report-card-action {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-font-size: 11.5px;
+    -fx-padding: 5 14;
+    -fx-cursor: hand;
+}
+
+.report-card-action-primary {
+    -fx-text-fill: -accent-text;
+}
+
+.report-card-action-primary:hover {
+    -fx-background-color: -accent-soft;
+}
+
+.report-card-action-neutral {
+    -fx-text-fill: -ink-soft;
+}
+
+.report-card-action-neutral:hover {
+    -fx-background-color: -chip;
+}
+
+/* Pills inside a card (the table-scoped pill styles do not reach here). */
+.report-card .status-pill {
+    -fx-padding: 4 9;
+    -fx-background-radius: 11;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+}
+
+.report-card .status-active {
+    -fx-background-color: -success-soft;
+    -fx-text-fill: -success-text;
+    -fx-border-color: -success-border;
+}
+
+.report-card .status-suspended {
+    -fx-background-color: -warn-soft;
+    -fx-text-fill: -warn-text;
+    -fx-border-color: -warn-border;
+}
+
+.report-card .status-neutral {
+    -fx-background-color: -surface-hover;
+    -fx-text-fill: -ink-soft;
+    -fx-border-color: -line-strong;
+}

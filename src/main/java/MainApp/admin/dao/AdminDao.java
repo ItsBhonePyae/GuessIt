@@ -101,7 +101,8 @@ public final class AdminDao {
             int pending = count(c, "SELECT COUNT(*) FROM user_tbl WHERE user_status = 'pending'");
             int locked = count(c, "SELECT COUNT(*) FROM user_tbl "
                     + "WHERE failed_login_attempts >= 5 OR locked_until > NOW()");
-            int reports = count(c, "SELECT COUNT(*) FROM user_report WHERE report_status = 'pending'");
+            int reports = count(c, "SELECT COUNT(*) FROM user_report "
+                    + "WHERE report_status IN ('pending', 'reviewing')");
             int inactive = count(c,
                     "SELECT COUNT(*) FROM content WHERE is_active = 0 AND deleted_at IS NULL");
             int twoFactor = count(c, "SELECT COUNT(*) FROM user_tbl WHERE two_factor_enabled = 1");
@@ -115,8 +116,10 @@ public final class AdminDao {
                         locked + " account(s) are locked after failed logins.", time));
             }
             if (reports > 0) {
+                String latest = latestReport(c);
                 items.add(new NotificationItem("Open reports",
-                        reports + " player report(s) need review.", time));
+                        reports + " player report(s) need review"
+                                + (latest == null ? "." : " · latest: " + latest), time));
             }
             if (inactive > 0) {
                 items.add(new NotificationItem("Inactive assets",
@@ -137,5 +140,26 @@ public final class AdminDao {
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
         }
+    }
+
+    /** Short description of the newest pending report, for the notification text. */
+    private static String latestReport(Connection c) throws SQLException {
+        String sql = """
+                SELECT r.report_type, COALESCE(cl.title, CONCAT('content #', r.content_id))
+                  FROM user_report r
+                  LEFT JOIN content cl ON cl.content_id = r.content_id
+                 WHERE r.report_status IN ('pending', 'reviewing')
+                 ORDER BY r.created_at DESC, r.report_id DESC
+                 LIMIT 1
+                """;
+        try (PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                String type = ReportDao.typeLabel(rs.getString(1));
+                String target = rs.getString(2);
+                return target == null ? type : type + " on " + target;
+            }
+        }
+        return null;
     }
 }

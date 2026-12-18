@@ -181,7 +181,13 @@
                                                         <SVGPath content="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4" scaleX="0.58" scaleY="0.58" styleClass="icon-stroke" />
                                                     </children>
                                                 </StackPane>
-                                                <PasswordField fx:id="passwordField" maxWidth="Infinity" promptText="8+ chars, upper/lower, number, symbol" styleClass="field-input" HBox.hgrow="ALWAYS" />
+                                                <StackPane HBox.hgrow="ALWAYS">
+                                                    <children>
+                                                        <PasswordField fx:id="passwordField" maxWidth="Infinity" promptText="8+ chars, upper/lower, number, symbol" styleClass="field-input" />
+                                                        <TextField fx:id="passwordVisibleField" managed="false" maxWidth="Infinity" promptText="8+ chars, upper/lower, number, symbol" styleClass="field-input" visible="false" />
+                                                    </children>
+                                                </StackPane>
+                                                <Button fx:id="passwordEye" focusTraversable="false" mnemonicParsing="false" styleClass="eye-button" />
                                             </children>
                                             <VBox.margin>
                                                 <Insets bottom="12.0" top="7.0" />
@@ -199,7 +205,13 @@
                                                         <SVGPath content="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4" scaleX="0.58" scaleY="0.58" styleClass="icon-stroke" />
                                                     </children>
                                                 </StackPane>
-                                                <PasswordField fx:id="confirmField" maxWidth="Infinity" onAction="#handleRegister" promptText="Repeat your password" styleClass="field-input" HBox.hgrow="ALWAYS" />
+                                                <StackPane HBox.hgrow="ALWAYS">
+                                                    <children>
+                                                        <PasswordField fx:id="confirmField" maxWidth="Infinity" onAction="#handleRegister" promptText="Repeat your password" styleClass="field-input" />
+                                                        <TextField fx:id="confirmVisibleField" managed="false" maxWidth="Infinity" onAction="#handleRegister" promptText="Repeat your password" styleClass="field-input" visible="false" />
+                                                    </children>
+                                                </StackPane>
+                                                <Button fx:id="confirmEye" focusTraversable="false" mnemonicParsing="false" styleClass="eye-button" />
                                             </children>
                                             <VBox.margin>
                                                 <Insets bottom="6.0" top="7.0" />

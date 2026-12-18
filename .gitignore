@@ -1,5 +1,11 @@
 target/
-src/main/resources/email.properties
+.env
+.env.local
+.env.*
+!.env.example
+VideoFiles
+TMDB movie posters
+test/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

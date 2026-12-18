@@ -1,0 +1,267 @@
+@import "AdminPalette.css";
+
+/* Activity Log - same visual language as User Management / Assets Management. */
+
+.logs-root,
+.logs-root .content-container {
+    -fx-background-color: -bg;
+}
+
+/* ---------- Panel ---------- */
+.logs-panel {
+    -fx-background-color: -surface-alt;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+    -fx-padding: 20;
+}
+
+.logs-root .page-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ink;
+}
+
+.logs-root .page-heading {
+    -fx-text-fill: -ink;
+}
+
+.logs-root .page-subtitle {
+    -fx-text-fill: -ink-faint;
+}
+
+/* ---------- Inputs ---------- */
+.logs-root .search-field {
+    -fx-background-color: -surface;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-faint;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 7 12;
+}
+
+.logs-root .search-field:focused {
+    -fx-border-color: -accent-text;
+}
+
+.logs-root .combo-box {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 0;
+}
+
+.logs-root .combo-box .list-cell {
+    -fx-text-fill: -ink;
+    -fx-background-color: transparent;
+    -fx-padding: 7 10;
+}
+
+.logs-root .combo-box .arrow {
+    -fx-background-color: -ink-soft;
+}
+
+/* ---------- Buttons ---------- */
+.logs-root .logs-tab,
+.logs-root .logs-ghost,
+.logs-root .logs-export {
+    -fx-background-color: -card;
+    -fx-text-fill: -ink-soft;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.logs-root .logs-tab:hover,
+.logs-root .logs-ghost:hover,
+.logs-root .logs-export:hover {
+    -fx-background-color: -surface-hover;
+}
+
+.logs-root .logs-export .ikonli-font-icon { -fx-icon-color: -ink-soft; }
+.logs-root .logs-export:hover .ikonli-font-icon { -fx-icon-color: -ink; }
+
+.logs-root .logs-tab-active {
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.logs-root .logs-tab-active:hover {
+    -fx-background-color: -accent-hover;
+}
+
+.logs-root .logs-primary {
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+
+.logs-root .logs-primary:hover {
+    -fx-background-color: -accent-hover;
+}
+
+.logs-root .logs-primary:pressed {
+    -fx-background-color: -accent-pressed;
+}
+
+/* ---------- Log cards with a plain-text sticky header ---------- */
+.logs-table {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+
+/* Column names as plain text, pinned above the scrolling rows and
+   separated from them by one horizontal line. */
+.logs-table .column-header-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -line transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 0 0 7 0;
+}
+
+.logs-table .column-header,
+.logs-table .column-header-background .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-size: 30;
+    -fx-padding: 0 10;
+}
+
+.logs-table .column-header .label {
+    -fx-text-fill: -ink-faint;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-alignment: center-left;
+}
+
+/* No sort arrow: the header is just text. */
+.logs-table .column-header .arrow {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.logs-table .table-cell {
+    -fx-text-fill: -ink;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 8 10;
+}
+
+.logs-table .table-row-cell {
+    -fx-background-color: -card;
+    -fx-background-insets: 0 0 8 0;
+    -fx-background-radius: 10;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+    -fx-border-insets: 0 0 8 0;
+    -fx-border-radius: 10;
+    -fx-cell-size: 56;
+}
+
+.logs-table .table-row-cell:odd {
+    -fx-background-color: -surface;
+}
+
+.logs-table .table-row-cell:hover {
+    -fx-background-color: -surface-hover;
+}
+
+.logs-table .table-row-cell:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+}
+
+.logs-table .table-row-cell:selected .table-cell {
+    -fx-text-fill: -ink;
+}
+
+/* ---------- Indicator pills ---------- */
+.logs-table .status-pill {
+    -fx-padding: 5 10;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+/* Login activity: green success, red failure, neutral info */
+.logs-table .pill-login {
+    -fx-background-color: -success-soft;
+    -fx-text-fill: -success-text;
+    -fx-border-color: -success-border;
+}
+
+.logs-table .pill-failed {
+    -fx-background-color: -danger-soft;
+    -fx-text-fill: -danger;
+    -fx-border-color: -danger-border;
+}
+
+.logs-table .pill-neutral {
+    -fx-background-color: -surface-hover;
+    -fx-text-fill: -ink-soft;
+    -fx-border-color: -line-strong;
+}
+
+/* Admin actions: amber by default, red for destructive work */
+.logs-table .pill-admin {
+    -fx-background-color: -warn-soft;
+    -fx-text-fill: -warn-text;
+    -fx-border-color: -warn-border;
+}
+
+/* ---------- Scroll: light, quick, same feel as User/Asset tables ---------- */
+.logs-table .scroll-bar:horizontal {
+    -fx-opacity: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+}
+
+.logs-table .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-padding: 2 2 2 5;
+    -fx-pref-width: 10;
+}
+
+.logs-table .scroll-bar:vertical .track {
+    -fx-background-color: -inset;
+    -fx-background-radius: 8;
+    -fx-border-color: -line;
+    -fx-border-radius: 8;
+}
+
+.logs-table .scroll-bar:vertical .thumb {
+    -fx-background-color: -line-strong;
+    -fx-background-insets: 1;
+    -fx-background-radius: 8;
+}
+
+.logs-table .scroll-bar:vertical .thumb:hover {
+    -fx-background-color: -accent;
+}
+
+.logs-table .scroll-bar:vertical .increment-button,
+.logs-table .scroll-bar:vertical .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-opacity: 0;
+}
+
+.logs-root .status {
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 12px;
+}

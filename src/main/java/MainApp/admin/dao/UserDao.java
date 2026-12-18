@@ -30,18 +30,28 @@ public final class UserDao {
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT u.user_id, u.username, u.email, r.role_name, u.user_status,
-                       u.last_login_at, u.created_at, u.updated_at
+                       u.last_login_at, u.created_at, u.updated_at, a.avatar_file
                   FROM user_tbl u
                   JOIN role r ON r.role_id = u.role_id
+                  LEFT JOIN avatar a ON a.avatar_id = u.avatar_id
                  WHERE 1 = 1
                 """);
+        boolean deletedOnly = "deleted".equalsIgnoreCase(status);
+        if (deletedOnly) {
+            sql.append(" AND u.user_status = 'deleted'");
+        } else {
+            // Removed accounts stay hidden unless the Deleted filter is chosen.
+            sql.append(" AND u.user_status <> 'deleted'");
+        }
         if (has(search)) {
+            // Matches the original address too: removed rows keep a
+            // "deleted+<id>+" prefix in front of the old e-mail.
             sql.append(" AND (u.username LIKE ? OR u.email LIKE ?)");
         }
         if (has(role) && !"All roles".equals(role)) {
             sql.append(" AND r.role_name = ?");
         }
-        if (has(status) && !"All statuses".equals(status)) {
+        if (has(status) && !"All statuses".equals(status) && !deletedOnly) {
             sql.append(" AND u.user_status = ?");
         }
         if (registeredFrom != null) {
@@ -63,7 +73,7 @@ public final class UserDao {
             if (has(role) && !"All roles".equals(role)) {
                 ps.setString(i++, role);
             }
-            if (has(status) && !"All statuses".equals(status)) {
+            if (has(status) && !"All statuses".equals(status) && !deletedOnly) {
                 ps.setString(i++, status);
             }
             if (registeredFrom != null) {
@@ -76,9 +86,10 @@ public final class UserDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(new UserRow(
-                            rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                            rs.getString(5), LogDao.text(rs.getTimestamp(6)),
-                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8))));
+                            rs.getInt(1), rs.getString(2), displayEmail(rs.getString(3)),
+                            rs.getString(4), rs.getString(5), LogDao.text(rs.getTimestamp(6)),
+                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
+                            rs.getString(9)));
                 }
             }
             return rows;
@@ -111,6 +122,19 @@ public final class UserDao {
         return List.of("All statuses", "pending", "active", "suspended", "banned", "deleted");
     }
 
+    /**
+     * Removed accounts keep a synthetic {@code deleted+<id>+} prefix on the
+     * e-mail so the real address is free for a new sign-up; show the original.
+     */
+    private static String displayEmail(String email) {
+        if (email == null) {
+            return null;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("^deleted\\+\\d+\\+(.*)$").matcher(email);
+        return matcher.matches() ? matcher.group(1) : email;
+    }
+
     public static Map<String, Integer> roleCounts() throws SQLException {
         Map<String, Integer> counts = new HashMap<>();
         try (Connection c = DBUtil.getConnection();
@@ -118,6 +142,7 @@ public final class UserDao {
                      SELECT r.role_name, COUNT(*)
                        FROM user_tbl u
                        JOIN role r ON r.role_id = u.role_id
+                      WHERE u.user_status <> 'deleted'
                       GROUP BY r.role_name
                      """);
              ResultSet rs = ps.executeQuery()) {
@@ -126,6 +151,54 @@ public final class UserDao {
             }
         }
         return counts;
+    }
+
+    /**
+     * Soft-deletes an account: the row stays in user_tbl, the admin list stops
+     * showing it, and the e-mail is freed so a new account can use it again.
+     */
+    public static boolean softDelete(int userId, int adminId, String username,
+                                     String email) throws SQLException {
+        int changed;
+        try (Connection c = DBUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                String freedEmail = "deleted+" + userId + "+"
+                        + (email == null ? "" : email);
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE user_tbl SET user_status = 'deleted', email = ?, "
+                                + "locked_until = NULL, failed_login_attempts = 0, "
+                                + "updated_at = NOW() "
+                                + "WHERE user_id = ? AND user_status <> 'deleted'")) {
+                    ps.setString(1, freedEmail);
+                    ps.setInt(2, userId);
+                    changed = ps.executeUpdate();
+                }
+                if (changed > 0) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "UPDATE user_session SET revoked_at = NOW() "
+                                    + "WHERE user_id = ? AND revoked_at IS NULL")) {
+                        ps.setInt(1, userId);
+                        ps.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+        // Logged after the delete commits: the activity log references user_tbl,
+        // so writing it inside the same transaction deadlocks on the FK lock.
+        if (changed > 0) {
+            LogDao.insert(adminId, "user_deleted", "user",
+                    "Deleted user #" + userId + " (" + username + ")");
+            LogDao.insertActivity(userId, "account_deleted",
+                    "Removed by admin #" + adminId);
+        }
+        return changed > 0;
     }
 
     public static boolean setStatus(int userId, String status, int adminId, String username)
