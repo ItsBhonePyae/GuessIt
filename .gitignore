@@ -6,6 +6,9 @@ target/
 VideoFiles
 TMDB movie posters
 guessit_schema.sql
+AGENTS.md
+mvnw.cmd
+mvnw
 test/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
