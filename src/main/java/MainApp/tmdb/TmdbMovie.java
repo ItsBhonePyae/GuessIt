@@ -1,6 +1,7 @@
 package MainApp.tmdb;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * One movie returned by TMDB. Search results carry the basic fields; the
@@ -8,7 +9,8 @@ import java.util.List;
  */
 public record TmdbMovie(int id, String title, String originalTitle, int year,
                         String overview, String posterPath, String originalLanguage,
-                        List<String> genres, int runtimeMinutes, double voteAverage) {
+                        List<String> originCountries, List<String> genres,
+                        int runtimeMinutes, double voteAverage) {
 
     public boolean hasPoster() {
         return posterPath != null && !posterPath.isBlank();
@@ -29,13 +31,21 @@ public record TmdbMovie(int id, String title, String originalTitle, int year,
         return out.toString();
     }
 
-    /** Domestic (Indian) releases map to the domestic category in content. */
+    /** Domestic means Myanmar releases; every other country is international. */
     public String category() {
-        String language = originalLanguage == null ? "" : originalLanguage.toLowerCase();
-        return switch (language) {
-            case "hi", "ta", "te", "ml", "kn", "bn", "mr", "pa", "gu", "ur" -> "domestic";
-            default -> "international";
-        };
+        String language = originalLanguage == null
+                ? "" : originalLanguage.trim().toLowerCase(Locale.ROOT);
+        if ("my".equals(language) || "bur".equals(language)) {
+            return "domestic";
+        }
+        if (originCountries != null) {
+            for (String country : originCountries) {
+                if (country != null && "MM".equalsIgnoreCase(country.trim())) {
+                    return "domestic";
+                }
+            }
+        }
+        return "international";
     }
 
     public String firstGenre() {

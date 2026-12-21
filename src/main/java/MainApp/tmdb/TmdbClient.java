@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,14 @@ public final class TmdbClient {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    private static final Map<String, String> MEMORY_CACHE = new LinkedHashMap<>();
+    private static final int MEMORY_CACHE_LIMIT = 256;
+    private static final Map<String, String> MEMORY_CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(128, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MEMORY_CACHE_LIMIT;
+                }
+            });
 
     /** Set when image.tmdb.org cannot be reached, so posters skip straight to the proxy. */
     private static volatile boolean imageHostBlocked;
@@ -89,6 +97,7 @@ public final class TmdbClient {
                     text(row.get("overview")),
                     text(row.get("poster_path")),
                     text(row.get("original_language")),
+                    strings(row.get("origin_country")),
                     List.of(),
                     0,
                     decimal(row.get("vote_average"))));
@@ -97,8 +106,7 @@ public final class TmdbClient {
     }
 
     /** Full record for one movie: adds genres, runtime and the synopsis. */
-    public static TmdbMovie details(int movieId) throws IOException {
-        Map<String, Object> row = object("/movie/" + movieId + "?language="
+    public static TmdbMovie details(int movieId) throws IOException {        Map<String, Object> row = object("/movie/" + movieId + "?language="
                 + encode(TmdbConfig.language()), DETAIL_TTL);
         List<String> genres = new ArrayList<>();
         for (Object genre : list(row.get("genres"))) {
@@ -115,6 +123,7 @@ public final class TmdbClient {
                 text(row.get("overview")),
                 text(row.get("poster_path")),
                 text(row.get("original_language")),
+                strings(row.get("origin_country")),
                 genres,
                 integer(row.get("runtime")),
                 decimal(row.get("vote_average")));
@@ -125,6 +134,48 @@ public final class TmdbClient {
         String path = posterPath != null && posterPath.startsWith("/")
                 ? posterPath.substring(1) : posterPath;
         return IMAGES + size + "/" + path;
+    }
+
+    /** TMDB genre id for a genre name, or 0 when TMDB does not know it. */
+    public static int genreId(String name) throws IOException {
+        if (name == null || name.isBlank()) {
+            return 0;
+        }
+        Map<String, Object> root = object("/genre/movie/list?language="
+                + encode(TmdbConfig.language()), DETAIL_TTL);
+        for (Object item : list(root.get("genres"))) {
+            Map<String, Object> row = map(item);
+            if (name.equalsIgnoreCase(text(row.get("name")))) {
+                return integer(row.get("id"));
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Popular movie titles in one genre. Used as multiple-choice distractors
+     * that feel close to the answer instead of random titles.
+     */
+    public static List<String> discoverTitlesByGenre(String genre, int limit)
+            throws IOException {
+        int id = genreId(genre);
+        if (id <= 0) {
+            return List.of();
+        }
+        Map<String, Object> root = object("/discover/movie?with_genres=" + id
+                + "&sort_by=popularity.desc&page=1&include_adult=false&language="
+                + encode(TmdbConfig.language()), SEARCH_TTL);
+        List<String> titles = new ArrayList<>();
+        for (Object item : list(root.get("results"))) {
+            String title = text(map(item).get("title"));
+            if (!title.isBlank() && !titles.contains(title)) {
+                titles.add(title);
+            }
+            if (titles.size() >= limit) {
+                break;
+            }
+        }
+        return titles;
     }
 
     /**
@@ -381,6 +432,21 @@ public final class TmdbClient {
 
     private static String text(Object value) {
         return value == null ? "" : String.valueOf(value);
+    }
+
+    /** Reads a JSON string array such as {@code origin_country}. */
+    private static List<String> strings(Object value) {
+        if (!(value instanceof List<?> values)) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (Object item : values) {
+            String text = text(item);
+            if (!text.isBlank()) {
+                out.add(text);
+            }
+        }
+        return out;
     }
 
     private static int integer(Object value) {

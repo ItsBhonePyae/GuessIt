@@ -45,6 +45,31 @@
     -fx-text-fill: -ink;
     -fx-prompt-text-fill: -ink-faint;
 }
+.admin-modal-card .search-field-readonly,
+.admin-modal-card .search-field-readonly:focused {
+    -fx-border-color: -line;
+    -fx-opacity: 0.78;
+}
+.admin-modal-card .admin-profile-logout {
+    -fx-background-color: #d64545;
+    -fx-background-radius: 6;
+    -fx-border-color: #d64545;
+    -fx-border-radius: 6;
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+.admin-modal-card .admin-profile-logout:hover {
+    -fx-background-color: #c0392b;
+    -fx-border-color: #c0392b;
+}
+.admin-modal-card .admin-profile-logout:pressed {
+    -fx-background-color: #a93226;
+    -fx-border-color: #a93226;
+}
+.admin-modal-card .admin-profile-logout .ikonli-font-icon { -fx-icon-color: #ffffff; }
 .admin-modal-card .badge {
     -fx-background-color: -accent-soft;
     -fx-text-fill: -accent-text;
@@ -71,17 +96,6 @@
 }
 .admin-settings-title { -fx-text-fill: -ink; -fx-font-size: 13px; -fx-font-weight: bold; }
 .admin-settings-description { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
-.admin-settings-logout {
-    -fx-background-color: -danger-soft;
-    -fx-background-radius: 8;
-    -fx-text-fill: -danger;
-    -fx-font-weight: bold;
-    -fx-graphic-text-gap: 8;
-    -fx-padding: 8 16;
-    -fx-cursor: hand;
-}
-.admin-settings-logout:hover { -fx-background-color: -danger-hover; }
-.admin-settings-logout:pressed { -fx-background-color: -danger-soft; }
 
 /* Palette pickers in Admin settings */
 .theme-swatch {
@@ -163,6 +177,31 @@
     -fx-background-color: transparent;
     -fx-padding: 5 4;
 }
+.admin-notification-popover .notification-list .scroll-bar:horizontal,
+.admin-notification-popover .notification-list .corner {
+    -fx-opacity: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+    -fx-padding: 0;
+}
+.notification-popover-button {
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6;
+    -fx-padding: 6 10;
+    -fx-cursor: hand;
+}
+.notification-popover-button:hover { -fx-background-color: -accent-hover; }
+.notification-popover-button:pressed { -fx-background-color: -accent-pressed; }
+.notification-popover-button:disabled { -fx-opacity: 0.45; }
+.notification-dot {
+    -fx-fill: #ff3b30;
+    -fx-stroke: -surface;
+    -fx-stroke-width: 1.5;
+}
 .notification-item {
     -fx-background-color: -surface-alt;
     -fx-background-radius: 7;
@@ -185,6 +224,9 @@
     -fx-font-size: 24px;
     -fx-font-weight: bold;
     -fx-text-fill: -accent-text;
+}
+.sidebar-logo {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.40), 8, 0.15, 0, 2);
 }
 .brand-sub { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
 
@@ -232,21 +274,24 @@
     -fx-font-weight: bold;
 }
 
-/* Quiet logout row: neutral until hovered, then clearly destructive. */
+/* Always red with white text and icon. */
 .nav-button-logout {
-    -fx-background-color: -surface-alt;
+    -fx-background-color: #d64545;
     -fx-alignment: CENTER_LEFT;
     -fx-padding: 0;
     -fx-min-width: 0;
     -fx-background-radius: 8;
     -fx-cursor: hand;
 }
-.nav-button-logout .nav-label { -fx-text-fill: -ink-soft; -fx-font-size: 13px; -fx-min-width: 0; }
-.nav-button-logout:hover {
-    -fx-background-color: -danger-soft;
+.nav-button-logout .nav-label {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-min-width: 0;
 }
-.nav-button-logout:hover .nav-label { -fx-text-fill: -danger; }
-.nav-button-logout:pressed { -fx-background-color: -danger-soft; }
+.nav-button-logout:hover { -fx-background-color: #c0392b; }
+.nav-button-logout:hover .nav-label { -fx-text-fill: #ffffff; }
+.nav-button-logout:pressed { -fx-background-color: #a93226; }
 
 /* ---------- Top bar ---------- */
 .topbar {
@@ -447,8 +492,8 @@
 .nav-button .ikonli-font-icon { -fx-icon-color: -ink-faint; }
 .nav-button:hover .ikonli-font-icon,
 .nav-button-active .ikonli-font-icon { -fx-icon-color: -accent-text; }
-.nav-button-logout .ikonli-font-icon { -fx-icon-color: -danger; }
-.nav-button-logout:hover .ikonli-font-icon { -fx-icon-color: -danger; }
+.nav-button-logout .ikonli-font-icon { -fx-icon-color: #ffffff; }
+.nav-button-logout:hover .ikonli-font-icon { -fx-icon-color: #ffffff; }
 
 .sidebar-toggle .ikonli-font-icon { -fx-icon-color: -ink-faint; }
 .sidebar-toggle:hover .ikonli-font-icon { -fx-icon-color: -accent-text; }
@@ -460,5 +505,3 @@
 .popover-close .ikonli-font-icon { -fx-icon-color: -ink-soft; }
 .profile-close:hover .ikonli-font-icon,
 .popover-close:hover .ikonli-font-icon { -fx-icon-color: -ink; }
-
-.admin-settings-logout .ikonli-font-icon { -fx-icon-color: -danger; }

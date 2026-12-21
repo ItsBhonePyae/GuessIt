@@ -21,19 +21,19 @@ public final class AdminDao {
     private AdminDao() {
     }
 
-    public static boolean updateProfile(int adminId, String username, String email)
+    /** Updates the display name only; the account e-mail address is fixed. */
+    public static boolean updateProfile(int adminId, String username)
             throws SQLException {
-        String sql = "UPDATE user_tbl SET username = ?, email = ?, updated_at = NOW() "
+        String sql = "UPDATE user_tbl SET username = ?, updated_at = NOW() "
                 + "WHERE user_id = ?";
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, username);
-            ps.setString(2, email);
-            ps.setInt(3, adminId);
+            ps.setInt(2, adminId);
             int changed = ps.executeUpdate();
             if (changed > 0) {
                 LogDao.insert(adminId, "profile_update", "profile",
-                        "Profile updated: username=" + username + ", email=" + email);
+                        "Profile updated: username=" + username);
             }
             return changed > 0;
         }

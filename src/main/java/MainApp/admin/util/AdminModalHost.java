@@ -112,7 +112,29 @@ public final class AdminModalHost {
         currentModal = null;
         overlay.getChildren().clear();
         overlay.setVisible(false);
-        if (ownerRoot.getEffect() == activeBlur) {
+        restoreOwnerEffect();
+    }
+
+    /** Closes every stacked dialog and clears callbacks held by open modals. */
+    public static void hideAll() {
+        previousModals.clear();
+        currentModal = null;
+        if (overlay != null) {
+            overlay.getChildren().clear();
+            overlay.setVisible(false);
+        }
+        restoreOwnerEffect();
+    }
+
+    /** Detaches the host when the admin shell is evicted so no static references remain. */
+    public static void detach() {
+        hideAll();
+        overlay = null;
+        ownerRoot = null;
+    }
+
+    private static void restoreOwnerEffect() {
+        if (ownerRoot != null && activeBlur != null && ownerRoot.getEffect() == activeBlur) {
             ownerRoot.setEffect(previousEffect);
             ownerRoot.setCache(previousCache);
             ownerRoot.setCacheHint(previousCacheHint);

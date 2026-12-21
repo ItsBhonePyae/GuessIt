@@ -44,7 +44,7 @@ public final class GeniusClient {
         }
         String url = API + "/search?q=" + encode(query.trim());
         Map<String, Object> root = MiniJson.object(fetch(url));
-        checkMeta(root, "Genius search failed");
+        checkMeta(root, "Song search failed");
 
         Map<String, Object> response = asMap(root.get("response"));
         List<Object> hits = asList(response.get("hits"));
@@ -67,11 +67,11 @@ public final class GeniusClient {
     public static GeniusSong details(long songId) throws IOException {
         String url = API + "/songs/" + songId;
         Map<String, Object> root = MiniJson.object(fetch(url));
-        checkMeta(root, "Genius details failed");
+        checkMeta(root, "Song details failed");
         Map<String, Object> response = asMap(root.get("response"));
         GeniusSong song = song(asMap(response.get("song")));
         if (song == null) {
-            throw new IOException("Genius song details were missing.");
+            throw new IOException("Song details were missing.");
         }
         return song;
     }
@@ -178,8 +178,8 @@ public final class GeniusClient {
 
     private static String fetch(String url) throws IOException {
         if (!GeniusConfig.configured()) {
-            throw new IOException("Genius is not set up (missing API key). "
-                    + "Add GENIUS_API_KEY to .env or set the GENIUS_API_KEY environment variable.");
+            throw new IOException("Song search is not set up (missing API key). "
+                    + "Add the song search key to .env or set it in the environment.");
         }
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
@@ -192,18 +192,18 @@ public final class GeniusClient {
         try {
             HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 401 || response.statusCode() == 403) {
-                throw new IOException("Genius rejected the API key. Check your Client Access Token.");
+                throw new IOException("Song search rejected the API key. Check the access token.");
             }
             if (response.statusCode() == 429) {
-                throw new IOException("Genius rate limit reached. Try again in a moment.");
+                throw new IOException("Song search rate limit reached. Try again in a moment.");
             }
             if (response.statusCode() != 200) {
-                throw new IOException("Genius request failed (HTTP " + response.statusCode() + ").");
+                throw new IOException("Song search request failed (HTTP " + response.statusCode() + ").");
             }
             return response.body();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Genius request was interrupted.", e);
+            throw new IOException("Song search was interrupted.", e);
         }
     }
 

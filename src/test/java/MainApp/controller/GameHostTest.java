@@ -33,7 +33,7 @@ class GameHostTest {
     }
 
     private static GameDao.MovieInfo movie(int id) {
-        return new GameDao.MovieInfo(id, "Movie " + id, null, List.of(), List.of());
+        return new GameDao.MovieInfo(id, "Movie " + id, null, null, List.of(), List.of());
     }
 
     private static Set<Integer> ids(List<GameDao.MovieInfo> movies) {

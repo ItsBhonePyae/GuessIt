@@ -3,8 +3,10 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -32,39 +34,37 @@
                </children>
             </HBox>
 
-            <HBox spacing="12.0">
+            <VBox spacing="0.0" styleClass="result-table" VBox.vgrow="ALWAYS">
                <children>
-                  <VBox spacing="4.0" styleClass="result-stat" HBox.hgrow="ALWAYS">
+                  <GridPane styleClass="result-head">
+                     <columnConstraints>
+                        <ColumnConstraints percentWidth="8.0" />
+                        <ColumnConstraints percentWidth="46.0" />
+                        <ColumnConstraints percentWidth="16.0" />
+                        <ColumnConstraints percentWidth="15.0" />
+                        <ColumnConstraints percentWidth="15.0" />
+                     </columnConstraints>
                      <children>
-                        <Label styleClass="result-stat-caption" text="TOTAL SCORE" />
-                        <Label fx:id="lblScore" styleClass="result-stat-value" text="0" />
+                        <Label styleClass="result-column" text="#"
+                               GridPane.columnIndex="0" />
+                        <Label fx:id="lblTitleColumn" styleClass="result-column" text="Movie"
+                               GridPane.columnIndex="1" />
+                        <Label styleClass="result-column" text="Result"
+                               GridPane.columnIndex="2" />
+                        <Label styleClass="result-column" text="Points"
+                               GridPane.columnIndex="3" />
+                        <Label styleClass="result-column" text="Time"
+                               GridPane.columnIndex="4" />
                      </children>
-                  </VBox>
-                  <VBox spacing="4.0" styleClass="result-stat" HBox.hgrow="ALWAYS">
-                     <children>
-                        <Label styleClass="result-stat-caption" text="CORRECT ROUNDS" />
-                        <Label fx:id="lblCorrect" styleClass="result-stat-value" text="0" />
-                     </children>
-                  </VBox>
-                  <VBox spacing="4.0" styleClass="result-stat" HBox.hgrow="ALWAYS">
-                     <children>
-                        <Label styleClass="result-stat-caption" text="BEST STREAK" />
-                        <Label fx:id="lblStreak" styleClass="result-stat-value" text="0" />
-                     </children>
-                  </VBox>
-                  <VBox spacing="4.0" styleClass="result-stat" HBox.hgrow="ALWAYS">
-                     <children>
-                        <Label styleClass="result-stat-caption" text="HINTS USED" />
-                        <Label fx:id="lblHints" styleClass="result-stat-value" text="0" />
-                     </children>
-                  </VBox>
+                  </GridPane>
+                  <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+                              styleClass="result-scroll" VBox.vgrow="ALWAYS">
+                     <content>
+                        <VBox fx:id="roundsBox" spacing="10.0" styleClass="result-rows" />
+                     </content>
+                  </ScrollPane>
                </children>
-            </HBox>
-
-            <Label styleClass="result-section" text="Round by round" />
-            <VBox fx:id="roundsBox" spacing="0.0" styleClass="round-table" />
-
-            <Region VBox.vgrow="ALWAYS" />
+            </VBox>
 
             <HBox alignment="CENTER_LEFT" spacing="12.0">
                <children>
@@ -75,12 +75,5 @@
             </HBox>
          </children>
       </VBox>
-
-      <Pane fx:id="confettiLayer" mouseTransparent="true" />
-      <Label fx:id="lblPerfect" mouseTransparent="true" styleClass="perfect-banner" text="PERFECT!" visible="false" StackPane.alignment="BOTTOM_CENTER">
-         <StackPane.margin>
-            <Insets bottom="105.0" />
-         </StackPane.margin>
-      </Label>
    </children>
 </StackPane>

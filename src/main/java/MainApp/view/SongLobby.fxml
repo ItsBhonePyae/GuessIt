@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.SVGPath?>
+
+<!-- Song lobby (idle screen): mirrors the movie lobby layout and behaviour. -->
+<StackPane fx:id="lobbyRoot" prefHeight="860.0" prefWidth="1320.0" styleClass="page lobby-root"
+           stylesheets="@MovieLobby.css"
+           xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.controller.SongLobbyController">
+    <children>
+        <BorderPane styleClass="lobby-shell">
+            <top>
+                <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="lobby-top">
+                    <children>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="notificationsButton" mnemonicParsing="false" onAction="#notifications" styleClass="icon-btn">
+                            <graphic>
+                                <StackPane>
+                                    <children>
+                                        <SVGPath content="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0"
+                                                 scaleX="0.62" scaleY="0.62" styleClass="icon-stroke" />
+                                        <Circle fx:id="notificationDot" radius="4.0"
+                                                StackPane.alignment="TOP_RIGHT"
+                                                styleClass="notification-dot" visible="false" />
+                                    </children>
+                                </StackPane>
+                            </graphic>
+                        </Button>
+                        <Button mnemonicParsing="false" onAction="#settings" styleClass="icon-btn">
+                            <graphic>
+                                <SVGPath content="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+                                         scaleX="0.62" scaleY="0.62" styleClass="icon-stroke" />
+                            </graphic>
+                        </Button>
+                        <Button mnemonicParsing="false" onAction="#home" styleClass="icon-btn">
+                            <graphic>
+                                <SVGPath content="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10"
+                                         scaleX="0.62" scaleY="0.62" styleClass="icon-stroke" />
+                            </graphic>
+                        </Button>
+                    </children>
+                </HBox>
+            </top>
+
+            <left>
+                <VBox fx:id="rail" maxWidth="244.0" minWidth="244.0" prefWidth="244.0" spacing="18.0"
+                      styleClass="lobby-rail">
+                    <children>
+                        <!-- brand -->
+                        <VBox spacing="10.0">
+                            <children>
+                                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                    <children>
+                                        <VBox fx:id="railBrand" spacing="0.0">
+                                            <children>
+                                                <HBox alignment="CENTER_LEFT" spacing="9.0">
+                                                    <children>
+                                                        <ImageView fx:id="brandLogo" fitWidth="38.0" fitHeight="38.0"
+                                                                   preserveRatio="true" smooth="true" styleClass="rail-logo" />
+                                                        <VBox spacing="0.0">
+                                                            <children>
+                                                                <Label styleClass="rail-brand" text="GuessIt" />
+                                                                <Label styleClass="rail-sub" text="Song quiz" />
+                                                                <Label styleClass="rail-tagline" text="Name that track" />
+                                                            </children>
+                                                        </VBox>
+                                                    </children>
+                                                </HBox>
+                                            </children>
+                                        </VBox>
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <Button fx:id="railToggle" styleClass="rail-toggle" />
+                                    </children>
+                                </HBox>
+                                <HBox alignment="CENTER_LEFT" spacing="7.0">
+                                    <padding>
+                                        <Insets left="2.0" top="4.0" />
+                                    </padding>
+                                    <children>
+                                        <Region maxHeight="7.0" maxWidth="7.0" minHeight="7.0" minWidth="7.0"
+                                                prefHeight="7.0" prefWidth="7.0" styleClass="live-dot" />
+                                        <Label styleClass="rail-live" text="Song mode" />
+                                    </children>
+                                </HBox>
+                            </children>
+                        </VBox>
+
+                        <!-- navigation -->
+                        <VBox spacing="5.0">
+                            <children>
+                                <Button fx:id="singleplayerButton" alignment="CENTER_LEFT" contentDisplay="LEFT" graphicTextGap="12.0"
+                                        maxWidth="Infinity" mnemonicParsing="false" onAction="#play"
+                                        styleClass="nav-item-active" text="Singleplayer">
+                                    <graphic>
+                                        <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.71" scaleY="0.71"
+                                                 styleClass="icon-nav-gold" />
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="historyButton" alignment="CENTER_LEFT" contentDisplay="LEFT"
+                                        graphicTextGap="12.0" maxWidth="Infinity" mnemonicParsing="false"
+                                        onAction="#history" styleClass="nav-item" text="History">
+                                    <graphic>
+                                        <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2"
+                                                 scaleX="0.71" scaleY="0.71" styleClass="icon-nav" />
+                                    </graphic>
+                                </Button>
+                            </children>
+                        </VBox>
+                        <Region VBox.vgrow="ALWAYS" />
+
+                        <VBox spacing="11.0">
+                            <children>
+                                <Region maxHeight="1.0" minHeight="1.0" prefHeight="1.0"
+                                        styleClass="rail-separator" />
+                                <HBox alignment="CENTER_LEFT" onMouseClicked="#openProfile" spacing="9.0"
+                                      styleClass="profile-row">
+                                    <children>
+                                        <StackPane fx:id="avatar" maxHeight="34.0" maxWidth="34.0" minHeight="34.0"
+                                                   minWidth="34.0" prefHeight="34.0" prefWidth="34.0"
+                                                   styleClass="avatar">
+                                            <children>
+                                                <Label fx:id="avatarLetter" styleClass="avatar-text" text="G" />
+                                            </children>
+                                        </StackPane>
+                                        <VBox fx:id="profileIdentity" spacing="0.0">
+                                            <children>
+                                                <Label fx:id="lblUser" styleClass="profile-name" text="Guest" />
+                                                <Label fx:id="lblUserMeta" styleClass="profile-meta"
+                                                       text="Guest pass" />
+                                            </children>
+                                        </VBox>
+                                    </children>
+                                </HBox>
+                                <Button fx:id="lblLogout" maxWidth="Infinity" onAction="#logout"
+                                        styleClass="rail-logout" text="Log out" />
+                            </children>
+                        </VBox>
+                    </children>
+                </VBox>
+            </left>
+
+            <center>
+                <StackPane fx:id="stage" styleClass="lobby-stage">
+                    <children>
+                        <!-- poster wall: rows drift slowly, filled by the controller -->
+                        <VBox fx:id="posterWall" alignment="CENTER_LEFT" fillWidth="false" spacing="14.0"
+                              styleClass="poster-wall" />
+
+                        <Region styleClass="hero-shade" />
+                        <Region styleClass="theater-tint" />
+
+                        <VBox fx:id="heroPanel" alignment="CENTER_LEFT" maxWidth="760.0" spacing="14.0"
+                              styleClass="hero-panel" StackPane.alignment="CENTER_LEFT">
+                            <children>
+                                <Label fx:id="kickerLabel" styleClass="hero-kicker" text="SINGLEPLAYER" />
+                                <Label fx:id="headingLabel" styleClass="hero-heading" text="Guess the song" />
+                                <Label fx:id="subtitleLabel" maxWidth="560.0" styleClass="hero-subtitle"
+                                       text="Hear a short clip, name the track and beat the clock. Every round hides one iconic song."
+                                       wrapText="true" />
+                                <HBox fx:id="ctaRow" alignment="CENTER_LEFT" spacing="12.0">
+                                    <children>
+                                        <Button fx:id="playButton" contentDisplay="LEFT" graphicTextGap="8.0"
+                                                mnemonicParsing="false" onAction="#play" styleClass="play-btn"
+                                                text="Play now">
+                                            <graphic>
+                                                <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.58" scaleY="0.58"
+                                                         styleClass="play-btn-icon" />
+                                            </graphic>
+                                        </Button>
+                                        <Button contentDisplay="LEFT" graphicTextGap="8.0" mnemonicParsing="false"
+                                                onAction="#howTo" styleClass="ghost-btn" text="How to play">
+                                            <graphic>
+                                                <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"
+                                                         scaleX="0.58" scaleY="0.58" styleClass="icon-stroke-soft" />
+                                            </graphic>
+                                        </Button>
+                                    </children>
+                                </HBox>
+                                <Label fx:id="libraryNote" styleClass="hero-detail"
+                                       text="Loading the song library…" />
+                            </children>
+                        </VBox>
+
+                        <Label fx:id="statusLabel" maxWidth="760.0" styleClass="lobby-status" text=""
+                               wrapText="true" StackPane.alignment="BOTTOM_LEFT" />
+
+                        <!-- History page: recent song matches and the round-detail modal. -->
+                        <VBox fx:id="historyPage" managed="false" maxHeight="Infinity" maxWidth="Infinity"
+                              spacing="20.0" styleClass="history-page" visible="false">
+                            <padding>
+                                <Insets bottom="28.0" left="48.0" right="48.0" top="36.0" />
+                            </padding>
+                            <children>
+                                <VBox spacing="6.0">
+                                    <children>
+                                        <Label styleClass="history-kicker" text="Recent Songs" />
+                                        <Label styleClass="history-title" text="History" />
+                                        <Label maxWidth="640.0" styleClass="history-subtitle"
+                                               text="Each song match you play is added to this list."
+                                               wrapText="true" />
+                                    </children>
+                                </VBox>
+                                <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                    <children>
+                                        <Label styleClass="history-range-tag" text="All Rounds" />
+                                    </children>
+                                </HBox>
+                                <StackPane VBox.vgrow="ALWAYS">
+                                    <children>
+                                        <ScrollPane fx:id="historyScroll" fitToHeight="true"
+                                                    hbarPolicy="AS_NEEDED" vbarPolicy="NEVER"
+                                                    styleClass="history-scroll">
+                                            <content>
+                                                <HBox fx:id="historyCards" alignment="CENTER_LEFT"
+                                                      spacing="18.0" styleClass="history-cards" />
+                                            </content>
+                                        </ScrollPane>
+                                        <Label fx:id="historyEmptyLabel" styleClass="history-empty"
+                                               text="No matches played yet" />
+                                    </children>
+                                </StackPane>
+                            </children>
+                        </VBox>
+
+                        <!-- Match detail: opened by clicking a history card. -->
+                        <StackPane fx:id="historyDetail" managed="false" styleClass="history-detail"
+                                   visible="false">
+                            <children>
+                                <Region fx:id="historyDetailBackdrop" onMouseClicked="#closeHistoryDetail"
+                                        styleClass="history-detail-backdrop" />
+                                <VBox maxHeight="560.0" maxWidth="780.0" spacing="14.0"
+                                      styleClass="history-detail-card">
+                                    <padding>
+                                        <Insets bottom="20.0" left="22.0" right="22.0" top="20.0" />
+                                    </padding>
+                                    <children>
+                                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                            <children>
+                                                <VBox spacing="3.0">
+                                                    <children>
+                                                        <Label fx:id="historyDetailTitle"
+                                                               styleClass="history-detail-title" text="Match" />
+                                                        <Label fx:id="historyDetailSubtitle"
+                                                               styleClass="history-detail-subtitle" />
+                                                    </children>
+                                                </VBox>
+                                                <Region HBox.hgrow="ALWAYS" />
+                                                <Button onAction="#closeHistoryDetail"
+                                                        styleClass="history-detail-close">
+                                                    <graphic>
+                                                        <SVGPath content="M18 6L6 18M6 6l12 12"
+                                                                 styleClass="icon-stroke" />
+                                                    </graphic>
+                                                </Button>
+                                            </children>
+                                        </HBox>
+                                        <GridPane styleClass="history-detail-head">
+                                            <columnConstraints>
+                                                <ColumnConstraints percentWidth="8.0" />
+                                                <ColumnConstraints percentWidth="46.0" />
+                                                <ColumnConstraints percentWidth="16.0" />
+                                                <ColumnConstraints percentWidth="15.0" />
+                                                <ColumnConstraints percentWidth="15.0" />
+                                            </columnConstraints>
+                                            <children>
+                                                <Label styleClass="history-detail-column" text="#"
+                                                       GridPane.columnIndex="0" />
+                                                <Label styleClass="history-detail-column" text="Song"
+                                                       GridPane.columnIndex="1" />
+                                                <Label styleClass="history-detail-column" text="Result"
+                                                       GridPane.columnIndex="2" />
+                                                <Label styleClass="history-detail-column" text="Points"
+                                                       GridPane.columnIndex="3" />
+                                                <Label styleClass="history-detail-column" text="Time"
+                                                       GridPane.columnIndex="4" />
+                                            </children>
+                                        </GridPane>
+                                        <ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+                                                    styleClass="history-detail-scroll" VBox.vgrow="ALWAYS">
+                                            <content>
+                                                <VBox fx:id="historyDetailRounds" spacing="8.0" />
+                                            </content>
+                                        </ScrollPane>
+                                    </children>
+                                </VBox>
+                            </children>
+                        </StackPane>
+                    </children>
+                </StackPane>
+            </center>
+        </BorderPane>
+    </children>
+</StackPane>

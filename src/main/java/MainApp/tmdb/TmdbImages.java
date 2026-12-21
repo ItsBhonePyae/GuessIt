@@ -4,6 +4,8 @@ import javafx.application.Platform;
 import javafx.scene.image.Image;
 
 import java.io.ByteArrayInputStream;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +22,14 @@ import java.util.function.Consumer;
  */
 public final class TmdbImages {
 
-    private static final Map<String, Image> CACHE = new ConcurrentHashMap<>();
+    private static final int CACHE_LIMIT = 96;
+    private static final Map<String, Image> CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+                    return size() > CACHE_LIMIT;
+                }
+            });
     private static final Map<String, List<Consumer<Image>>> PENDING = new ConcurrentHashMap<>();
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2, runnable -> {
         Thread thread = new Thread(runnable, "tmdb-image");

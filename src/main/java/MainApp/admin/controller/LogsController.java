@@ -27,6 +27,7 @@ import org.kordamp.ikonli.feather.Feather;
 import MainApp.admin.dao.LogDao;
 import MainApp.admin.model.ActivityLogRow;
 import MainApp.admin.model.AdminLogRow;
+import MainApp.util.Toast;
 
 import java.io.IOException;
 import java.net.URL;
@@ -51,6 +52,9 @@ public class LogsController implements Initializable, AdminPage {
     @FXML private Button adminTabButton;
     @FXML private Button exportButton;
     @FXML private Label statusLabel;
+    @FXML private Button prevButton;
+    @FXML private Button nextButton;
+    @FXML private Label pageLabel;
 
     @FXML private TableColumn<ActivityLogRow, String> colLogUser;
     @FXML private TableColumn<ActivityLogRow, String> colLogEvent;
@@ -67,10 +71,21 @@ public class LogsController implements Initializable, AdminPage {
     @FXML private TableColumn<AdminLogRow, String> colAdminTime;
 
     private boolean adminTab;
+    private static final int PAGE_SIZE = 50;
+    private int currentPage;
+    private int totalPages = 1;
+    private boolean pageVisible = true;
+    private boolean disposed;
+    private SmoothScroller activityScroller;
+    private SmoothScroller adminScroller;
+    private javafx.event.EventHandler<ScrollEvent> activityScrollFilter;
+    private javafx.event.EventHandler<ScrollEvent> adminScrollFilter;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
         Icons.on(exportButton, Feather.DOWNLOAD, 15);
+        Icons.on(prevButton, Feather.CHEVRON_LEFT, 15);
+        Icons.on(nextButton, Feather.CHEVRON_RIGHT, 15);
         colLogUser.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().email() == null ? "#" + c.getValue().userId() : c.getValue().email()));
         colLogEvent.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().event()));
@@ -122,13 +137,53 @@ public class LogsController implements Initializable, AdminPage {
         });
         colAdminTime.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().createdAt()));
 
-        installSmoothScroll(activityTable);
-        installSmoothScroll(adminTable);
+        attachSmoothScroll();
         showActivity();
+    }
+
+    @Override
+    public void onPageShown() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = true;
+        attachSmoothScroll();
+    }
+
+    @Override
+    public void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = false;
+        detachSmoothScroll();
+        if (activityTable != null) {
+            activityTable.getItems().clear();
+        }
+        if (adminTable != null) {
+            adminTable.getItems().clear();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        detachSmoothScroll();
+        if (activityTable != null) {
+            activityTable.getItems().clear();
+        }
+        if (adminTable != null) {
+            adminTable.getItems().clear();
+        }
     }
 
     @FXML void showActivity() {
         adminTab = false;
+        currentPage = 0;
         filterCombo.setItems(FXCollections.observableArrayList(LogDao.activityEvents()));
         filterCombo.setValue("All events");
         activityTable.setVisible(true);
@@ -139,6 +194,7 @@ public class LogsController implements Initializable, AdminPage {
 
     @FXML void showAdmin() {
         adminTab = true;
+        currentPage = 0;
         filterCombo.setItems(FXCollections.observableArrayList(LogDao.adminEntities()));
         filterCombo.setValue("All entities");
         activityTable.setVisible(false);
@@ -148,14 +204,34 @@ public class LogsController implements Initializable, AdminPage {
     }
 
     @Override
-    public void refresh() { load(); }
+    public void refresh() {
+        if (disposed || !pageVisible) {
+            return;
+        }
+        load();
+    }
 
-    @FXML void applyFilters() { load(); }
+    @FXML void applyFilters() { currentPage = 0; load(); }
 
     @FXML void clearFilters() {
         searchField.clear();
         filterCombo.setValue(adminTab ? "All entities" : "All events");
+        currentPage = 0;
         load();
+    }
+
+    @FXML void previousPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            load();
+        }
+    }
+
+    @FXML void nextPage() {
+        if (currentPage < totalPages - 1) {
+            currentPage++;
+            load();
+        }
     }
 
     private void updateTabs() {
@@ -213,24 +289,68 @@ public class LogsController implements Initializable, AdminPage {
         return "Destructive".equals(impact) ? "pill-failed" : "pill-admin";
     }
 
-    private void installSmoothScroll(TableView<?> table) {
-        SmoothScroller scroller = new SmoothScroller();
-        table.addEventFilter(ScrollEvent.SCROLL, event -> scroller.handle(event, table));
+    private void attachSmoothScroll() {
+        if (disposed) {
+            return;
+        }
+        if (activityTable != null && activityScrollFilter == null) {
+            SmoothScroller scroller = new SmoothScroller();
+            activityScroller = scroller;
+            activityScrollFilter = event -> scroller.handle(event, activityTable);
+            activityTable.addEventFilter(ScrollEvent.SCROLL, activityScrollFilter);
+        }
+        if (adminTable != null && adminScrollFilter == null) {
+            SmoothScroller scroller = new SmoothScroller();
+            adminScroller = scroller;
+            adminScrollFilter = event -> scroller.handle(event, adminTable);
+            adminTable.addEventFilter(ScrollEvent.SCROLL, adminScrollFilter);
+        }
+    }
+
+    private void detachSmoothScroll() {
+        if (activityTable != null && activityScrollFilter != null) {
+            activityTable.removeEventFilter(ScrollEvent.SCROLL, activityScrollFilter);
+        }
+        if (adminTable != null && adminScrollFilter != null) {
+            adminTable.removeEventFilter(ScrollEvent.SCROLL, adminScrollFilter);
+        }
+        activityScrollFilter = null;
+        adminScrollFilter = null;
+        if (activityScroller != null) {
+            activityScroller.stop();
+            activityScroller = null;
+        }
+        if (adminScroller != null) {
+            adminScroller.stop();
+            adminScroller = null;
+        }
     }
 
     private void load() {
+        if (disposed || !pageVisible) {
+            return;
+        }
         String search = searchField.getText();
         String filter = filterCombo.getValue();
         try {
+            int total = adminTab
+                    ? LogDao.adminActionsCount(search, filter)
+                    : LogDao.activityCount(search, filter);
+            totalPages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+            currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
+            int offset = currentPage * PAGE_SIZE;
             if (adminTab) {
-                List<AdminLogRow> rows = LogDao.adminActions(search, filter, 300);
+                List<AdminLogRow> rows = LogDao.adminActions(search, filter, PAGE_SIZE, offset);
                 adminTable.setItems(FXCollections.observableArrayList(rows));
-                statusLabel.setText(rows.size() + " admin action(s)");
+                statusLabel.setText(total + " admin action(s)");
             } else {
-                List<ActivityLogRow> rows = LogDao.activity(search, filter, 300);
+                List<ActivityLogRow> rows = LogDao.activity(search, filter, PAGE_SIZE, offset);
                 activityTable.setItems(FXCollections.observableArrayList(rows));
-                statusLabel.setText(rows.size() + " login activity row(s)");
+                statusLabel.setText(total + " login activity row(s)");
             }
+            pageLabel.setText((currentPage + 1) + " / " + totalPages);
+            prevButton.setDisable(currentPage <= 0);
+            nextButton.setDisable(currentPage >= totalPages - 1);
         } catch (SQLException e) {
             statusLabel.setText("Database error: " + e.getMessage());
         }
@@ -242,11 +362,14 @@ public class LogsController implements Initializable, AdminPage {
             Files.createDirectories(Path.of("exports"));
             String name = adminTab ? "admin_log.csv" : "activity_log.csv";
             Path file = Path.of("exports", name);
+            String search = searchField.getText();
+            String filter = filterCombo.getValue();
+            // Export every row that matches the filters, not just the open page.
             String csv = adminTab
-                    ? adminTable.getItems().stream().map(r -> join(
+                    ? LogDao.adminActions(search, filter, Integer.MAX_VALUE, 0).stream().map(r -> join(
                             r.id(), r.adminName(), r.action(), r.entityType(), r.details(), r.createdAt()))
                             .collect(Collectors.joining("\n"))
-                    : activityTable.getItems().stream().map(r -> join(
+                    : LogDao.activity(search, filter, Integer.MAX_VALUE, 0).stream().map(r -> join(
                             r.id(), r.email(), r.event(), r.failureReason(), r.device(), r.createdAt()))
                             .collect(Collectors.joining("\n"));
             String header = adminTab
@@ -254,8 +377,9 @@ public class LogsController implements Initializable, AdminPage {
                     : "id,email,event,failure_reason,device,created_at";
             Files.writeString(file, header + "\n" + csv + "\n", StandardCharsets.UTF_8);
             statusLabel.setText("Exported to " + file.toAbsolutePath());
-        } catch (IOException e) {
-            AdminModalHost.showMessage("Export failed", e.getMessage());
+            Toast.success(statusLabel, "Logs exported to exports/" + name);
+        } catch (IOException | SQLException e) {
+            Toast.error(statusLabel, "Export failed: " + e.getMessage());
         }
     }
 
@@ -281,6 +405,14 @@ public class LogsController implements Initializable, AdminPage {
         private Timeline animation;
         private double target;
         private boolean initialized;
+
+        void stop() {
+            if (animation != null) {
+                animation.stop();
+                animation = null;
+            }
+            initialized = false;
+        }
 
         void handle(ScrollEvent event, TableView<?> table) {
             if (event.getDeltaY() == 0 || event.isShiftDown()) {

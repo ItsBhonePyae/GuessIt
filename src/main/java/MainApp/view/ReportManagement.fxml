@@ -8,6 +8,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox spacing="16.0" styleClass="report-management-root"
@@ -123,19 +124,25 @@
                                           styleClass="report-card-grid" vgap="12.0" />
                             </content>
                         </ScrollPane>
-                        <HBox alignment="CENTER" spacing="10.0" styleClass="pager">
+                        <StackPane>
                             <children>
-                                <Region HBox.hgrow="ALWAYS" />
-                                <Button fx:id="prevPageButton" onAction="#previousPage"
-                                        styleClass="page-button" />
-                                <Label fx:id="pageLabel" styleClass="page-indicator"
-                                       text="1 / 1" />
-                                <Button fx:id="nextPageButton" onAction="#nextPage"
-                                        styleClass="page-button" />
-                                <Region HBox.hgrow="ALWAYS" />
-                                <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
+                                <HBox alignment="CENTER" spacing="10.0" styleClass="pager">
+                                    <children>
+                                        <Button fx:id="prevPageButton" onAction="#previousPage"
+                                                styleClass="page-button" />
+                                        <Label fx:id="pageLabel" styleClass="page-indicator"
+                                               text="1 / 1" />
+                                        <Button fx:id="nextPageButton" onAction="#nextPage"
+                                                styleClass="page-button" />
+                                    </children>
+                                </HBox>
+                                <HBox alignment="CENTER_LEFT" mouseTransparent="true">
+                                    <children>
+                                        <Label fx:id="statusLabel" maxWidth="320.0" styleClass="status" text="Loading…" />
+                                    </children>
+                                </HBox>
                             </children>
-                        </HBox>
+                        </StackPane>
                     </children>
                 </VBox>
             </children>

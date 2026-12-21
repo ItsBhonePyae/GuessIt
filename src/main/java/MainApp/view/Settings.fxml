@@ -11,10 +11,10 @@
 <?import javafx.scene.layout.VBox?>
 
 <StackPane fx:controller="MainApp.controller.SettingsController"
-           prefHeight="480.0" prefWidth="620.0" styleClass="settings-modal-root"
+           prefHeight="560.0" prefWidth="620.0" styleClass="settings-modal-root"
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
     <children>
-        <VBox maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
+        <VBox fx:id="settingsRoot" maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
             <padding>
                 <Insets bottom="28.0" left="32.0" right="32.0" top="28.0" />
             </padding>
@@ -39,6 +39,12 @@
                         <Label styleClass="profile-section-title" text="ACCOUNT" />
                         <Label fx:id="accountEmail" styleClass="settings-account-email"
                                text="email@example.com" />
+                    </children>
+                </VBox>
+                <VBox spacing="8.0">
+                    <children>
+                        <Label styleClass="profile-section-title" text="APPEARANCE" />
+                        <HBox fx:id="themeChoices" alignment="CENTER_LEFT" spacing="10.0" />
                     </children>
                 </VBox>
                 <VBox spacing="12.0" styleClass="settings-security-card">
@@ -67,8 +73,8 @@
                        wrapText="true" />
                 <HBox alignment="CENTER_RIGHT">
                     <children>
-                        <Button mnemonicParsing="false" onAction="#onClose"
-                                styleClass="profile-save-button" text="Done" />
+                        <Button mnemonicParsing="false" onAction="#onSave"
+                                styleClass="profile-save-button" text="Save" />
                     </children>
                 </HBox>
             </children>

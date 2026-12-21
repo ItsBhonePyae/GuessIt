@@ -18,6 +18,7 @@
 
    <fx:define>
       <ToggleGroup fx:id="modeGroup" />
+      <ToggleGroup fx:id="categoryGroup" />
    </fx:define>
 
    <children>
@@ -40,6 +41,19 @@
                      <children>
                         <ToggleButton fx:id="choiceToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="Multiple choice" toggleGroup="$modeGroup" />
                         <ToggleButton fx:id="searchToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Search" toggleGroup="$modeGroup" />
+                     </children>
+                  </HBox>
+               </children>
+            </VBox>
+
+            <VBox spacing="8.0">
+               <children>
+                  <Label styleClass="setup-section" text="CATEGORY" />
+                  <HBox spacing="10.0">
+                     <children>
+                        <ToggleButton fx:id="allToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="All" toggleGroup="$categoryGroup" />
+                        <ToggleButton fx:id="internationalToggle" mnemonicParsing="false" styleClass="mode-toggle" text="International" toggleGroup="$categoryGroup" />
+                        <ToggleButton fx:id="domesticToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Domestic" toggleGroup="$categoryGroup" />
                      </children>
                   </HBox>
                </children>

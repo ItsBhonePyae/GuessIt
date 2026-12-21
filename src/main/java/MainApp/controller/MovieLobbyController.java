@@ -3,8 +3,14 @@ package MainApp.controller;
 import MainApp.dao.CatalogDao;
 import MainApp.model.Movie;
 import MainApp.util.AuthLogout;
+import MainApp.util.Branding;
+import MainApp.util.CollapsibleRail;
+import MainApp.util.Icons;
 import MainApp.util.ModalPositioning;
+import MainApp.util.NotificationPopover;
 import MainApp.util.Navigator;
+import MainApp.util.PageLifecycle;
+import MainApp.util.PlayerNotifications;
 import MainApp.util.Session;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -17,8 +23,10 @@ import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.concurrent.Task;
+import javafx.beans.value.ChangeListener;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.scene.Scene;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -35,9 +43,12 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import javafx.stage.Popup;
 import javafx.util.Duration;
+import org.kordamp.ikonli.feather.Feather;
 
 import java.net.URL;
 import java.util.ArrayList;
@@ -51,7 +62,7 @@ import java.util.Map;
  * behind the hero. Layout follows {@code View/MoviePlayerDemo.fxml}, palette
  * follows {@code actualapp/fxml_view/Movie.fxml}.
  */
-public class MovieLobbyController {
+public class MovieLobbyController implements PageLifecycle {
 
     private static final String POSTER_DIR = "/assets/the movie posters/";
 
@@ -87,18 +98,24 @@ public class MovieLobbyController {
     @FXML private StackPane stage;
     @FXML private VBox posterWall;
     @FXML private VBox heroPanel;
-    @FXML private Label topNote;
     @FXML private Label kickerLabel;
     @FXML private Label headingLabel;
     @FXML private Label subtitleLabel;
     @FXML private HBox ctaRow;
     @FXML private Label libraryNote;
     @FXML private Label statusLabel;
-    @FXML private Label lblRounds;
     @FXML private Label lblUser;
     @FXML private Label lblUserMeta;
+    @FXML private StackPane avatar;
     @FXML private Label avatarLetter;
-    @FXML private Label lblLogout;
+    @FXML private Button lblLogout;
+    @FXML private VBox rail;
+    @FXML private Button railToggle;
+    @FXML private VBox railBrand;
+    @FXML private ImageView brandLogo;
+    @FXML private VBox profileIdentity;
+    @FXML private Button notificationsButton;
+    @FXML private Circle notificationDot;
     @FXML private Button playButton;
     @FXML private Button singleplayerButton;
     @FXML private Button historyButton;
@@ -119,19 +136,106 @@ public class MovieLobbyController {
     private boolean introPlayed;
     private boolean historyOpen;
     private LobbyHistory historyView;
+    private boolean pageVisible = true;
+    private boolean disposed;
+    private Task<List<Movie>> libraryTask;
+    private int libraryToken;
+    private ChangeListener<Number> rebuildWidthListener;
+    private ChangeListener<Number> rebuildHeightListener;
+    private ChangeListener<Number> heroWidthListener;
+    private EventHandler<KeyEvent> escapeHandler;
+    private ChangeListener<Scene> shortcutSceneListener;
+    private Scene shortcutScene;
 
     @FXML
     void initialize() {
+        Branding.install(brandLogo);
         applySession();
+        Icons.on(lblLogout, Feather.LOG_OUT, 13);
+        CollapsibleRail.install(rail, railToggle,
+                List.of(railBrand, profileIdentity),
+                List.of(singleplayerButton, historyButton, lblLogout));
+        updateNotificationDot();
         historyView = new LobbyHistory(historyScroll, historyCards, historyEmptyLabel,
-                historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle);
-        lblRounds.setText("5 rounds  ·  60 sec");
+                historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle,
+                "movie");
         posterWall.setFillWidth(false);
         clipStage();
         installResizeHandling();
         playIntro();
         loadLibrary();
         installShortcuts();
+    }
+
+    @Override
+    public void onPageShown() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = true;
+        updateNotificationDot();
+        attachShortcutFilter();
+        applyResponsiveHero();
+        rebuildWall();
+    }
+
+    @Override
+    public void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = false;
+        detachShortcutFilter();
+        stopIntroAnimations();
+        stopDrifts();
+        rebuildDelay.stop();
+        posterWall.getChildren().clear();
+        posters.clear();
+        imageCache.clear();
+        setHistoryOpen(false);
+        if (historyView != null) {
+            historyView.onPageHidden();
+        }
+        notificationPopover.hide();
+        notificationPopover.getContent().clear();
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        libraryToken++;
+        if (libraryTask != null) {
+            libraryTask.cancel();
+            libraryTask = null;
+        }
+        if (stage != null) {
+            if (rebuildWidthListener != null) {
+                stage.widthProperty().removeListener(rebuildWidthListener);
+            }
+            if (rebuildHeightListener != null) {
+                stage.heightProperty().removeListener(rebuildHeightListener);
+            }
+            if (heroWidthListener != null) {
+                stage.widthProperty().removeListener(heroWidthListener);
+            }
+        }
+        if (lobbyRoot != null && shortcutSceneListener != null) {
+            lobbyRoot.sceneProperty().removeListener(shortcutSceneListener);
+        }
+        detachShortcutFilter();
+        shortcutSceneListener = null;
+        escapeHandler = null;
+        if (historyView != null) {
+            historyView.dispose();
+            historyView = null;
+        }
+        posterWall.getChildren().clear();
+        posters.clear();
+        imageCache.clear();
     }
 
     /** Keeps the oversized poster wall from bleeding over the rail. */
@@ -148,11 +252,18 @@ public class MovieLobbyController {
 
     private void applySession() {
         String name = Session.displayName();
-        topNote.setText(Session.signedIn()
-                ? "Signed in as " + name : "Playing as guest");
         lblUser.setText(name);
-        avatarLetter.setText(name.isBlank()
-                ? "G" : name.substring(0, 1).toUpperCase(Locale.ROOT));
+        if (notificationsButton != null) {
+            notificationsButton.setVisible(Session.signedIn());
+            notificationsButton.setManaged(Session.signedIn());
+        }
+        if (Session.signedIn()) {
+            // Same picture as the profile page and the account popover.
+            AvatarPicker.fillAccountAvatar(avatar, Session.userId(), name, "avatar-text", 34);
+        } else {
+            avatarLetter.setText("G");
+            avatar.getChildren().setAll(avatarLetter);
+        }
 
         if (!Session.signedIn()) {
             lblUserMeta.setText("Guest pass");
@@ -169,13 +280,22 @@ public class MovieLobbyController {
     /* =========================================================== library */
 
     private void loadLibrary() {
+        final int token = ++libraryToken;
+        if (libraryTask != null) {
+            libraryTask.cancel();
+        }
         Task<List<Movie>> task = new Task<>() {
             @Override
             protected List<Movie> call() throws Exception {
                 return CatalogDao.movies("movie", 24);
             }
         };
+        libraryTask = task;
         task.setOnSucceeded(event -> {
+            if (token != libraryToken || disposed) {
+                return;
+            }
+            libraryTask = null;
             List<Movie> movies = task.getValue() == null ? List.of() : task.getValue();
             int count = movies.size();
             libraryNote.setText(count == 0
@@ -186,6 +306,10 @@ public class MovieLobbyController {
             statusLabel.setText("");
         });
         task.setOnFailed(event -> {
+            if (token != libraryToken || disposed) {
+                return;
+            }
+            libraryTask = null;
             statusLabel.setText("Could not reach the library — showing the lobby preview.");
             libraryNote.setText("5 rounds  ·  60 seconds per round");
         });
@@ -393,19 +517,35 @@ public class MovieLobbyController {
 
     private void installResizeHandling() {
         rebuildDelay.setOnFinished(event -> {
+            if (disposed || !pageVisible) {
+                return;
+            }
             rebuildWall();
             applyResponsiveHero();
         });
-        stage.widthProperty().addListener((observable, oldValue, newValue) ->
-                rebuildDelay.playFromStart());
-        stage.heightProperty().addListener((observable, oldValue, newValue) ->
-                rebuildDelay.playFromStart());
-        stage.widthProperty().addListener((observable, oldValue, newValue) -> {
-            applyResponsiveHero();
-            topNote.setVisible(newValue.doubleValue() >= 1024);
-            topNote.setManaged(newValue.doubleValue() >= 1024);
+        rebuildWidthListener = (observable, oldValue, newValue) -> {
+            if (pageVisible && !disposed) {
+                rebuildDelay.playFromStart();
+            }
+        };
+        rebuildHeightListener = (observable, oldValue, newValue) -> {
+            if (pageVisible && !disposed) {
+                rebuildDelay.playFromStart();
+            }
+        };
+        heroWidthListener = (observable, oldValue, newValue) -> {
+            if (pageVisible && !disposed) {
+                applyResponsiveHero();
+            }
+        };
+        stage.widthProperty().addListener(rebuildWidthListener);
+        stage.heightProperty().addListener(rebuildHeightListener);
+        stage.widthProperty().addListener(heroWidthListener);
+        javafx.application.Platform.runLater(() -> {
+            if (!disposed && pageVisible) {
+                applyResponsiveHero();
+            }
         });
-        javafx.application.Platform.runLater(this::applyResponsiveHero);
     }
 
     /** Scales the hero type and spacing with the stage instead of clipping it. */
@@ -435,7 +575,7 @@ public class MovieLobbyController {
     /* ========================================================== animations */
 
     private void playIntro() {
-        Node[] hero = {topNote, kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote};
+        Node[] hero = {kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote};
         for (int i = 0; i < hero.length; i++) {
             Node node = hero[i];
             node.setOpacity(0);
@@ -520,8 +660,21 @@ public class MovieLobbyController {
         }
     }
 
+    private void stopIntroAnimations() {
+        for (Animation step : introAnimations) {
+            step.stop();
+        }
+        introAnimations.clear();
+        for (Node node : new Node[]{kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote}) {
+            if (node != null) {
+                node.setOpacity(1);
+                node.setTranslateY(0);
+            }
+        }
+    }
+
     private void installShortcuts() {
-        EventHandler<KeyEvent> escape = event -> {
+        escapeHandler = event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 if (historyView != null && historyView.isDetailOpen()) {
                     historyView.closeDetail();
@@ -533,14 +686,40 @@ public class MovieLobbyController {
                 event.consume();
             }
         };
-        lobbyRoot.sceneProperty().addListener((observable, oldScene, scene) -> {
-            if (oldScene != null) {
-                oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, escape);
+        shortcutSceneListener = (observable, oldScene, scene) -> {
+            if (oldScene != null && escapeHandler != null) {
+                oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, escapeHandler);
             }
-            if (scene != null) {
-                scene.addEventFilter(KeyEvent.KEY_PRESSED, escape);
+            shortcutScene = null;
+            if (scene != null && pageVisible && escapeHandler != null) {
+                scene.addEventFilter(KeyEvent.KEY_PRESSED, escapeHandler);
+                shortcutScene = scene;
             }
-        });
+        };
+        lobbyRoot.sceneProperty().addListener(shortcutSceneListener);
+        attachShortcutFilter();
+    }
+
+    private void attachShortcutFilter() {
+        if (disposed || escapeHandler == null || lobbyRoot == null) {
+            return;
+        }
+        Scene scene = lobbyRoot.getScene();
+        if (scene != null && shortcutScene != scene) {
+            detachShortcutFilter();
+            scene.addEventFilter(KeyEvent.KEY_PRESSED, escapeHandler);
+            shortcutScene = scene;
+        }
+    }
+
+    private void detachShortcutFilter() {
+        if (shortcutScene != null && escapeHandler != null) {
+            shortcutScene.removeEventFilter(KeyEvent.KEY_PRESSED, escapeHandler);
+        }
+        if (lobbyRoot != null && lobbyRoot.getScene() != null && escapeHandler != null) {
+            lobbyRoot.getScene().removeEventFilter(KeyEvent.KEY_PRESSED, escapeHandler);
+        }
+        shortcutScene = null;
     }
 
     /* ============================================================= actions */
@@ -635,8 +814,29 @@ public class MovieLobbyController {
 
     @FXML
     void notifications() {
-        info("No new notifications right now.");
+        if (!Session.signedIn()) {
+            return;
+        }
+        String error = NotificationPopover.show(notificationPopover, notificationsButton,
+                this::updateNotificationDot);
+        if (error != null) {
+            info("Could not open notifications: " + error);
+        }
     }
+
+    /** Shows the red dot on the bell while the player has unread notifications. */
+    private void updateNotificationDot() {
+        if (notificationDot == null) {
+            return;
+        }
+        try {
+            notificationDot.setVisible(PlayerNotifications.hasUnread());
+        } catch (Exception e) {
+            notificationDot.setVisible(false);
+        }
+    }
+
+    private final Popup notificationPopover = NotificationPopover.newPopup();
 
     @FXML
     void openProfile() {
@@ -657,6 +857,7 @@ public class MovieLobbyController {
         AuthLogout.run();
         Navigator.clear("menu");
         Navigator.clear("movie");
+        Navigator.clear("song");
         Navigator.go("login");
     }
 

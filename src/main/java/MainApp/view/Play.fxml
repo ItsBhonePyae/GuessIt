@@ -10,6 +10,7 @@
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.canvas.Canvas?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
@@ -65,7 +66,7 @@
                </children>
             </VBox>
 
-            <VBox spacing="6.0">
+            <VBox fx:id="qualitySection" spacing="6.0">
                <children>
                   <Label styleClass="settings-label" text="Quality" />
                   <FlowPane hgap="6.0" prefWrapLength="256.0" vgap="6.0">
@@ -160,6 +161,16 @@
                </children>
             </Pane>
 
+            <!-- Song rounds: a plain box instead of the movie clapper bar -->
+            <HBox fx:id="songHeaderBox" alignment="CENTER_LEFT" managed="false" maxHeight="30.0" minHeight="30.0" prefHeight="30.0" spacing="8.0" styleClass="song-header-box" visible="false">
+               <padding>
+                  <Insets left="12.0" right="12.0" />
+               </padding>
+               <children>
+                  <Label styleClass="song-header-label" text="AUDIO ROUND" />
+               </children>
+            </HBox>
+
             <VBox fx:id="mediaBorder" styleClass="MediaBorder" VBox.vgrow="ALWAYS">
                <padding>
                   <Insets bottom="8.0" left="14.0" right="14.0" top="10.0" />
@@ -209,7 +220,13 @@
                                     <Insets bottom="24.0" left="28.0" right="28.0" top="24.0" />
                                  </padding>
                                  <children>
-                                    <Label fx:id="lblAnswerPrompt" styleClass="answer-title" text="Which movie is this?" />
+                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                       <children>
+                                          <Label fx:id="lblAnswerPrompt" styleClass="answer-title" text="Which movie is this?" />
+                                          <Region HBox.hgrow="ALWAYS" />
+                                          <Button fx:id="closeAnswerButton" mnemonicParsing="false" onAction="#clickCloseAnswer" styleClass="answer-close" text="✕" />
+                                       </children>
+                                    </HBox>
                                     <Label fx:id="lblAnswerSub" styleClass="answer-sub" text="Pick one answer" />
                                     <GridPane fx:id="choiceGrid" hgap="10.0" vgap="10.0" />
                                     <HBox fx:id="searchBox" alignment="CENTER_LEFT" spacing="10.0">
@@ -257,6 +274,7 @@
                         <Region fx:id="segFull" layoutY="15.0" prefHeight="12.0" styleClass="film-seg-locked" />
                         <Line fx:id="sep3s" endY="27.0" startY="15.0" styleClass="film-separator" />
                         <Line fx:id="sep5s" endY="27.0" startY="15.0" styleClass="film-separator" />
+                        <Canvas fx:id="waveCanvas" height="56.0" layoutY="0.0" mouseTransparent="true" width="100.0" />
                         <Region fx:id="playheadOuter" layoutY="8.0" mouseTransparent="true" prefHeight="26.0" prefWidth="8.0" styleClass="playhead-outer" />
                         <Region fx:id="playheadInner" layoutY="8.0" mouseTransparent="true" prefHeight="26.0" prefWidth="4.0" styleClass="playhead-inner" />
                         <Label fx:id="lbl3s" layoutY="43.0" mouseTransparent="true" styleClass="timeline-label-lit" text="3s" />

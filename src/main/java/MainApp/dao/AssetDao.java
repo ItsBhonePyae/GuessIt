@@ -1,6 +1,7 @@
 package MainApp.dao;
 
 import MainApp.admin.dao.ContentSchema;
+import MainApp.util.AssetTypes;
 import MainApp.util.DBUtil;
 
 import java.math.BigDecimal;
@@ -65,7 +66,7 @@ public final class AssetDao {
 
                 rows.add(new AssetRow(
                         contentId,
-                        "movie".equalsIgnoreCase(contentType) ? "Movie" : "Song",
+                        AssetTypes.displayName(contentType),
                         rs.getString("title"),
                         titleCase(rs.getString("category")),
                         valueOrDash(rs.getString("hint")),

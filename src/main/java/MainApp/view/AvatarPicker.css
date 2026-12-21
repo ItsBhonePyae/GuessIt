@@ -54,3 +54,179 @@
     -fx-font-size: 11px;
     -fx-opacity: 0.7;
 }
+
+/* X button shown only on uploaded avatars so they can be removed. */
+.avatar-tile-clear {
+    -fx-background-color: #e5484d;
+    -fx-background-radius: 999;
+    -fx-border-color: #F4F1EA;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: #F4F1EA;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 0;
+    -fx-min-width: 18;
+    -fx-min-height: 18;
+    -fx-pref-width: 18;
+    -fx-pref-height: 18;
+    -fx-max-width: 18;
+    -fx-max-height: 18;
+    -fx-cursor: hand;
+}
+.avatar-tile-clear:hover {
+    -fx-background-color: #ff5c62;
+}
+
+/* Upload crop/adjust modal. Defaults match the player profile modal;
+   the admin profile adds .avatar-crop-admin and uses palette tokens. */
+.avatar-crop-root {
+    -fx-background-color: #212121;
+}
+.avatar-crop-title {
+    -fx-text-fill: #f3efe8;
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+.avatar-crop-hint {
+    -fx-text-fill: #a9a9a9;
+    -fx-font-size: 12px;
+}
+.avatar-crop-value {
+    -fx-text-fill: #a9a9a9;
+    -fx-font-size: 11px;
+    -fx-min-width: 38;
+    -fx-alignment: center-right;
+}
+.avatar-crop-viewport {
+    -fx-background-color: #111318;
+}
+.avatar-crop-ring {
+    -fx-fill: transparent;
+    -fx-stroke: #c6a15b;
+    -fx-stroke-width: 2;
+}
+.avatar-crop-slider {
+    -fx-padding: 4 0 0 0;
+}
+.avatar-crop-slider .track {
+    -fx-background-color: #4b4b4b;
+    -fx-background-radius: 999;
+    -fx-pref-height: 4;
+}
+.avatar-crop-slider .thumb {
+    -fx-background-color: #c6a15b;
+    -fx-background-radius: 999;
+    -fx-pref-width: 14;
+    -fx-pref-height: 14;
+}
+.avatar-crop-cancel {
+    -fx-background-color: #303030;
+    -fx-border-color: #4b4b4b;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-border-width: 1;
+    -fx-text-fill: #ededed;
+    -fx-font-weight: bold;
+    -fx-padding: 8 16;
+    -fx-cursor: hand;
+}
+.avatar-crop-cancel:hover {
+    -fx-background-color: #3a3a3a;
+    -fx-border-color: #777777;
+}
+.avatar-crop-save {
+    -fx-background-color: #c6a15b;
+    -fx-background-radius: 4;
+    -fx-text-fill: #1a1409;
+    -fx-font-weight: bold;
+    -fx-padding: 8 18;
+    -fx-cursor: hand;
+}
+.avatar-crop-save:hover {
+    -fx-background-color: #d8b878;
+}
+
+/* Admin palette overrides: follow the base + accent chosen in Admin settings. */
+.avatar-crop-root.avatar-crop-admin {
+    -fx-background-color: -surface-alt;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-title { -fx-text-fill: -ink; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-hint { -fx-text-fill: -ink-faint; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-value { -fx-text-fill: -ink-faint; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-viewport { -fx-background-color: -inset; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-ring { -fx-stroke: -accent; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-slider .track { -fx-background-color: -line-strong; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-slider .thumb { -fx-background-color: -accent; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-cancel {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-text-fill: -ink;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-cancel:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -accent;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-save {
+    -fx-background-color: -accent;
+    -fx-text-fill: -on-accent;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-save:hover {
+    -fx-background-color: -accent-hover;
+}
+
+/* ================================================= black & white player theme */
+.player-light .avatar-tile {
+    -fx-background-color: rgba(17, 17, 17, 0.06);
+    -fx-border-color: rgba(17, 17, 17, 0.24);
+}
+.player-light .avatar-tile:hover {
+    -fx-border-color: rgba(17, 17, 17, 0.55);
+}
+.player-light .avatar-tile-picked,
+.player-light .avatar-tile-picked:hover {
+    -fx-border-color: #111111;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.28), 10, 0.2, 0, 0);
+}
+.player-light .avatar-upload-button {
+    -fx-border-color: rgba(17, 17, 17, 0.35);
+    -fx-text-fill: #333333;
+}
+.player-light .avatar-upload-button:hover {
+    -fx-border-color: #111111;
+    -fx-text-fill: #111111;
+}
+.player-light .avatar-tile-clear {
+    -fx-background-color: #111111;
+    -fx-border-color: #ffffff;
+    -fx-text-fill: #ffffff;
+}
+.player-light .avatar-tile-clear:hover {
+    -fx-background-color: #333333;
+}
+.avatar-crop-root.player-light {
+    -fx-background-color: #FFFFFF;
+}
+.player-light .avatar-crop-title { -fx-text-fill: #111111; }
+.player-light .avatar-crop-hint,
+.player-light .avatar-crop-value { -fx-text-fill: #5E5E5E; }
+.player-light .avatar-crop-viewport { -fx-background-color: #F2F2F2; }
+.player-light .avatar-crop-ring { -fx-stroke: #111111; }
+.player-light .avatar-crop-slider .track { -fx-background-color: #D6D6D6; }
+.player-light .avatar-crop-slider .thumb { -fx-background-color: #111111; }
+.player-light .avatar-crop-cancel {
+    -fx-background-color: #F2F2F2;
+    -fx-border-color: #D6D6D6;
+    -fx-text-fill: #111111;
+}
+.player-light .avatar-crop-cancel:hover {
+    -fx-background-color: #E6E6E6;
+    -fx-border-color: #111111;
+}
+.player-light .avatar-crop-save {
+    -fx-background-color: #111111;
+    -fx-text-fill: #FFFFFF;
+}
+.player-light .avatar-crop-save:hover {
+    -fx-background-color: #2E2E2E;
+}

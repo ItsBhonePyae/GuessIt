@@ -197,6 +197,23 @@ public final class ThemeManager {
         }
     }
 
+    /** True when a scene already carries the admin theme or its generated palette. */
+    public static boolean isAdminScene(Scene scene) {
+        if (scene == null) {
+            return false;
+        }
+        for (String sheet : scene.getStylesheets()) {
+            if (sheet == null) {
+                continue;
+            }
+            String lower = sheet.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("admintheme.css") || lower.contains("admin-theme/palette-")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------
     // Palette maths and CSS generation
     // ------------------------------------------------------------------
@@ -220,7 +237,7 @@ public final class ThemeManager {
         Color accentPressed = dark ? mix(accent, Color.BLACK, 0.18) : mix(accent, Color.BLACK, 0.22);
         Color accentText = dark ? mix(accent, Color.WHITE, 0.42) : mix(accent, Color.BLACK, 0.28);
         Color accentSoft = dark ? mix(surfaceAlt, accent, 0.22) : mix(surfaceAlt, accent, 0.16);
-        Color onAccent = relativeLuminance(accent) > 0.2 ? Color.web("#1c160c") : Color.WHITE;
+        Color onAccent = Color.WHITE;
 
         Color success = Color.web("#2f9a5e");
         Color warning = Color.web("#c99a3a");

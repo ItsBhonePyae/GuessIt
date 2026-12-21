@@ -120,6 +120,7 @@ public final class EmailOtpService {
                 try (ResultSet rs = ps.executeQuery()) {
                     if (!rs.next()) {
                         c.commit();
+                        AuthDao.activity(userId, "otp_failed", null, "No active code");
                         return Verification.NOT_FOUND;
                     }
                     int otpId = rs.getInt(1);
@@ -129,11 +130,13 @@ public final class EmailOtpService {
                     if (!rs.getBoolean(5)) {
                         consume(c, otpId);
                         c.commit();
+                        AuthDao.activity(userId, "otp_failed", null, "Code expired");
                         return Verification.EXPIRED;
                     }
                     if (attempts >= maxAttempts) {
                         consume(c, otpId);
                         c.commit();
+                        AuthDao.activity(userId, "otp_failed", null, "Too many incorrect codes");
                         return Verification.ATTEMPTS_EXHAUSTED;
                     }
 
@@ -157,7 +160,10 @@ public final class EmailOtpService {
                         update.executeUpdate();
                     }
                     c.commit();
-                    AuthDao.activity(userId, "otp_failed", null);
+                    AuthDao.activity(userId, "otp_failed", null,
+                            nextAttempts >= maxAttempts
+                                    ? "Too many incorrect codes"
+                                    : "Incorrect verification code");
                     return nextAttempts >= maxAttempts
                             ? Verification.ATTEMPTS_EXHAUSTED : Verification.INVALID;
                 }

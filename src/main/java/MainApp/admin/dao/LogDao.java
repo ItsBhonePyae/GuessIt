@@ -37,28 +37,34 @@ public final class LogDao {
 
     public static List<ActivityLogRow> activity(String search, String event, int limit)
             throws SQLException {
+        return activity(search, event, limit, 0);
+    }
+
+    /** Number of login-activity rows matching the filters. */
+    public static int activityCount(String search, String event) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT COUNT(*) FROM account_activity_log a WHERE 1 = 1");
+        appendActivityFilters(sql, search, event);
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            bindActivityFilters(ps, search, event);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public static List<ActivityLogRow> activity(String search, String event, int limit, int offset)
+            throws SQLException {
         StringBuilder sql = new StringBuilder(ACTIVITY_BASE);
-        if (has(search)) {
-            sql.append(" AND (a.email_attempted LIKE ? OR a.device_info LIKE ? OR a.failure_reason LIKE ?)");
-        }
-        if (has(event) && !"All events".equals(event)) {
-            sql.append(" AND a.event_type = ?");
-        }
-        sql.append(" ORDER BY a.account_activity_log_id DESC LIMIT ?");
+        appendActivityFilters(sql, search, event);
+        sql.append(" ORDER BY a.account_activity_log_id DESC LIMIT ? OFFSET ?");
 
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql.toString())) {
-            int i = 1;
-            if (has(search)) {
-                String like = "%" + search.trim() + "%";
-                ps.setString(i++, like);
-                ps.setString(i++, like);
-                ps.setString(i++, like);
-            }
-            if (has(event) && !"All events".equals(event)) {
-                ps.setString(i++, event);
-            }
-            ps.setInt(i, limit);
+            int i = bindActivityFilters(ps, search, event);
+            ps.setInt(i++, limit);
+            ps.setInt(i, offset);
             List<ActivityLogRow> rows = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -69,47 +75,105 @@ public final class LogDao {
                             rs.getString(4),
                             rs.getString(5),
                             rs.getString(6),
-                            text(rs.getTimestamp(7))));
+                            // Read the raw server value: the JDBC timestamp
+                            // conversion shifts it when the DB session zone
+                            // differs from the JVM zone.
+                            rs.getString(7)));
                 }
             }
             return rows;
         }
     }
 
+    private static void appendActivityFilters(StringBuilder sql, String search, String event) {
+        if (has(search)) {
+            sql.append(" AND (a.email_attempted LIKE ? OR a.device_info LIKE ? OR a.failure_reason LIKE ?)");
+        }
+        if (has(event) && !"All events".equals(event)) {
+            sql.append(" AND a.event_type = ?");
+        }
+    }
+
+    private static int bindActivityFilters(PreparedStatement ps, String search, String event)
+            throws SQLException {
+        int i = 1;
+        if (has(search)) {
+            String like = "%" + search.trim() + "%";
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+        }
+        if (has(event) && !"All events".equals(event)) {
+            ps.setString(i++, event);
+        }
+        return i;
+    }
+
     public static List<AdminLogRow> adminActions(String search, String entity, int limit)
             throws SQLException {
+        return adminActions(search, entity, limit, 0);
+    }
+
+    /** Number of admin-log rows matching the filters. */
+    public static int adminActionsCount(String search, String entity) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT COUNT(*) FROM admin_log l LEFT JOIN user_tbl u ON u.user_id = l.admin_id "
+                        + "WHERE 1 = 1");
+        appendAdminFilters(sql, search, entity);
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            bindAdminFilters(ps, search, entity);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public static List<AdminLogRow> adminActions(String search, String entity, int limit, int offset)
+            throws SQLException {
         StringBuilder sql = new StringBuilder(ADMIN_BASE);
+        appendAdminFilters(sql, search, entity);
+        sql.append(" ORDER BY l.admin_log_id DESC LIMIT ? OFFSET ?");
+
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            int i = bindAdminFilters(ps, search, entity);
+            ps.setInt(i++, limit);
+            ps.setInt(i, offset);
+            List<AdminLogRow> rows = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new AdminLogRow(
+                            rs.getInt(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+                            rs.getString(5), rs.getString(6), rs.getString(7)));
+                }
+            }
+            return rows;
+        }
+    }
+
+    private static void appendAdminFilters(StringBuilder sql, String search, String entity) {
         if (has(search)) {
             sql.append(" AND (l.action LIKE ? OR l.details LIKE ? OR u.username LIKE ?)");
         }
         if (has(entity) && !"All entities".equals(entity)) {
             sql.append(" AND l.entity_type = ?");
         }
-        sql.append(" ORDER BY l.admin_log_id DESC LIMIT ?");
+    }
 
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql.toString())) {
-            int i = 1;
-            if (has(search)) {
-                String like = "%" + search.trim() + "%";
-                ps.setString(i++, like);
-                ps.setString(i++, like);
-                ps.setString(i++, like);
-            }
-            if (has(entity) && !"All entities".equals(entity)) {
-                ps.setString(i++, entity);
-            }
-            ps.setInt(i, limit);
-            List<AdminLogRow> rows = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new AdminLogRow(
-                            rs.getInt(1), rs.getInt(2), rs.getString(3), rs.getString(4),
-                            rs.getString(5), rs.getString(6), text(rs.getTimestamp(7))));
-                }
-            }
-            return rows;
+    private static int bindAdminFilters(PreparedStatement ps, String search, String entity)
+            throws SQLException {
+        int i = 1;
+        if (has(search)) {
+            String like = "%" + search.trim() + "%";
+            ps.setString(i++, like);
+            ps.setString(i++, like);
+            ps.setString(i++, like);
         }
+        if (has(entity) && !"All entities".equals(entity)) {
+            ps.setString(i++, entity);
+        }
+        return i;
     }
 
     public static List<String> activityEvents() {
@@ -117,7 +181,7 @@ public final class LogDao {
                 "otp_failed", "login_success", "login_failed", "logout", "account_locked",
                 "account_unlocked", "remember_me_login", "session_revoked",
                 "password_reset_requested", "password_changed", "two_factor_enabled",
-                "two_factor_disabled", "profile_update", "account_deleted");
+                "two_factor_disabled", "profile_update");
     }
 
     public static List<String> adminEntities() {

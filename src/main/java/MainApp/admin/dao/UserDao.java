@@ -127,12 +127,18 @@ public final class UserDao {
      * e-mail so the real address is free for a new sign-up; show the original.
      */
     private static String displayEmail(String email) {
-        if (email == null) {
+        return originalEmail(email);
+    }
+
+    private static final java.util.regex.Pattern DELETED_EMAIL =
+            java.util.regex.Pattern.compile("^deleted\\+\\d+\\+(.*)$", java.util.regex.Pattern.DOTALL);
+
+    private static String originalEmail(String stored) {
+        if (stored == null) {
             return null;
         }
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^deleted\\+\\d+\\+(.*)$").matcher(email);
-        return matcher.matches() ? matcher.group(1) : email;
+        java.util.regex.Matcher matcher = DELETED_EMAIL.matcher(stored);
+        return matcher.matches() ? matcher.group(1) : stored;
     }
 
     public static Map<String, Integer> roleCounts() throws SQLException {
@@ -192,13 +198,84 @@ public final class UserDao {
         }
         // Logged after the delete commits: the activity log references user_tbl,
         // so writing it inside the same transaction deadlocks on the FK lock.
+        // Account removal is intentionally not written to account_activity_log.
         if (changed > 0) {
             LogDao.insert(adminId, "user_deleted", "user",
                     "Deleted user #" + userId + " (" + username + ")");
-            LogDao.insertActivity(userId, "account_deleted",
-                    "Removed by admin #" + adminId);
         }
         return changed > 0;
+    }
+
+    /**
+     * Restores a soft-deleted account: the original e-mail address comes back
+     * and the account becomes active again. Refuses when another account is
+     * already using that address.
+     */
+    public static boolean restore(int userId, int adminId, String username) throws SQLException {
+        boolean restored;
+        try (Connection c = DBUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                String storedEmail = null;
+                String currentStatus = null;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT email, user_status FROM user_tbl WHERE user_id = ? FOR UPDATE")) {
+                    ps.setInt(1, userId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            storedEmail = rs.getString(1);
+                            currentStatus = rs.getString(2);
+                        }
+                    }
+                }
+                if (!"deleted".equalsIgnoreCase(currentStatus)) {
+                    c.rollback();
+                    return false;
+                }
+                String original = originalEmail(storedEmail);
+                if (has(original)) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "SELECT 1 FROM user_tbl WHERE LOWER(email) = LOWER(?) "
+                                    + "AND user_id <> ? LIMIT 1")) {
+                        ps.setString(1, original);
+                        ps.setInt(2, userId);
+                        try (ResultSet rs = ps.executeQuery()) {
+                            if (rs.next()) {
+                                throw new SQLException("The original e-mail " + original
+                                        + " is already used by another account.");
+                            }
+                        }
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE user_tbl SET user_status = 'active', email = ?, "
+                                + "locked_until = NULL, failed_login_attempts = 0, "
+                                + "updated_at = NOW() "
+                                + "WHERE user_id = ? AND user_status = 'deleted'")) {
+                    ps.setString(1, original);
+                    ps.setInt(2, userId);
+                    restored = ps.executeUpdate() > 0;
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+        if (restored) {
+            // The restore has already committed. Only admin_log records it;
+            // restoring is intentionally not written to account_activity_log,
+            // and a logging problem must never hide a successful restore.
+            try {
+                LogDao.insert(adminId, "user_restored", "user",
+                        "Restored user #" + userId + " (" + username + ")");
+            } catch (SQLException ignored) {
+                // Keep the restored account; logging is best effort here.
+            }
+        }
+        return restored;
     }
 
     public static boolean setStatus(int userId, String status, int adminId, String username)

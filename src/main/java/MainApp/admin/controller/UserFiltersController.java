@@ -4,6 +4,8 @@ import MainApp.admin.dao.UserDao;
 import MainApp.admin.model.AssetFilterCriteria;
 import MainApp.admin.model.UserFilterCriteria;
 import MainApp.admin.util.AdminModalHost;
+import MainApp.util.Navigator;
+import MainApp.util.Toast;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
@@ -67,7 +69,7 @@ public class UserFiltersController {
         userStatusComboBox.setItems(FXCollections.observableArrayList(
                 "Any status", "Active", "Inactive", "Deleted"));
         userRoleComboBox.setItems(FXCollections.observableArrayList(
-                "All types", "Movie", "Song"));
+                "All types", "Movie", "Song", "Celebrity", "Easter Egg"));
         userStatusComboBox.setValue(initial.status());
         userRoleComboBox.setValue(initial.type());
         searchUserField.setText(initial.search());
@@ -110,6 +112,7 @@ public class UserFiltersController {
                     from, to));
         }
         AdminModalHost.hide();
+        Toast.success(Navigator.stage(), "Filters applied");
     }
 
     @FXML

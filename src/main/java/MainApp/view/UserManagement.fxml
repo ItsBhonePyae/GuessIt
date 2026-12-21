@@ -81,14 +81,20 @@
 
                 <HBox alignment="CENTER_LEFT" spacing="12.0">
                     <children>
-                        <Button fx:id="activeFilterButton" onAction="#filterActive"
-                                styleClass="filter-button-active" text="Active" />
-                        <Button fx:id="suspendFilterButton" onAction="#filterSuspended"
-                                styleClass="filter-button" text="Suspended" />
-                        <Button fx:id="banFilterButton" onAction="#filterBanned"
-                                styleClass="filter-button" text="Banned" />
-                        <Button fx:id="deletedFilterButton" onAction="#filterDeleted"
-                                styleClass="filter-button" text="Deleted" />
+                        <HBox alignment="CENTER_LEFT" spacing="5.0" styleClass="status-filter-pills">
+                            <children>
+                                <Button fx:id="allFilterButton" onAction="#filterAll"
+                                        styleClass="filter-pill" text="All" />
+                                <Button fx:id="activeFilterButton" onAction="#filterActive"
+                                        styleClass="filter-pill" text="Active" />
+                                <Button fx:id="suspendFilterButton" onAction="#filterSuspended"
+                                        styleClass="filter-pill" text="Suspended" />
+                                <Button fx:id="banFilterButton" onAction="#filterBanned"
+                                        styleClass="filter-pill" text="Banned" />
+                                <Button fx:id="deletedFilterButton" onAction="#filterDeleted"
+                                        styleClass="filter-pill" text="Deleted" />
+                            </children>
+                        </HBox>
                         <Region HBox.hgrow="ALWAYS" />
                         <Button fx:id="filterActionButton" onAction="#openFilterDialog"
                                 styleClass="filter-action-button" text="Filter" />
@@ -117,7 +123,7 @@
                                 <Button fx:id="nextPageButton" onAction="#nextPage"
                                         styleClass="page-button" />
                                 <Region HBox.hgrow="ALWAYS" />
-                                <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
+                                <Label fx:id="statusLabel" managed="false" styleClass="status" text="Loading…" visible="false" />
                             </children>
                         </HBox>
                     </children>

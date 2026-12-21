@@ -1,0 +1,173 @@
+/* Easter Egg video viewer & title reveal modal (theme tokens: -pt-*). */
+
+.easter-viewer-root {
+    -fx-background-color: transparent;
+    -fx-font-family: "Segoe UI";
+}
+
+.easter-viewer-card {
+    -fx-background-color: -pt-surface;
+    -fx-background-radius: 18;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+    -fx-padding: 18 20 20 20;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 28, 0.16, 0, 10);
+}
+
+.easter-viewer-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pt-text;
+}
+
+.easter-close-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 50%;
+    -fx-padding: 8px;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.easter-close-button:hover { -fx-background-color: -pt-surface-2; }
+.easter-close-button .ikonli-font-icon { -fx-icon-color: -pt-muted; }
+.easter-close-button:hover .ikonli-font-icon { -fx-icon-color: -pt-text; }
+
+.easter-video-frame {
+    -fx-background-color: #000000;
+    -fx-background-radius: 16;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+}
+
+.easter-video-status {
+    -fx-font-size: 14px;
+    -fx-text-fill: #E5E5E5;
+    -fx-font-weight: 600;
+}
+
+/* Simple line timeline with a circular thumb */
+.easter-timeline {
+    -fx-background-color: transparent;
+    -fx-padding: 4 0 4 0;
+    -fx-cursor: hand;
+}
+.easter-timeline:focused {
+    -fx-background-color: transparent;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.easter-timeline .track {
+    -fx-background-color: -pt-border;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2px;
+    -fx-pref-height: 4px;
+    -fx-min-height: 4px;
+    -fx-max-height: 4px;
+}
+.easter-timeline .thumb {
+    -fx-background-color: -pt-primary;
+    -fx-background-insets: 0;
+    -fx-background-radius: 999px;
+    -fx-padding: 7px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.38), 4, 0.05, 0, 1);
+}
+.easter-timeline:hover .thumb {
+    -fx-background-color: -pt-primary-hover;
+}
+
+.easter-time {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 13px;
+    -fx-text-fill: -pt-muted;
+}
+
+.easter-control-button {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 999px;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 999px;
+    -fx-border-width: 1;
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 9 16 9 13;
+    -fx-graphic-text-gap: 7;
+    -fx-cursor: hand;
+}
+.easter-control-button:hover { -fx-background-color: -pt-border; }
+.easter-control-button:hover .ikonli-font-icon { -fx-icon-color: -pt-primary; }
+.easter-control-button .ikonli-font-icon { -fx-icon-color: -pt-muted; }
+
+.easter-play-button {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 999px;
+    -fx-min-width: 52px;
+    -fx-min-height: 52px;
+    -fx-pref-width: 52px;
+    -fx-pref-height: 52px;
+    -fx-max-width: 52px;
+    -fx-max-height: 52px;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 10, 0.08, 0, 3);
+}
+.easter-play-button:hover {
+    -fx-background-color: -pt-primary-hover;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 14, 0.08, 0, 4);
+}
+.easter-play-button .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }
+
+.easter-reveal-button {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 10px;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+    -fx-padding: 10 24;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 10, 0.08, 0, 3);
+}
+.easter-reveal-button:hover { -fx-background-color: -pt-primary-hover; }
+.easter-reveal-button .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }
+
+/* Title reveal modal box */
+.easter-reveal-root {
+    -fx-background-color: transparent;
+    -fx-padding: 18;
+}
+.easter-reveal-card {
+    -fx-background-color: -pt-surface;
+    -fx-background-radius: 16;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 28 30 26 30;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 26, 0.18, 0, 10);
+}
+.easter-reveal-kicker {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pt-primary;
+}
+.easter-reveal-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pt-text;
+    -fx-text-alignment: center;
+}
+.easter-reveal-hint {
+    -fx-font-size: 13px;
+    -fx-text-fill: -pt-muted;
+}
+.easter-reveal-close {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 8px;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-weight: bold;
+    -fx-padding: 9 24;
+    -fx-cursor: hand;
+}
+.easter-reveal-close:hover { -fx-background-color: -pt-primary-hover; }

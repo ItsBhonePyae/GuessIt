@@ -74,6 +74,7 @@ final class HowToPlay {
 
     private final Parent root;
     private final MoviePlay play;
+    private final String returnPage;
     private final Popover popover = new Popover();
     private final VBox content = new VBox(10);
     private final Label stepLabel = new Label();
@@ -88,13 +89,22 @@ final class HowToPlay {
     private StackPane finalOverlay;
     private int index;
 
-    private HowToPlay(Parent root, MoviePlay play) {
+    private HowToPlay(Parent root, MoviePlay play, String returnPage) {
         this.root = root;
         this.play = play;
+        this.returnPage = returnPage == null || returnPage.isBlank() ? "movie" : returnPage;
     }
 
     /** Opens the tour on a random playable movie. */
     static void start() {
+        start("movie");
+    }
+
+    /**
+     * Opens the tour returning to {@code returnPage} when it closes. The song
+     * lobby shares the same guided tour until its own play screen exists.
+     */
+    static void start(String returnPage) {
         List<GameDao.MovieInfo> movies;
         try {
             movies = GameDao.loadPlayableMovies("movie");
@@ -133,7 +143,7 @@ final class HowToPlay {
                     HowToPlay.class.getResource("/fxml/MainApp/Play.fxml"));
             Parent root = loader.load();
             MoviePlay play = loader.getController();
-            HowToPlay tour = new HowToPlay(root, play);
+            HowToPlay tour = new HowToPlay(root, play, returnPage);
 
             play.setListener(new MoviePlay.RoundListener() {
                 @Override
@@ -144,11 +154,11 @@ final class HowToPlay {
             // roundId 0: this demo never touches the database.
             play.startRound(new MoviePlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
                     scenes, movie.hints(), wrong, suggestions, movie.title(),
-                    movie.contentId(), 300, 0));
+                    movie.contentId(), 300, 0, "movie", movie.posterFile()));
             // The tour is about the buttons, not the 3-2-1 intro.
             play.skipCountdown();
 
-            Navigator.show(root, "tutorial");
+            Navigator.show(root, "tutorial", play);
             tour.mount();
         } catch (Exception e) {
             throw new IllegalStateException("Could not open the how-to-play tour", e);
@@ -173,6 +183,9 @@ final class HowToPlay {
         popover.setAnimated(false);
         // The popover lives in its own window: carry the page's styles over.
         popover.getRoot().getStylesheets().setAll(root.getStylesheets());
+        // PopoverSkin draws its bubble with a Path (default black fill/stroke),
+        // so give the popup the active palette tokens and theme class too.
+        MainApp.util.PlayerTheme.apply(popover.getRoot());
 
         showStep(0);
     }
@@ -314,7 +327,9 @@ final class HowToPlay {
 
     private void startMatch() {
         cleanup();
-        GameHost.openSetup();
+        if ("movie".equals(returnPage)) {
+            GameHost.openSetup();
+        }
     }
 
     private void exit() {
@@ -337,6 +352,6 @@ final class HowToPlay {
         }
         play.dispose();
         Navigator.clear("tutorial");
-        Navigator.go("movie");
+        Navigator.go(returnPage);
     }
 }

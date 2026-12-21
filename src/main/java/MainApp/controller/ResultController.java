@@ -1,162 +1,280 @@
 package MainApp.controller;
 
-import MainApp.dao.GameDao;
-import MainApp.util.ModalPositioning;
-import javafx.animation.KeyFrame;
-import javafx.animation.KeyValue;
-import javafx.animation.Timeline;
+import MainApp.tmdb.PosterStore;
+import MainApp.util.PageLifecycle;
+import javafx.animation.Animation;
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.TranslateTransition;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
-/** Result page with streaks, per-round breakdown and a light confetti burst. */
-public class ResultController {
+/** Result page: match summary and the round-by-round table with poster previews. */
+public class ResultController implements PageLifecycle {
+
+    private static final double POSTER_W = 68;
+    private static final double POSTER_H = 102;
 
     @FXML private StackPane rootPane;
     @FXML private Label lblSubtitle;
-    @FXML private Label lblScore;
-    @FXML private Label lblCorrect;
-    @FXML private Label lblStreak;
-    @FXML private Label lblHints;
+    @FXML private Label lblTitleColumn;
     @FXML private VBox roundsBox;
-    @FXML private Pane confettiLayer;
-    @FXML private Label lblPerfect;
 
     private GameHost host;
-    private List<GameRoundResult> results;
+    private List<GameRoundResult> results = List.of();
     private int userId;
-    private Timeline confetti;
+    private final Map<String, Image> posterCache = new HashMap<>();
+    private final List<Animation> rowAnimations = new ArrayList<>();
+    private boolean disposed;
 
     public void init(GameHost host, List<GameRoundResult> results, int totalRounds,
                      int score, int correct, int streak, int hints, int seconds, int userId) {
+        if (disposed) {
+            return;
+        }
         this.host = host;
-        this.results = results;
+        this.results = results == null ? List.of() : List.copyOf(results);
         this.userId = userId;
 
-        lblScore.setText(String.valueOf(score));
-        lblCorrect.setText(correct + " / " + totalRounds);
-        lblStreak.setText(String.valueOf(streak));
-        lblHints.setText(String.valueOf(hints));
-        lblSubtitle.setText("Finished in " + seconds + "s · " + (score / 10) + " EXP earned");
-        boolean perfect = correct == totalRounds && results.stream().allMatch(GameRoundResult::perfect);
-        lblPerfect.setVisible(perfect);
-        if (perfect) {
-            celebrate();
-        }
+        boolean song = host != null && "song".equals(host.contentType());
+        lblTitleColumn.setText(song ? "Song" : "Movie");
+        lblSubtitle.setText(correct + " of " + totalRounds + " correct  Â·  "
+                + String.format(Locale.US, "%,d", score) + " pts  Â·  "
+                + String.format(Locale.US, "%,d", score / 10) + " EXP earned  Â·  "
+                + seconds + "s");
 
         roundsBox.getChildren().clear();
-        int index = 1;
-        for (GameRoundResult result : results) {
-            Label name = new Label(index++ + ".  " + result.movieTitle());
-            name.setMinWidth(220);
-            Label points = new Label("+" + result.points() + " pts");
-            points.setStyle("-fx-text-fill: #ffcc17;");
-            Label state = new Label(result.correct() ? "CORRECT" : (result.skipped() ? "SKIPPED" : "WRONG"));
-            state.setStyle(result.correct() ? "-fx-text-fill: #ffd75e;"
-                    : "-fx-text-fill: #e0685c;");
-            roundsBox.getChildren().add(new HBox(12, name, points, state));
-            HBox.setMargin(name, new Insets(0, 0, 0, 4));
+        stopRowAnimations();
+        int index = 0;
+        for (GameRoundResult result : this.results) {
+            GridPane row = roundRow(result);
+            roundsBox.getChildren().add(row);
+            animateRowIn(row, index++);
         }
     }
 
-    private void celebrate() {
-        confettiLayer.getChildren().clear();
-        confetti = new Timeline();
-        for (int i = 0; i < 28; i++) {
-            Region piece = new Region();
-            double size = 4 + (i % 4) * 2;
-            piece.setPrefSize(size, size * 1.6);
-            piece.setStyle("-fx-background-color: "
-                    + (i % 2 == 0 ? "#ffcc17;" : "#c0362c;"));
-            piece.setLayoutX((i * 41) % 760);
-            piece.setLayoutY(-20);
-            confettiLayer.getChildren().add(piece);
-            confetti.getKeyFrames().add(new KeyFrame(Duration.millis(1600),
-                    new KeyValue(piece.layoutYProperty(), 540)));
+    @Override
+    public void onPageHidden() {
+        stopRowAnimations();
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
         }
-        confetti.setOnFinished(e -> confettiLayer.getChildren().clear());
-        confetti.playFromStart();
+        stopRowAnimations();
+        disposed = true;
+        if (roundsBox != null) {
+            roundsBox.getChildren().clear();
+        }
+        posterCache.clear();
+        results = List.of();
+        host = null;
+    }
+
+    private void stopRowAnimations() {
+        for (Animation animation : rowAnimations) {
+            animation.stop();
+        }
+        rowAnimations.clear();
+        if (roundsBox != null) {
+            for (Node row : roundsBox.getChildren()) {
+                row.setOpacity(1);
+                row.setTranslateY(0);
+            }
+        }
+    }
+
+    private GridPane roundRow(GameRoundResult result) {
+        GridPane row = new GridPane();
+        row.getStyleClass().add("result-row");
+        row.getColumnConstraints().addAll(
+                percent(8), percent(46), percent(16), percent(15), percent(15));
+
+        Label number = new Label(String.valueOf(result.roundNumber()));
+        number.getStyleClass().add("result-number");
+
+        String title = result.movieTitle() == null || result.movieTitle().isBlank()
+                ? "Unknown" : result.movieTitle();
+        StackPane poster = posterCard(posterFileOf(result), title);
+        Label movie = new Label(title);
+        movie.getStyleClass().add("result-movie");
+        HBox movieCell = new HBox(14, poster, movie);
+        movieCell.setAlignment(Pos.CENTER_LEFT);
+
+        Label state = new Label(result.correct() ? "Correct"
+                : result.skipped() ? "Skipped" : "Missed");
+        state.getStyleClass().addAll("result-pill",
+                result.correct() ? "result-pill-win" : "result-pill-loss");
+
+        Label points = new Label(result.points() > 0
+                ? "+" + String.format(Locale.US, "%,d", result.points()) : "0");
+        points.getStyleClass().add("result-points");
+
+        Label time = new Label(formatDuration(result.timeTakenMs()));
+        time.getStyleClass().add("result-time");
+
+        row.add(number, 0, 0);
+        row.add(movieCell, 1, 0);
+        row.add(state, 2, 0);
+        row.add(points, 3, 0);
+        row.add(time, 4, 0);
+        return row;
+    }
+
+    /** Rows rise from the bottom one after another, like the history page. */
+    private void animateRowIn(Node row, int index) {
+        if (disposed) {
+            row.setOpacity(1);
+            row.setTranslateY(0);
+            return;
+        }
+        Duration delay = Duration.millis(Math.min(index, 9) * 60.0);
+        row.setOpacity(0);
+        row.setTranslateY(40);
+
+        FadeTransition fade = new FadeTransition(Duration.millis(240), row);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        fade.setDelay(delay);
+        fade.setInterpolator(Interpolator.EASE_OUT);
+
+        TranslateTransition rise = new TranslateTransition(Duration.millis(360), row);
+        rise.setFromY(40);
+        rise.setToY(0);
+        rise.setDelay(delay);
+        rise.setInterpolator(Interpolator.EASE_OUT);
+        rise.setOnFinished(event -> {
+            row.setTranslateY(0);
+            row.setOpacity(1);
+        });
+
+        rowAnimations.add(fade);
+        rowAnimations.add(rise);
+        fade.play();
+        rise.play();
+    }
+
+    private String posterFileOf(GameRoundResult result) {
+        return host == null ? null : host.posterFileFor(result.contentId());
+    }
+
+    private StackPane posterCard(String posterFile, String title) {
+        StackPane holder = new StackPane();
+        holder.getStyleClass().add("result-poster");
+        holder.setMinSize(POSTER_W, POSTER_H);
+        holder.setPrefSize(POSTER_W, POSTER_H);
+        holder.setMaxSize(POSTER_W, POSTER_H);
+        Rectangle clip = new Rectangle(POSTER_W, POSTER_H);
+        clip.setArcWidth(10);
+        clip.setArcHeight(10);
+        holder.setClip(clip);
+
+        Image image = poster(posterFile);
+        if (image != null) {
+            ImageView view = new ImageView(image);
+            view.setFitWidth(POSTER_W);
+            view.setFitHeight(POSTER_H);
+            view.setPreserveRatio(true);
+            view.setSmooth(true);
+            holder.getChildren().add(view);
+        } else {
+            Label fallback = new Label(initials(title));
+            fallback.getStyleClass().add("result-poster-letter");
+            holder.getChildren().add(fallback);
+            holder.getStyleClass().add("result-poster-empty");
+        }
+        Tooltip.install(holder, new Tooltip(title));
+        return holder;
+    }
+
+    private Image poster(String posterFile) {
+        if (posterFile == null || posterFile.isBlank()) {
+            return null;
+        }
+        if (posterCache.containsKey(posterFile)) {
+            return posterCache.get(posterFile);
+        }
+        Image image = null;
+        File file = PosterStore.localFile(posterFile);
+        if (file != null && file.isFile()) {
+            image = new Image(file.toURI().toString(),
+                    POSTER_W * 2, POSTER_H * 2, true, true, true);
+        }
+        posterCache.put(posterFile, image);
+        return image;
+    }
+
+    private static String initials(String title) {
+        if (title == null || title.isBlank()) {
+            return "?";
+        }
+        StringBuilder out = new StringBuilder();
+        for (String word : title.trim().split("\\s+")) {
+            if (out.length() == 2) {
+                break;
+            }
+            out.append(word.substring(0, 1).toUpperCase(Locale.ROOT));
+        }
+        return out.isEmpty() ? "?" : out.toString();
+    }
+
+    private static String formatDuration(Integer millis) {
+        if (millis == null || millis <= 0) {
+            return "â€”";
+        }
+        int seconds = millis / 1000;
+        return seconds >= 60
+                ? (seconds / 60) + "m " + (seconds % 60) + "s"
+                : seconds + "s";
+    }
+
+    private static ColumnConstraints percent(double width) {
+        ColumnConstraints constraints = new ColumnConstraints();
+        constraints.setPercentWidth(width);
+        return constraints;
     }
 
     @FXML
     void onDone() {
-        if (confetti != null) {
-            confetti.stop();
+        if (host != null) {
+            host.done();
         }
-        host.done();
     }
 
     @FXML
     void onPlayAgain() {
-        if (confetti != null) {
-            confetti.stop();
+        if (host != null) {
+            host.playAgain();
         }
-        host.playAgain();
     }
 
     @FXML
     void onReport() {
-        if (results == null || results.isEmpty()) {
+        if (results.isEmpty()) {
             return;
         }
-        GameRoundResult first = results.get(0);
-        ChoiceBox<String> type = new ChoiceBox<>();
-        type.getItems().setAll("Broken file", "Wrong answer", "Bad hint",
-                "Inappropriate content", "Other");
-        type.setValue("Broken file");
-        TextArea message = new TextArea();
-        message.setPromptText("What went wrong? (5+ characters)");
-        message.setPrefRowCount(4);
-        VBox box = new VBox(10, new Label("Report type"), type, new Label("Message"), message);
-        box.setPadding(new Insets(16));
-        Alert dialog = new Alert(Alert.AlertType.CONFIRMATION);
-        dialog.setHeaderText("Report a problem");
-        dialog.getDialogPane().setContent(box);
-        ModalPositioning.configureDialog(dialog, ModalPositioning.focusedOwner());
-        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
-            return;
-        }
-        String text = message.getText();
-        if (text == null || text.trim().length() < 5) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION,
-                    "Please write at least 5 characters.");
-            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-            alert.showAndWait();
-            return;
-        }
-        String key = switch (type.getValue()) {
-            case "Wrong answer" -> "wrong_answer";
-            case "Bad hint" -> "bad_hint";
-            case "Inappropriate content" -> "inappropriate";
-            case "Other" -> "other";
-            default -> "broken_file";
-        };
-        try {
-            GameDao.insertReport(userId > 0 ? userId : GameDao.currentUserId(),
-                    first.contentId(), first.sceneId(), key, text.trim());
-            Alert alert = new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!");
-            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-            alert.showAndWait();
-        } catch (Exception e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR,
-                    "Could not send report: " + e.getMessage());
-            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-            alert.showAndWait();
-        }
+        ReportDialog.show(results, userId, rootPane.getScene() == null
+                ? null : rootPane.getScene().getWindow());
     }
 }

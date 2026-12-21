@@ -9,6 +9,7 @@ import javafx.animation.Interpolator;
 import javafx.animation.PauseTransition;
 import javafx.animation.TranslateTransition;
 import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -72,12 +73,17 @@ final class LobbyHistory {
     private final VBox detailRounds;
     private final Label detailTitle;
     private final Label detailSubtitle;
+    private final String contentType;
+    private final String unknownTitle;
 
     /** One decoded image per poster file, shared by the cards and the modal. */
     private final Map<String, Image> posterCache = new HashMap<>();
     private List<MatchHistoryDao.MatchRow> matches = List.of();
     private boolean loading;
     private Task<List<MatchHistoryDao.MatchRow>> loadTask;
+    private int loadToken;
+    private boolean disposed;
+    private EventHandler<ScrollEvent> glideFilter;
     private double scrollTarget;
     private double scrollPos;
     private boolean scrollFollowing;
@@ -91,7 +97,7 @@ final class LobbyHistory {
 
     LobbyHistory(ScrollPane scroll, HBox cards, Label emptyLabel,
                  StackPane detail, VBox detailRounds, Label detailTitle,
-                 Label detailSubtitle) {
+                 Label detailSubtitle, String contentType) {
         this.scroll = scroll;
         this.cards = cards;
         this.emptyLabel = emptyLabel;
@@ -99,6 +105,9 @@ final class LobbyHistory {
         this.detailRounds = detailRounds;
         this.detailTitle = detailTitle;
         this.detailSubtitle = detailSubtitle;
+        this.contentType = contentType == null || contentType.isBlank()
+                ? "movie" : contentType.trim().toLowerCase(Locale.ROOT);
+        this.unknownTitle = "song".equals(this.contentType) ? "Unknown song" : "Unknown movie";
         installHorizontalGlide();
     }
 
@@ -125,36 +134,92 @@ final class LobbyHistory {
         detail.setManaged(false);
     }
 
+    /** Stops the rail timers and drops decoded posters while the lobby is hidden. */
+    void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        loadToken++;
+        if (loadTask != null) {
+            loadTask.cancel();
+            loadTask = null;
+        }
+        loading = false;
+        scrollFollowing = false;
+        if (scrollFollow != null) {
+            scrollFollow.stop();
+        }
+        pullSpringRunning = false;
+        if (pullSpring != null) {
+            pullSpring.stop();
+        }
+        if (pullRelease != null) {
+            pullRelease.stop();
+        }
+        rawOver = 0;
+        pull = 0;
+        pullVelocity = 0;
+        cards.setTranslateX(0);
+        closeDetail();
+        detailRounds.getChildren().clear();
+        cards.getChildren().clear();
+        matches = List.of();
+        posterCache.clear();
+    }
+
+    void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        if (glideFilter != null) {
+            scroll.removeEventFilter(ScrollEvent.SCROLL, glideFilter);
+            glideFilter = null;
+        }
+        posterCache.clear();
+    }
+
     // ------------------------------------------------------------------
     // Data
     // ------------------------------------------------------------------
 
     private void reload() {
-        if (loading) {
+        if (loading || disposed) {
             return;
         }
         loading = true;
         setEmpty("Loading matches…");
         int userId = Session.userId();
-        loadTask = new Task<>() {
+        final int token = ++loadToken;
+        Task<List<MatchHistoryDao.MatchRow>> task = new Task<>() {
             @Override
             protected List<MatchHistoryDao.MatchRow> call() throws Exception {
-                return MatchHistoryDao.recentMatches(userId, RECENT_LIMIT);
+                return MatchHistoryDao.recentMatches(userId, RECENT_LIMIT, contentType);
             }
         };
-        loadTask.setOnSucceeded(event -> {
+        loadTask = task;
+        task.setOnSucceeded(event -> {
+            if (token != loadToken || disposed) {
+                return;
+            }
             loading = false;
-            matches = loadTask.getValue() == null ? List.of() : loadTask.getValue();
+            loadTask = null;
+            matches = task.getValue() == null ? List.of() : task.getValue();
             renderCards();
         });
-        loadTask.setOnFailed(event -> {
+        task.setOnFailed(event -> {
+            if (token != loadToken || disposed) {
+                return;
+            }
             loading = false;
-            Throwable error = loadTask.getException();
+            loadTask = null;
+            Throwable error = task.getException();
             setEmpty("Could not load your matches"
                     + (error != null && error.getMessage() != null
                             ? ": " + error.getMessage() : "."));
         });
-        Thread worker = new Thread(loadTask, "guessit-match-history");
+        Thread worker = new Thread(task, "guessit-match-history");
         worker.setDaemon(true);
         worker.start();
     }
@@ -352,7 +417,7 @@ final class LobbyHistory {
             holder.getStyleClass().add("history-poster-empty");
         }
         Tooltip.install(holder, new Tooltip(title == null || title.isBlank()
-                ? "Unknown movie" : title));
+                ? unknownTitle : title));
         return holder;
     }
 
@@ -417,7 +482,7 @@ final class LobbyHistory {
 
         StackPane thumb = posterCard(round.posterFile(), round.title(), 40, 60);
         Label movie = new Label(round.title() == null || round.title().isBlank()
-                ? "Unknown movie" : round.title());
+                ? unknownTitle : round.title());
         movie.getStyleClass().add("history-detail-movie");
         HBox movieCell = new HBox(10, thumb, movie);
         movieCell.setAlignment(Pos.CENTER_LEFT);
@@ -467,7 +532,7 @@ final class LobbyHistory {
      * springs back - the same feel as the menu carousel.
      */
     private void installHorizontalGlide() {
-        scroll.addEventFilter(ScrollEvent.SCROLL, event -> {
+        glideFilter = event -> {
             // Trackpads send horizontal gestures as deltaX, wheels use deltaY.
             double delta = Math.abs(event.getDeltaX()) > Math.abs(event.getDeltaY())
                     ? event.getDeltaX() : event.getDeltaY();
@@ -499,7 +564,8 @@ final class LobbyHistory {
             }
             scrollTarget = wanted;
             startScrollFollow();
-        });
+        };
+        scroll.addEventFilter(ScrollEvent.SCROLL, glideFilter);
     }
 
     /** One shared frame loop eases hvalue toward the wheel target. */

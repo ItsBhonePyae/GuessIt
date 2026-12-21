@@ -3,8 +3,10 @@ package MainApp.admin.controller;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.animation.Transition;
+import javafx.animation.TranslateTransition;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.event.ActionEvent;
@@ -19,18 +21,24 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Popup;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
+import MainApp.controller.AvatarPicker;
 import MainApp.util.AuthLogout;
+import MainApp.util.Branding;
 import MainApp.util.Icons;
 import MainApp.util.Navigator;
+import MainApp.util.PageLifecycle;
 import MainApp.admin.dao.LogDao;
 import MainApp.admin.util.AdminModalHost;
+import MainApp.admin.util.AdminNotifications;
 import MainApp.admin.util.Animations;
 import MainApp.admin.model.AdminUser;
 import MainApp.admin.util.AdminSession;
@@ -38,6 +46,7 @@ import MainApp.admin.util.ThemeManager;
 
 import java.io.IOException;
 import java.net.URL;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -46,7 +55,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 
 /** Owns the shell: sidebar navigation, top bar, profile, notifications and logout. */
-public class AdminShellController implements Initializable {
+public class AdminShellController implements Initializable, PageLifecycle {
 
     /** Rail width when the sidebar is open and when it is collapsed to icons. */
     private static final double SIDEBAR_EXPANDED = 232;
@@ -72,6 +81,7 @@ public class AdminShellController implements Initializable {
 
     @FXML private VBox sidebar;
     @FXML private VBox brandBox;
+    @FXML private ImageView brandLogo;
     @FXML private Button sidebarToggle;
     @FXML private Button navDashboard;
     @FXML private Button navUsers;
@@ -95,13 +105,140 @@ public class AdminShellController implements Initializable {
     private final Map<String, Parent> pageCache = new HashMap<>();
     private final Map<String, AdminPage> pageControllers = new HashMap<>();
     private Transition pageTransition;
+    private Transition pageTitleTransition;
+    private Transition popoverTransition;
+    private Circle notificationDot;
     private final Popup notificationPopover = createPopover();
     private final Popup accountPopover = createPopover();
+    private boolean hiddenByNavigator;
+    private boolean disposed;
+
+    @Override
+    public void onPageShown() {
+        if (disposed) {
+            return;
+        }
+        updateNotificationDot();
+        if (!hiddenByNavigator) {
+            return;
+        }
+        hiddenByNavigator = false;
+        AdminPage current = pageControllers.get(currentPage);
+        if (current != null) {
+            safeShown(current);
+            try {
+                current.refresh();
+            } catch (RuntimeException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    @Override
+    public void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        hiddenByNavigator = true;
+        AdminPage current = pageControllers.get(currentPage);
+        if (current != null) {
+            safeHidden(current);
+        }
+        stopShellAnimations();
+        AdminModalHost.hideAll();
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        for (AdminPage page : pageControllers.values()) {
+            safeDispose(page);
+        }
+        pageControllers.clear();
+        pageCache.clear();
+        stopShellAnimations();
+        if (contentPane != null) {
+            contentPane.getChildren().clear();
+        }
+        hidePopover(notificationPopover);
+        hidePopover(accountPopover);
+        AdminModalHost.detach();
+        AdminSession.setNavigator(null);
+        AdminNotifications.reset();
+    }
+
+    private void stopShellAnimations() {
+        if (sidebarAnimation != null) {
+            sidebarAnimation.stop();
+            sidebarAnimation = null;
+            if (sidebar != null) {
+                sidebarProgress.set(sidebarCollapsed ? 1 : 0);
+                applySidebarProgress(sidebarProgress.get());
+                updateToggle(sidebarCollapsed);
+                updateNavTooltips();
+            }
+        }
+        if (pageTitleTransition != null) {
+            pageTitleTransition.stop();
+            pageTitleTransition = null;
+            if (pageTitle != null) {
+                pageTitle.setOpacity(1);
+                pageTitle.setTranslateX(0);
+            }
+        }
+        if (popoverTransition != null) {
+            popoverTransition.stop();
+            popoverTransition = null;
+        }
+        if (pageTransition != null) {
+            pageTransition.stop();
+            pageTransition = null;
+        }
+        hidePopover(notificationPopover);
+        hidePopover(accountPopover);
+    }
+
+    private static void hidePopover(Popup popup) {
+        if (popup != null) {
+            popup.hide();
+            popup.getContent().clear();
+        }
+    }
+
+    private static void safeHidden(AdminPage page) {
+        try {
+            page.onPageHidden();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void safeShown(AdminPage page) {
+        try {
+            page.onPageShown();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void safeDispose(AdminPage page) {
+        try {
+            page.dispose();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+    }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        Branding.install(brandLogo);
         AdminModalHost.attach(modalOverlay, adminContent);
         AdminSession.setNavigator(this::navigate);
+        AdminNotifications.reset();
 
         navButtons.put("dashboard", navDashboard);
         navButtons.put("users", navUsers);
@@ -111,6 +248,7 @@ public class AdminShellController implements Initializable {
         navButtons.forEach((page, button) -> registerNavEntry(button));
         registerNavEntry(logoutButton);
         applyShellIcons();
+        updateNotificationDot();
 
         if (sidebar != null) {
             // The rail may be narrower than the icon captions while they fade.
@@ -144,32 +282,53 @@ public class AdminShellController implements Initializable {
                 yield "Dashboard.fxml";
             }
         };
+        if (disposed) {
+            return;
+        }
         try {
             Parent view = pageCache.get(page);
-            if (view == null) {
+            boolean cached = view != null;
+            AdminPage adminPage;
+            if (!cached) {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/fxml/MainApp/" + file));
                 view = loader.load();
                 pageCache.put(page, view);
-                if (loader.getController() instanceof AdminPage adminPage) {
+                adminPage = loader.getController() instanceof AdminPage loaded ? loaded : null;
+                if (adminPage != null) {
                     pageControllers.put(page, adminPage);
                 }
             } else {
-                AdminPage adminPage = pageControllers.get(page);
-                if (adminPage != null) {
-                    adminPage.refresh();
-                }
+                adminPage = pageControllers.get(page);
             }
 
+            if (!page.equals(currentPage)) {
+                AdminPage leaving = pageControllers.get(currentPage);
+                if (leaving != null) {
+                    safeHidden(leaving);
+                }
+            }
             if (pageTransition != null) {
                 pageTransition.stop();
+                pageTransition = null;
             }
             contentPane.getChildren().setAll(view);
             currentPage = page;
             setActiveNav(page);
+            updateNotificationDot();
+            if (adminPage != null) {
+                safeShown(adminPage);
+                if (cached) {
+                    try {
+                        adminPage.refresh();
+                    } catch (RuntimeException e) {
+                        e.printStackTrace();
+                    }
+                }
+            }
             pageTransition = Animations.fadeInUp(view);
             if (pageTitle != null) {
-                pageTitle.setText(switch (page) {
+                setPageTitle(switch (page) {
                     case "users" -> "User Management";
                     case "assets" -> "Asset Management";
                     case "reports" -> "Report Management";
@@ -199,6 +358,7 @@ public class AdminShellController implements Initializable {
         sidebarAnimation.setOnFinished(event -> {
             if (brandBox != null) {
                 brandBox.setVisible(!collapse);
+                brandBox.setManaged(!collapse);
             }
             updateNavTooltips();
         });
@@ -213,10 +373,13 @@ public class AdminShellController implements Initializable {
         sidebar.setPrefWidth(
                 SIDEBAR_EXPANDED + (SIDEBAR_COLLAPSED - SIDEBAR_EXPANDED) * progress);
         if (brandBox != null) {
+            // Hidden nodes must also leave the layout: otherwise the brand's
+            // minimum width keeps the header wider than the collapsed rail,
+            // pushing the expand chevron to the clipped right edge.
+            boolean hidden = progress >= 0.999;
             brandBox.setOpacity(1 - progress);
-            if (progress < 0.999) {
-                brandBox.setVisible(true);
-            }
+            brandBox.setVisible(!hidden);
+            brandBox.setManaged(!hidden);
         }
         for (NavEntry entry : navEntries) {
             entry.label().setOpacity(1 - progress);
@@ -240,8 +403,41 @@ public class AdminShellController implements Initializable {
         navButtons.forEach((page, button) -> setNavIcon(button, NAV_ICONS.get(page), 17));
         setNavIcon(logoutButton, Feather.LOG_OUT, 17);
         Icons.on(notificationsButton, Feather.BELL, 16);
+        if (notificationsButton != null && notificationsButton.getGraphic() != null) {
+            Node bell = notificationsButton.getGraphic();
+            notificationDot = new Circle(4.5);
+            notificationDot.getStyleClass().add("notification-dot");
+            notificationDot.setMouseTransparent(true);
+            notificationDot.setManaged(false);
+            notificationDot.setVisible(false);
+            StackPane bellWrap = new StackPane(bell, notificationDot);
+            bellWrap.setPickOnBounds(false);
+            bellWrap.setPrefSize(20, 20);
+            bellWrap.setMinSize(20, 20);
+            bellWrap.setMaxSize(20, 20);
+            bellWrap.widthProperty().addListener((observable, before, after) -> {
+                if (notificationDot != null) {
+                    notificationDot.setLayoutX(after.doubleValue() - 2);
+                    notificationDot.setLayoutY(2);
+                }
+            });
+            StackPane.setAlignment(bell, Pos.CENTER);
+            notificationsButton.setGraphic(bellWrap);
+        }
         Icons.on(settingsButton, Feather.SETTINGS, 16);
         Icons.on(accountButton, Feather.USER, 16);
+    }
+
+    /** Shows the red dot on the bell while unread notifications exist. */
+    private void updateNotificationDot() {
+        if (notificationDot == null) {
+            return;
+        }
+        try {
+            notificationDot.setVisible(AdminNotifications.hasUnread());
+        } catch (SQLException | RuntimeException e) {
+            notificationDot.setVisible(false);
+        }
     }
 
     private static void setNavIcon(Button button, Feather feather, int size) {
@@ -305,10 +501,10 @@ public class AdminShellController implements Initializable {
             loader.<NotificationPopupController>getController().init(() -> {
                 notificationPopover.hide();
                 navigate("reports");
-            });
+            }, this::updateNotificationDot);
             ThemeManager.apply(root);
             notificationPopover.getContent().setAll(root);
-            showPopover(notificationPopover, notificationsButton, 380);
+            showPopover(notificationPopover, notificationsButton, 430);
         } catch (IOException e) {
             showError("Could not open notifications: " + e.getMessage());
         }
@@ -326,14 +522,13 @@ public class AdminShellController implements Initializable {
         }
 
         String username = admin.username() == null ? "" : admin.username();
-        Label avatarLetter = new Label(username.isBlank() ? "A"
-                : username.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
-        StackPane avatar = new StackPane(avatarLetter);
+        StackPane avatar = new StackPane();
         avatar.getStyleClass().add("admin-account-avatar");
-        avatarLetter.getStyleClass().add("admin-account-avatar-letter");
         avatar.setMinSize(48, 48);
         avatar.setPrefSize(48, 48);
         avatar.setMaxSize(48, 48);
+        AvatarPicker.fillAccountAvatar(avatar, admin.id(), username,
+                "admin-account-avatar-letter", 48);
 
         Label name = new Label(username.isBlank() ? "Admin" : username);
         name.getStyleClass().add("admin-account-name");
@@ -367,10 +562,10 @@ public class AdminShellController implements Initializable {
                     getClass().getResource("/fxml/MainApp/AdminSettingsDialog.fxml"));
             Parent root = loader.load();
             if (root instanceof javafx.scene.layout.Region region) {
-                region.setPrefSize(600, 600);
+                region.setPrefSize(600, 470);
             }
             loader.<AdminSettingsController>getController().init(
-                    contentPane.getScene(), () -> navigate(currentPage), this::logout);
+                    contentPane.getScene(), () -> navigate(currentPage));
             AdminModalHost.show(root);
             Animations.fadeInUp(root);
         } catch (IOException | RuntimeException e) {
@@ -386,6 +581,7 @@ public class AdminShellController implements Initializable {
             // Logging must never block logout.
         }
         AuthLogout.run();
+        AdminNotifications.reset();
         Navigator.clear("admin");
         Navigator.go("login");
     }
@@ -398,7 +594,7 @@ public class AdminShellController implements Initializable {
             if (root instanceof javafx.scene.layout.Region region) {
                 region.setPrefSize(width, height);
             }
-            loader.<ProfileDialogController>getController().init(this::refreshAdminLabel);
+            loader.<ProfileDialogController>getController().init(this::refreshAdminLabel, this::logout);
             AdminModalHost.show(root);
             Animations.fadeInUp(root);
         } catch (IOException | RuntimeException e) {
@@ -421,14 +617,94 @@ public class AdminShellController implements Initializable {
         return popup;
     }
 
-    private static void showPopover(Popup popup, Node anchor, double width) {
+    /** Fades and slides the top-bar page label from left to right when switching pages. */
+    private void setPageTitle(String title) {
+        if (pageTitleTransition != null) {
+            pageTitleTransition.stop();
+            pageTitleTransition = null;
+        }
+        String current = pageTitle.getText();
+        if (title.equals(current)) {
+            pageTitle.setOpacity(1);
+            pageTitle.setTranslateX(0);
+            return;
+        }
+        if (current == null || current.isBlank()) {
+            pageTitle.setText(title);
+            pageTitle.setOpacity(1);
+            pageTitle.setTranslateX(0);
+            return;
+        }
+
+        Timeline out = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(pageTitle.opacityProperty(), 1),
+                        new KeyValue(pageTitle.translateXProperty(), 0)),
+                new KeyFrame(Duration.millis(110),
+                        new KeyValue(pageTitle.opacityProperty(), 0, Interpolator.EASE_IN),
+                        new KeyValue(pageTitle.translateXProperty(), 10, Interpolator.EASE_IN)));
+        Timeline in = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(pageTitle.opacityProperty(), 0),
+                        new KeyValue(pageTitle.translateXProperty(), -10)),
+                new KeyFrame(Duration.millis(180),
+                        new KeyValue(pageTitle.opacityProperty(), 1, Interpolator.EASE_OUT),
+                        new KeyValue(pageTitle.translateXProperty(), 0, Interpolator.EASE_OUT)));
+        out.setOnFinished(event -> pageTitle.setText(title));
+        SequentialTransition transition = new SequentialTransition(out, in);
+        pageTitleTransition = transition;
+        transition.setOnFinished(event -> {
+            if (pageTitleTransition == transition) {
+                pageTitleTransition = null;
+            }
+            pageTitle.setOpacity(1);
+            pageTitle.setTranslateX(0);
+        });
+        transition.play();
+    }
+
+    private void showPopover(Popup popup, Node anchor, double width) {
         if (anchor == null || anchor.getScene() == null) {
             return;
         }
         Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
         if (bounds != null) {
+            Node content = popup.getContent().isEmpty() ? null : popup.getContent().get(0);
+            if (content != null) {
+                content.setOpacity(1);
+                content.setTranslateY(-14);
+            }
             popup.show(anchor, bounds.getMaxX() - width, bounds.getMaxY() + 8);
+            // The popup's scene root paints the admin page background as a
+            // square behind the rounded card; keep only the rounded card visible.
+            if (content != null && content.getScene() != null) {
+                content.getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
+                Node popupRoot = content.getScene().getRoot();
+                String style = popupRoot.getStyle() == null ? "" : popupRoot.getStyle();
+                if (!style.contains("-fx-background-color: transparent")) {
+                    popupRoot.setStyle(style + " -fx-background-color: transparent;");
+                }
+            }
+            if (content != null) {
+                animatePopoverIn(content);
+            }
         }
+    }
+
+    /** Drops the popover smoothly from the top without fading. */
+    private void animatePopoverIn(Node content) {
+        TranslateTransition drop = new TranslateTransition(Duration.millis(230), content);
+        drop.setFromY(-14);
+        drop.setToY(0);
+        drop.setInterpolator(Interpolator.EASE_OUT);
+        popoverTransition = drop;
+        drop.setOnFinished(event -> {
+            if (popoverTransition == drop) {
+                popoverTransition = null;
+            }
+            content.setTranslateY(0);
+        });
+        drop.play();
     }
 
     private static void showError(String message) {

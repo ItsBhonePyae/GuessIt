@@ -90,6 +90,40 @@
     -fx-background-color: -accent-hover;
 }
 
+/* Quick user-status pills, matching the Asset Library type pills */
+.status-filter-pills {
+    -fx-padding: 0 0 0 2;
+}
+.filter-pill {
+    -fx-background-color: -card;
+    -fx-background-radius: 999;
+    -fx-border-color: -line;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 13;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.filter-pill:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -line-strong;
+    -fx-text-fill: -ink;
+}
+.filter-pill-active,
+.filter-pill-active:hover {
+    -fx-background-color: -accent;
+    -fx-border-color: -accent;
+    -fx-text-fill: -on-accent;
+}
+.filter-pill-active:hover {
+    -fx-background-color: -accent-hover;
+    -fx-border-color: -accent-hover;
+}
+
 #addAdminButton {
     -fx-background-color: -success-fill;
     -fx-background-radius: 8;
@@ -343,6 +377,29 @@
     -fx-font-size: 10.5px;
     -fx-font-weight: bold;
 }
+
+.user-card-restore {
+    -fx-background-color: -accent-soft;
+    -fx-background-radius: 8;
+    -fx-border-color: -accent;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -accent-text;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 9;
+    -fx-graphic-text-gap: 4;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.user-card-restore .ikonli-font-icon { -fx-icon-color: -accent-text; }
+.user-card-restore:hover {
+    -fx-background-color: -accent;
+    -fx-border-color: -accent;
+    -fx-text-fill: -on-accent;
+}
+.user-card-restore:hover .ikonli-font-icon { -fx-icon-color: -on-accent; }
 
 .user-card-close {
     -fx-background-color: transparent;

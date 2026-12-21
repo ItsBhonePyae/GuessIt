@@ -62,15 +62,18 @@ public final class AuthDao {
                     String status = rs.getString(4);
                     if (rs.getBoolean(11)) {
                         c.commit();
+                        activity(userId, "login_failed", null, "Account locked after too many failed attempts");
                         throw new SQLTransientException(
                                 "Too many failed attempts. Try again in 15 minutes.");
                     }
                     if ("deleted".equals(status)) {
                         c.commit();
+                        activity(userId, "login_failed", null, "Account has been removed");
                         throw new SQLException("This account has been removed.");
                     }
                     if (!"active".equals(status) && !"pending".equals(status)) {
                         c.commit();
+                        activity(userId, "login_failed", null, "Account is " + status);
                         throw new SQLException("This account is not available for sign-in.");
                     }
 
@@ -89,7 +92,9 @@ public final class AuthDao {
                             update.executeUpdate();
                         }
                         c.commit();
-                        activity(userId, "login_failed", null);
+                        activity(userId, "login_failed", null, lock
+                                ? "Too many failed attempts - account locked for 15 minutes"
+                                : "Wrong password");
                         if (lock) {
                             throw new SQLTransientException(
                                     "Too many failed attempts. Try again in 15 minutes.");
@@ -354,19 +359,14 @@ public final class AuthDao {
         }
     }
 
-    public static boolean updateProfile(int userId, String username, String email,
-                                        boolean verifiedEmailChange)
-            throws SQLException {
+    /** Updates the display name only; the account e-mail address is fixed. */
+    public static boolean updateProfile(int userId, String username) throws SQLException {
         try (Connection c = Db.open();
              PreparedStatement ps = c.prepareStatement(
-                     "UPDATE user_tbl SET username = ?, email = ?, "
-                             + "email_verified_at = CASE WHEN ? THEN NOW() "
-                             + "ELSE email_verified_at END, updated_at = NOW() "
+                     "UPDATE user_tbl SET username = ?, updated_at = NOW() "
                              + "WHERE user_id = ?")) {
             ps.setString(1, username);
-            ps.setString(2, email);
-            ps.setBoolean(3, verifiedEmailChange);
-            ps.setInt(4, userId);
+            ps.setInt(2, userId);
             boolean ok = ps.executeUpdate() > 0;
             if (ok) {
                 activity(userId, "profile_update", null);
@@ -421,26 +421,30 @@ public final class AuthDao {
                   LEFT JOIN role r ON r.role_id = u.role_id
                   LEFT JOIN user_stats st ON st.user_id = u.user_id
                  WHERE s.token_hash = ? AND s.revoked_at IS NULL
+                   AND s.session_type = 'remember_me'
                    AND s.expired_at > NOW() AND u.user_status = 'active'
                    AND COALESCE(u.two_factor_enabled, 0) = 0
                  LIMIT 1
                 """;
-        try (Connection c = Db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, hash(raw));
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    revokeRawToken(raw);
-                    clearToken();
-                    return null;
+        try (Connection c = Db.open()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setString(1, hash(raw));
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        revokeRawToken(raw);
+                        clearToken();
+                        return null;
+                    }
+                    User user = userFrom(rs, true);
+                    try (PreparedStatement touch = c.prepareStatement(
+                            "UPDATE user_session SET last_used_at = NOW() WHERE token_hash = ?")) {
+                        touch.setString(1, hash(raw));
+                        touch.executeUpdate();
+                    }
+                    activity(user.id(), "remember_me_login", null);
+                    return user;
                 }
-                User user = userFrom(rs, true);
-                try (PreparedStatement touch = c.prepareStatement(
-                        "UPDATE user_session SET last_used_at = NOW() WHERE token_hash = ?")) {
-                    touch.setString(1, hash(raw));
-                    touch.executeUpdate();
-                }
-                activity(user.id(), "remember_me_login", null);
-                return user;
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Could not validate the remembered session.", e);
@@ -454,15 +458,18 @@ public final class AuthDao {
         byte[] bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        try (Connection c = Db.open();
-             PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO user_session(user_id, token_hash, device_name, "
-                             + "last_used_at, expired_at) "
-                             + "VALUES (?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY))")) {
-            ps.setInt(1, userId);
-            ps.setString(2, hash(raw));
-            ps.setString(3, deviceName());
-            ps.executeUpdate();
+        try (Connection c = Db.open()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO user_session(user_id, token_hash, device_name, "
+                            + "last_used_at, expired_at, session_type) "
+                            + "VALUES (?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL 30 DAY), "
+                            + "'remember_me')")) {
+                ps.setInt(1, userId);
+                ps.setString(2, hash(raw));
+                ps.setString(3, deviceName());
+                ps.executeUpdate();
+            }
             try {
                 PREFS.put(TOKEN_KEY, raw);
                 PREFS.flush();
@@ -554,20 +561,27 @@ public final class AuthDao {
     }
 
     public static void activity(int userId, String event, Long sessionId) {
+        activity(userId, event, sessionId, null);
+    }
+
+    /** Records an account event, optionally with the reason it failed. */
+    public static void activity(int userId, String event, Long sessionId, String failureReason) {
         String sql = """
                 INSERT INTO account_activity_log
-                    (user_id, email_attempted, event_type, session_id, device_info, created_at)
-                VALUES (?, NULL, ?, ?, ?, NOW())
+                    (user_id, email_attempted, event_type, failure_reason, session_id,
+                     device_info, created_at)
+                VALUES (?, NULL, ?, ?, ?, ?, NOW())
                 """;
         try (Connection c = Db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setString(2, event);
+            ps.setString(3, failureReason);
             if (sessionId == null) {
-                ps.setNull(3, java.sql.Types.BIGINT);
+                ps.setNull(4, java.sql.Types.BIGINT);
             } else {
-                ps.setLong(3, sessionId);
+                ps.setLong(4, sessionId);
             }
-            ps.setString(4, deviceName());
+            ps.setString(5, deviceName());
             ps.executeUpdate();
         } catch (SQLException e) {
             System.err.println("[GuessIt] could not record account activity: " + e.getMessage());

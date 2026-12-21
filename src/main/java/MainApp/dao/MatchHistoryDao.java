@@ -41,18 +41,37 @@ public final class MatchHistoryDao {
      * Two queries in total (matches + rounds), never one query per match.
      */
     public static List<MatchRow> recentMatches(int userId, int limit) throws SQLException {
+        return recentMatches(userId, limit, null);
+    }
+
+    /**
+     * Same as {@link #recentMatches(int, int)}, optionally narrowed to one
+     * content type ({@code movie} or {@code song}). A null/blank type or
+     * {@code all} keeps every mode.
+     */
+    public static List<MatchRow> recentMatches(int userId, int limit, String contentType)
+            throws SQLException {
+        boolean filterType = contentType != null && !contentType.isBlank()
+                && !"all".equalsIgnoreCase(contentType);
         String matchSql = """
                 SELECT match_id, content_type, answer_mode, game_status, total_rounds,
                        correct_rounds, total_score, started_at, ended_at
                   FROM game_match
                  WHERE user_id = ? AND ended_at IS NOT NULL AND game_status = 'completed'
+                """
+                + (filterType ? "   AND content_type = ?\n" : "")
+                + """
                  ORDER BY ended_at DESC
                  LIMIT ?
                 """;
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(matchSql)) {
-            ps.setInt(1, userId);
-            ps.setInt(2, Math.max(1, limit));
+            int param = 1;
+            ps.setInt(param++, userId);
+            if (filterType) {
+                ps.setString(param++, contentType.trim().toLowerCase(Locale.ROOT));
+            }
+            ps.setInt(param, Math.max(1, limit));
 
             List<MatchRow> matches = new ArrayList<>();
             List<Long> matchIds = new ArrayList<>();
@@ -95,6 +114,12 @@ public final class MatchHistoryDao {
                 + "FROM game_round r "
                 + "LEFT JOIN content c ON c.content_id = r.content_id "
                 + "WHERE r.match_id IN (" + placeholders + ") "
+                // One row per round: an interrupted round can have an older
+                // unfinished row next to the finished one, so prefer the row
+                // that ended (newest first as the tie-breaker).
+                + "AND r.round_id = (SELECT r2.round_id FROM game_round r2 "
+                + "WHERE r2.match_id = r.match_id AND r2.round_number = r.round_number "
+                + "ORDER BY (r2.ended_at IS NOT NULL) DESC, r2.round_id DESC LIMIT 1) "
                 + "ORDER BY r.match_id, r.round_number";
 
         Map<Long, List<RoundRow>> rounds = new HashMap<>();

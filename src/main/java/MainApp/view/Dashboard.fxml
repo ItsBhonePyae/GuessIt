@@ -37,8 +37,8 @@
             <children>
                 <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
                     <children>
-                        <Label fx:id="statDailyActive" styleClass="dashboard-stat-number" text="0" />
-                        <Label styleClass="dashboard-stat-description" text="Active Users Today" />
+                        <Label fx:id="statTotalUsers" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Total Users" />
                     </children>
                 </VBox>
                 <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
@@ -49,14 +49,14 @@
                 </VBox>
                 <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
                     <children>
-                        <Label fx:id="statActiveAssets" styleClass="dashboard-stat-number" text="0" />
-                        <Label styleClass="dashboard-stat-description" text="Active Assets" />
+                        <Label fx:id="statTotalAssets" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Total Assets" />
                     </children>
                 </VBox>
                 <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">
                     <children>
-                        <Label fx:id="statMatches" styleClass="dashboard-stat-number" text="0" />
-                        <Label styleClass="dashboard-stat-description" text="Total Matches" />
+                        <Label fx:id="statActiveAssets" styleClass="dashboard-stat-number" text="0" />
+                        <Label styleClass="dashboard-stat-description" text="Total Active Assets" />
                     </children>
                 </VBox>
                 <VBox spacing="12.0" styleClass="dashboard-stat-card" HBox.hgrow="ALWAYS">

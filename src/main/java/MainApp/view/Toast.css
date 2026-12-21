@@ -1,0 +1,65 @@
+/* Right-side action toast shared by player and admin windows. */
+
+.app-toast {
+    /* Fallbacks for player windows; PlayerTheme overrides these inline. */
+    -pt-surface: #2C2C2C;
+    -pt-border: #424242;
+    -pt-text: #E5E5E5;
+    -pt-primary: #A3E635;
+    -pt-success: #7ED957;
+    -pt-error: #F08080;
+    -fx-background-color: -pt-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 12 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 18, 0.12, 0, 6);
+}
+
+.app-toast-message {
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 12.5px;
+}
+
+.app-toast-icon {
+    -fx-icon-color: -pt-primary;
+}
+
+.app-toast-success .app-toast-icon {
+    -fx-icon-color: -pt-success;
+}
+
+.app-toast-error {
+    -fx-border-color: -pt-error;
+}
+
+.app-toast-error .app-toast-icon {
+    -fx-icon-color: -pt-error;
+}
+
+/* Admin console: follow the base and accent selected in Admin settings. */
+.app-toast.app-toast-admin {
+    -fx-background-color: -surface-alt;
+    -fx-border-color: -line-strong;
+}
+
+.app-toast.app-toast-admin .app-toast-message {
+    -fx-text-fill: -ink;
+}
+
+.app-toast.app-toast-admin .app-toast-icon {
+    -fx-icon-color: -accent-text;
+}
+
+.app-toast.app-toast-admin.app-toast-success .app-toast-icon {
+    -fx-icon-color: -success-text;
+}
+
+.app-toast.app-toast-admin.app-toast-error {
+    -fx-border-color: -danger-border;
+}
+
+.app-toast.app-toast-admin.app-toast-error .app-toast-icon {
+    -fx-icon-color: -danger;
+}

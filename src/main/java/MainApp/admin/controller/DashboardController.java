@@ -31,15 +31,16 @@ public class DashboardController implements Initializable, AdminPage {
 
     @FXML private Label welcomeLabel;
     @FXML private Button refreshButton;
-    @FXML private Label statDailyActive;
+    @FXML private Label statTotalUsers;
     @FXML private Label statActiveUsers;
+    @FXML private Label statTotalAssets;
     @FXML private Label statActiveAssets;
-    @FXML private Label statMatches;
     @FXML private Label statPendingReports;
     @FXML private Label statusLabel;
     @FXML private LineChart<String, Number> userActivityChart;
     @FXML private NumberAxis activeUsersAxis;
     @FXML private VBox topCategories;
+    private boolean disposed;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -52,17 +53,38 @@ public class DashboardController implements Initializable, AdminPage {
     }
 
     @Override
+    public void onPageHidden() {
+        if (userActivityChart != null) {
+            userActivityChart.getData().clear();
+        }
+        if (topCategories != null) {
+            topCategories.getChildren().clear();
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+    }
+
+    @Override
     public void refresh() {
+        if (disposed) {
+            return;
+        }
         try {
             DashboardStats stats = DashboardDao.stats();
             Map<LocalDate, Integer> dailyUsers =
                     DashboardDao.dailyActivePlayers(CHART_DAYS);
 
-            statDailyActive.setText(String.valueOf(
-                    dailyUsers.getOrDefault(LocalDate.now(), 0)));
+            statTotalUsers.setText(String.valueOf(stats.totalUsers()));
             statActiveUsers.setText(String.valueOf(stats.activeUsers()));
+            statTotalAssets.setText(String.valueOf(stats.assets()));
             statActiveAssets.setText(String.valueOf(stats.activeAssets()));
-            statMatches.setText(String.valueOf(stats.matches()));
             statPendingReports.setText(String.valueOf(stats.pendingReports()));
             updateActivityChart(dailyUsers);
             updateCategories(DashboardDao.topCategories(4));

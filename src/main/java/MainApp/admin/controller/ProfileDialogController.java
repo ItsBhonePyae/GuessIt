@@ -12,6 +12,8 @@ import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
 import MainApp.controller.AvatarPicker;
 import MainApp.dao.AvatarDao;
+import MainApp.util.Navigator;
+import MainApp.util.Toast;
 import javafx.scene.layout.VBox;
 
 import java.net.URL;
@@ -30,15 +32,20 @@ public class ProfileDialogController implements Initializable {
     @FXML private Label statusLabel;
     @FXML private VBox avatarHost;
     private Runnable onSaved = () -> { };
+    private Runnable onLogout = () -> { };
     private AvatarPicker avatarPicker;
     private int selectedAvatarId;
+    private int originalAvatarId;
 
-    public void init(Runnable onSaved) {
+    public void init(Runnable onSaved, Runnable onLogout) {
         this.onSaved = onSaved == null ? () -> { } : onSaved;
+        this.onLogout = onLogout == null ? () -> { } : onLogout;
     }
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        emailField.setEditable(false);
+        emailField.setFocusTraversable(false);
         AdminUser admin = AdminSession.get();
         if (admin != null) {
             adminIdLabel.setText("Admin #" + admin.id());
@@ -57,6 +64,7 @@ public class ProfileDialogController implements Initializable {
         } catch (SQLException e) {
             selectedAvatarId = 0;
         }
+        originalAvatarId = selectedAvatarId;
         avatarPicker.setSelectedId(selectedAvatarId);
         avatarPicker.setOnChange(id -> selectedAvatarId = id);
     }
@@ -64,9 +72,8 @@ public class ProfileDialogController implements Initializable {
     @FXML
     void save() {
         String username = usernameField.getText() == null ? "" : usernameField.getText().trim();
-        String email = emailField.getText() == null ? "" : emailField.getText().trim();
-        if (username.isBlank() || !email.matches("[\\w.-]+@[\\w.-]+\\.[A-Za-z]{2,}")) {
-            statusLabel.setText("Enter a username and a valid e-mail address.");
+        if (username.isBlank()) {
+            statusLabel.setText("Enter a username.");
             return;
         }
         String next = newPasswordField.getText();
@@ -76,29 +83,45 @@ public class ProfileDialogController implements Initializable {
         }
 
         try {
-            boolean changed = AdminDao.updateProfile(AdminSession.id(), username, email);
-            if (selectedAvatarId > 0) {
+            boolean changed = AdminDao.updateProfile(AdminSession.id(), username);
+            if (selectedAvatarId != originalAvatarId) {
                 AvatarDao.setUserAvatar(AdminSession.id(), selectedAvatarId);
+                originalAvatarId = selectedAvatarId;
+                changed = true;
             }
             if (next != null && !next.isBlank()) {
-                changed = AdminDao.changePassword(AdminSession.id(),
-                        oldPasswordField.getText() == null ? "" : oldPasswordField.getText(), next)
-                        && changed;
-                if (!changed) {
+                boolean passwordChanged = AdminDao.changePassword(AdminSession.id(),
+                        oldPasswordField.getText() == null ? "" : oldPasswordField.getText(), next);
+                if (!passwordChanged) {
                     statusLabel.setText("Profile saved, but password change failed — check current password.");
+                    Toast.error(statusLabel, "Could not change password");
                     return;
                 }
+                changed = true;
             }
             AdminDao.reload(AdminSession.id());
             onSaved.run();
-            statusLabel.setText(changed ? "Saved to user_tbl and admin_log." : "No changes saved.");
+            AdminModalHost.hide();
+            if (changed) {
+                Toast.success(Navigator.stage(), "Profile saved");
+            } else {
+                Toast.info(Navigator.stage(), "No changes to save");
+            }
         } catch (SQLException e) {
-            statusLabel.setText("Database error: " + e.getMessage());
+            String message = "Database error: " + e.getMessage();
+            statusLabel.setText(message);
+            Toast.error(statusLabel, "Could not save profile");
         }
     }
 
     @FXML
     void cancel() {
         AdminModalHost.hide();
+    }
+
+    @FXML
+    void logout() {
+        AdminModalHost.hide();
+        onLogout.run();
     }
 }

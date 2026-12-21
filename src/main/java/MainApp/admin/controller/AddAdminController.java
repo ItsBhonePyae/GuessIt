@@ -85,10 +85,10 @@ public class AddAdminController {
         };
         task.setOnSucceeded(event -> {
             if (task.getValue()) {
+                AdminModalHost.hide();
                 if (onCreated != null) {
                     onCreated.accept(username);
                 }
-                AdminModalHost.hide();
             } else {
                 finishWithError("The admin account could not be created.");
             }

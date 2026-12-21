@@ -1,6 +1,7 @@
 package MainApp.util;
 
 import MainApp.controller.EmailVerificationController;
+import MainApp.controller.EasterEggBadge;
 import MainApp.admin.util.ThemeManager;
 import MainApp.model.User;
 import javafx.animation.FadeTransition;
@@ -37,11 +38,14 @@ import java.util.Map;
 /** Single-stage navigator with shared auth tabs and animated page transitions. */
 public final class Navigator {
     private static final Map<String, Parent> CACHE = new HashMap<>();
+    private static final Map<String, PageLifecycle> LIFECYCLES = new HashMap<>();
     private static Stage stage;
     private static String currentKey = "";
     private static Parent currentPage;
+    private static PageLifecycle currentController;
     private static Transition pageTransition;
     private static SequentialTransition loaderTransition;
+    private static EasterEggBadge loadingEgg;
     private static AuthHost authHost;
 
     private Navigator() {
@@ -50,6 +54,8 @@ public final class Navigator {
     public static void bind(Stage value) {
         if (stage != value) {
             stopTransitions();
+            hideCurrent();
+            disposeAllCached();
             currentPage = null;
             currentKey = "";
         }
@@ -70,6 +76,7 @@ public final class Navigator {
             return;
         }
         if (!"menu".equals(page) && !"cards".equals(page) && !"movie".equals(page)
+                && !"song".equals(page)
                 && !"admin".equals(page)
                 && !"play".equals(page) && !"result".equals(page)) {
             showAuth("login");
@@ -81,6 +88,7 @@ public final class Navigator {
             case "cards" -> "MenuCards.fxml";
             case "admin" -> "AdminShell.fxml";
             case "movie" -> "MovieLobby.fxml";
+            case "song" -> "SongLobby.fxml";
             case "play" -> "Play.fxml";
             case "result" -> "Result.fxml";
             default -> throw new IllegalArgumentException("Unknown page: " + page);
@@ -98,6 +106,9 @@ public final class Navigator {
                 FXMLLoader loader = new FXMLLoader(resource);
                 root = loader.load();
                 CACHE.put(page, root);
+                if (loader.getController() instanceof PageLifecycle lifecycle) {
+                    LIFECYCLES.put(page, lifecycle);
+                }
             }
             swap(root, page);
         } catch (IOException e) {
@@ -106,12 +117,81 @@ public final class Navigator {
     }
 
     public static void show(Parent root, String key) {
+        show(root, key, null);
+    }
+
+    /** Shows a page whose controller was loaded manually (tutorial, rounds, results). */
+    public static void show(Parent root, String key, Object controller) {
+        Parent previous = CACHE.get(key);
+        PageLifecycle previousLifecycle = LIFECYCLES.remove(key);
+        if (previous != null && previous != root) {
+            if (previous == currentPage && previousLifecycle != null
+                    && previousLifecycle == currentController) {
+                hideCurrent();
+            }
+            if (previousLifecycle != null) {
+                safeDispose(previousLifecycle);
+            }
+        }
         CACHE.put(key, root);
+        if (controller instanceof PageLifecycle lifecycle) {
+            LIFECYCLES.put(key, lifecycle);
+        }
         swap(root, key);
     }
 
     public static void clear(String page) {
         CACHE.remove(page);
+        PageLifecycle lifecycle = LIFECYCLES.remove(page);
+        if (lifecycle == null) {
+            return;
+        }
+        if (lifecycle == currentController) {
+            safeHidden(lifecycle);
+            currentController = null;
+        }
+        safeDispose(lifecycle);
+    }
+
+    private static void disposeAllCached() {
+        for (PageLifecycle lifecycle : LIFECYCLES.values()) {
+            safeDispose(lifecycle);
+        }
+        LIFECYCLES.clear();
+        CACHE.clear();
+        currentController = null;
+    }
+
+    private static void hideCurrent() {
+        PageLifecycle lifecycle = currentController;
+        currentController = null;
+        if (lifecycle != null) {
+            safeHidden(lifecycle);
+        }
+    }
+
+    private static void safeHidden(PageLifecycle lifecycle) {
+        try {
+            lifecycle.onPageHidden();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void safeShown(PageLifecycle lifecycle) {
+        try {
+            lifecycle.onPageShown();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void safeDispose(PageLifecycle lifecycle) {
+        try {
+            lifecycle.dispose();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+        }
     }
 
     public static boolean showEmailVerification(User user) {
@@ -130,6 +210,7 @@ public final class Navigator {
         }
 
         stopTransitions();
+        hideCurrent();
         if (currentPage != null) {
             currentPage.setOpacity(1);
             currentPage.setTranslateY(0);
@@ -150,9 +231,18 @@ public final class Navigator {
             ThemeManager.apply(scene);
         } else {
             applyTheme(scene);
+            if (isAuth(key)) {
+                // The sign-in page keeps the plain #212121 dark look and does
+                // not follow the player's theme choice.
+                PlayerTheme.applyLogin(scene);
+            }
         }
 
         currentPage = next;
+        currentController = LIFECYCLES.get(key);
+        if (currentController != null) {
+            safeShown(currentController);
+        }
         revealPage(next);
         hideLoader(transition);
     }
@@ -193,25 +283,32 @@ public final class Navigator {
         page.setTranslateY(8);
 
         Region scrim = new Region();
-        scrim.setStyle("-fx-background-color: rgba(8,7,6,0.78);");
+        scrim.getStyleClass().add("page-loader-scrim");
 
         ProgressIndicator spinner = new ProgressIndicator();
         spinner.setPrefSize(34, 34);
         spinner.setMaxSize(34, 34);
-        spinner.setStyle("-fx-progress-color: #c6a15b;");
+        spinner.getStyleClass().add("page-loader-spinner");
 
         Label label = new Label("Loading");
-        label.setStyle("-fx-font-family: 'Segoe UI'; -fx-font-size: 12px;"
-                + " -fx-text-fill: #c5ccd4;");
+        label.getStyleClass().add("page-loader-label");
         VBox loader = new VBox(11, spinner, label);
         loader.setAlignment(Pos.CENTER);
-        loader.setPadding(new Insets(16, 22, 16, 22));
-        loader.setStyle("-fx-background-color: rgba(20,17,14,0.94);"
-                + " -fx-background-radius: 8;");
+        loader.getStyleClass().add("page-loader");
 
         StackPane loadingLayer = new StackPane(scrim, loader);
         loadingLayer.setPickOnBounds(true);
-        return new StackPane(page, loadingLayer);
+        StackPane wrapper = new StackPane(page, loadingLayer);
+
+        EasterEggBadge egg = EasterEggBadge.createForLoadingPage();
+        if (egg != null) {
+            loadingEgg = egg;
+            Node eggNode = egg.node();
+            StackPane.setAlignment(eggNode, Pos.BOTTOM_RIGHT);
+            StackPane.setMargin(eggNode, new Insets(0, 30, 26, 0));
+            wrapper.getChildren().add(eggNode);
+        }
+        return wrapper;
     }
 
     private static void revealPage(Parent page) {
@@ -246,7 +343,15 @@ public final class Navigator {
         loaderTransition.play();
     }
 
+    private static void stopLoadingEgg() {
+        if (loadingEgg != null) {
+            loadingEgg.stop();
+            loadingEgg = null;
+        }
+    }
+
     private static void stopTransitions() {
+        stopLoadingEgg();
         if (pageTransition != null) {
             pageTransition.stop();
             pageTransition = null;
@@ -261,11 +366,7 @@ public final class Navigator {
     }
 
     private static void applyTheme(Scene scene) {
-        scene.setFill(javafx.scene.paint.Color.web("#0b0e12"));
-        String url = Navigator.class.getResource("/fxml/MainApp/AppTheme.css").toExternalForm();
-        if (!scene.getStylesheets().contains(url)) {
-            scene.getStylesheets().setAll(url);
-        }
+        Theme.apply(scene);
     }
 
     private static final class AuthHost {
@@ -311,7 +412,7 @@ public final class Navigator {
             indicator.setMinHeight(46);
             indicator.setPrefHeight(46);
             indicator.setMaxHeight(46);
-            indicator.setStyle("-fx-background-color: #c6a15b; -fx-background-radius: 4;");
+            indicator.setStyle("-fx-background-color: -pt-primary; -fx-background-radius: 4;");
 
             StackPane tabTrack = new StackPane(indicator, tabs);
             tabTrack.setMinHeight(46);
@@ -399,8 +500,8 @@ public final class Navigator {
         }
 
         private void setTabStyle(boolean register) {
-            signInTab.setStyle(register ? "" : "-fx-text-fill: #1a1409;");
-            registerTab.setStyle(register ? "-fx-text-fill: #1a1409;" : "");
+            signInTab.setStyle(register ? "" : "-fx-text-fill: -pt-on-primary;");
+            registerTab.setStyle(register ? "-fx-text-fill: -pt-on-primary;" : "");
         }
 
         private void stopAnimations() {

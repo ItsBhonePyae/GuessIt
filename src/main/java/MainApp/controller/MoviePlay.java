@@ -1,16 +1,27 @@
 package MainApp.controller;
 
 import atlantafx.base.controls.Popover;
+import MainApp.util.AudioWaveform;
+import MainApp.util.PageLifecycle;
+import MainApp.util.PlayerTheme;
 import javafx.animation.*;
 import javafx.application.Platform;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
+import javafx.concurrent.Task;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
+import javafx.scene.input.KeyEvent;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.CacheHint;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.*;
 import javafx.scene.effect.GaussianBlur;
+import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelBuffer;
 import javafx.scene.image.PixelFormat;
@@ -24,6 +35,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
@@ -61,7 +73,7 @@ import java.util.Locale;
  *                                       Path.of("videos/m1_s3.mp4")));
  * </pre>
  */
-public class MoviePlay {
+public class MoviePlay implements PageLifecycle {
 
     // ------------------------------------------------------------------
     //  Game rules - change these numbers to tune the points system
@@ -72,6 +84,7 @@ public class MoviePlay {
     private static final long[] TIMELINE_STEP_MS = {3000, 5000}; // the 3s and 5s marks
     private static final int  SCENE_CHANGE_COST  = 1_500;
     private static final int  HINT_COST          = 1_500;
+    private static final int  MAX_CHOICES        = 5;   // answer buttons on the grid
     /** true: every new scene starts again at the 3s mark. false: keeps the unlocked length. */
     private static final boolean RESET_TIMELINE_ON_NEW_SCENE = true;
     private static final long SEEK_STEP_MS       = 3000;
@@ -112,7 +125,13 @@ public class MoviePlay {
             String answerTitle,
             int contentId,
             int seconds,
-            int currentStreak) {
+            int currentStreak,
+            String contentType,
+            String posterFile) {
+
+        public boolean isSong() {
+            return "song".equalsIgnoreCase(contentType);
+        }
     }
 
     /** The game flow implements this to react to what the player does. All methods are optional. */
@@ -129,14 +148,16 @@ public class MoviePlay {
     //  FXML
     // ------------------------------------------------------------------
     @FXML private BorderPane rootPane, topBar, controlsBar;
-    @FXML private VBox mediaBorder, settingsContent;
+    @FXML private VBox mediaBorder, settingsContent, qualitySection;
+    @FXML private HBox songHeaderBox;
     @FXML private Button leaveButton, moreTimelineButton, changeSceneButton, backButton, playButton,
             forwardButton, chooseAnswerButton, skipTextButton, settingsButton, hintButton,
-            submitSearchButton, nextRoundButton;
+            submitSearchButton, nextRoundButton, closeAnswerButton;
     @FXML private Label lblRound, lblGameContent, lblTimer, lblPointPerRound, lblSceneCount, lblPreviewNote,
             lblPenaltyToast, lblLimitHint, lblDuration, lbl3s, lbl5s, lblFull, lblStreak, lblHint,
             lblAnswerPrompt, lblAnswerSub, lblAnswerFeedback, lblPerfect;
     @FXML private Pane clapperBar, timelinePane, confettiLayer;
+    @FXML private javafx.scene.canvas.Canvas waveCanvas;
     @FXML private Region clapperBase, clapperShade, clapperFlash, filmTrack, filmProgress,
             seg3s, seg5s, segFull, playheadOuter, playheadInner;
     @FXML private SVGPath clapperStripes, sprocketHoles, playIcon;
@@ -171,6 +192,17 @@ public class MoviePlay {
     private int hintIndex;
     private String mode = MODE_SEARCH;
     private String answerTitle = "";
+    private boolean song;
+    private HBox songStage;
+    private ImageView albumView;
+    private RotateTransition vinylSpin;
+    private Circle songThumb;
+    private double[] wavePeaks;
+    private long waveToken;
+    private final java.util.Map<String, double[]> waveCache = new java.util.HashMap<>();
+    private java.util.function.Supplier<List<String>> choiceSource;
+    /** Multiple-choice options for this round, in the order they are shown. */
+    private final List<String> roundOptions = new ArrayList<>();
     private int sceneIndex;
     private int timelineLevel;           // 0 = 3s, 1 = 5s, 2 = full clip
     private int pointsAvailable = BASE_POINTS;
@@ -179,10 +211,14 @@ public class MoviePlay {
     private int currentStreak;
     private boolean roundLocked = true;  // true = nothing can be pressed (no round / time up / answering)
     private boolean answered;
+    private boolean answerOverlayPausedRound;
     private GameRoundResult lastResult;
     private long roundStartNanos;
     private List<String> suggestions = List.of();
     private boolean fillingFromSuggestion;
+    private final PauseTransition tmdbSearchDebounce = new PauseTransition(Duration.millis(100));
+    private int tmdbSearchToken;
+    private String tmdbSearchQuery = "";
 
     private boolean hasMedia, ended, atLimit, loop, pendingPause;
     private boolean disposed;
@@ -205,9 +241,11 @@ public class MoviePlay {
     private Timeline countdownTimeline;
     private boolean countdownActive;
     private boolean countdownHold;
+    private final List<Animation> transientAnimations = new ArrayList<>();
+    private EventHandler<KeyEvent> escapeFilter;
 
-    /** Throttled to ~4 fps to save CPU; playhead updates don't need 60 fps. */
-    private final Timeline frameLoop = new Timeline(new KeyFrame(Duration.millis(250), e -> onFrame()));
+    /** Throttled to ~30 fps so the playhead glides instead of stepping. */
+    private final Timeline frameLoop = new Timeline(new KeyFrame(Duration.millis(33), e -> onFrame()));
     { frameLoop.setCycleCount(Animation.INDEFINITE); }
 
     // ==================================================================
@@ -216,6 +254,12 @@ public class MoviePlay {
     @FXML
     private void initialize() {
         buildClapper();
+        buildSongStage();
+        songThumb = new Circle(7);
+        songThumb.getStyleClass().add("song-thumb");
+        songThumb.setVisible(false);
+        songThumb.setMouseTransparent(true);
+        timelinePane.getChildren().add(songThumb);
         buildTimelineHandlers();
         buildPlayer();
         buildSettings();
@@ -231,21 +275,33 @@ public class MoviePlay {
         lblPerfect.setVisible(false);
         lblHint.setVisible(false);
 
-        volumeSlider.valueProperty().addListener((o, a, v) -> mediaPlayer.audio().setVolume(v.intValue()));
+        volumeSlider.valueProperty().addListener((o, a, v) -> {
+            if (mediaPlayer != null) {
+                mediaPlayer.audio().setVolume(v.intValue());
+            }
+        });
         mediaPlayer.audio().setVolume((int) volumeSlider.getValue());
 
         suggestionList.setItems(FXCollections.observableArrayList());
         suggestionList.getSelectionModel().selectedItemProperty().addListener((o, old, selected) -> {
             if (selected == null || fillingFromSuggestion) return;
+            String title = titleOf(selected);
             fillingFromSuggestion = true;
-            searchField.setText(selected);
-            searchField.positionCaret(selected.length());
+            searchField.setText(title);
+            searchField.positionCaret(title.length());
             hideSuggestions();
             fillingFromSuggestion = false;
+        });
+        suggestionList.setOnMouseClicked(event -> {
+            String typed = searchField.getText();
+            if (typed != null && !typed.isBlank() && answerOverlay.isVisible()) {
+                submitAnswer(typed);
+            }
         });
         searchField.textProperty().addListener((o, old, typed) -> {
             if (!fillingFromSuggestion) updateSuggestions(typed);
         });
+        tmdbSearchDebounce.setOnFinished(event -> runTmdbSuggestions(tmdbSearchQuery));
         searchField.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case DOWN -> {
@@ -262,11 +318,7 @@ public class MoviePlay {
                 case ENTER -> {
                     String selected = suggestionList.getSelectionModel().getSelectedItem();
                     if (suggestionList.isVisible() && selected != null) {
-                        fillingFromSuggestion = true;
-                        searchField.setText(selected);
-                        searchField.positionCaret(selected.length());
-                        fillingFromSuggestion = false;
-                        hideSuggestions();
+                        chooseSuggestion(selected);
                         event.consume();
                     }
                 }
@@ -290,7 +342,24 @@ public class MoviePlay {
         layoutTimeline();
         // Don't start frameLoop until media is actually playing (saves CPU)
 
-        Platform.runLater(this::playIntro);
+        Platform.runLater(() -> {
+            if (!disposed) {
+                playIntro();
+            }
+        });
+        escapeFilter = event -> {
+            if (event.getCode() != javafx.scene.input.KeyCode.ESCAPE
+                    || !answerOverlay.isVisible()) {
+                return;
+            }
+            if (suggestionList.isVisible()) {
+                hideSuggestions();
+            } else {
+                clickCloseAnswer();
+            }
+            event.consume();
+        };
+        rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, escapeFilter);
     }
 
     private void buildClapper() {
@@ -309,8 +378,158 @@ public class MoviePlay {
         });
     }
 
-    /** Slanted clapper stripes, same pattern as the old hard-coded SVG, but for any width. */
-    private static String stripePath(double width) {
+    /**
+     * Song rounds show a spinning record next to the album cover instead of a
+     * movie frame, so this stage is built once and toggled per round.
+     */
+    private void buildSongStage() {
+        StackPane vinyl = new StackPane();
+        vinyl.setMinSize(200, 200);
+        vinyl.setPrefSize(200, 200);
+        vinyl.setMaxSize(200, 200);
+        Circle disc = new Circle(100);
+        disc.getStyleClass().add("song-vinyl-disc");
+        Circle grooveOuter = new Circle(78);
+        grooveOuter.getStyleClass().add("song-vinyl-groove");
+        Circle grooveInner = new Circle(56);
+        grooveInner.getStyleClass().add("song-vinyl-groove");
+        Circle label = new Circle(26);
+        label.getStyleClass().add("song-vinyl-label");
+        Circle hole = new Circle(4);
+        hole.getStyleClass().add("song-vinyl-hole");
+        vinyl.getChildren().addAll(disc, grooveOuter, grooveInner, label, hole);
+
+        StackPane vinylHalf = new StackPane(vinyl);
+        vinylHalf.getStyleClass().add("song-vinyl-half");
+        vinylHalf.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(vinylHalf, Priority.ALWAYS);
+
+        albumView = new ImageView();
+        albumView.setPreserveRatio(true);
+        albumView.setSmooth(true);
+        albumView.setMouseTransparent(true);
+
+        Label placeholder = new Label("\u266a");
+        placeholder.getStyleClass().add("song-album-placeholder");
+
+        StackPane albumHalf = new StackPane(placeholder, albumView);
+        albumHalf.getStyleClass().add("song-album-half");
+        albumHalf.setPadding(new Insets(26));
+        albumHalf.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(albumHalf, Priority.ALWAYS);
+        Rectangle albumClip = new Rectangle();
+        albumClip.setArcWidth(24);
+        albumClip.setArcHeight(24);
+        albumClip.widthProperty().bind(albumHalf.widthProperty());
+        albumClip.heightProperty().bind(albumHalf.heightProperty());
+        albumHalf.setClip(albumClip);
+        albumView.fitWidthProperty().bind(albumHalf.widthProperty().subtract(52));
+        albumView.fitHeightProperty().bind(albumHalf.heightProperty().subtract(52));
+
+        songStage = new HBox(10, vinylHalf, albumHalf);
+        songStage.getStyleClass().add("song-stage");
+        songStage.setAlignment(Pos.CENTER);
+        songStage.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        songStage.setVisible(false);
+        songStage.setManaged(false);
+        mediaStack.getChildren().add(0, songStage);
+
+        vinylSpin = new RotateTransition(Duration.seconds(5), vinyl);
+        vinylSpin.setByAngle(360);
+        vinylSpin.setCycleCount(Animation.INDEFINITE);
+        vinylSpin.setInterpolator(Interpolator.LINEAR);
+    }
+
+    /** Applies the movie or song chrome for the round that is about to start. */
+    private void applyContentTypeUi() {
+        lblGameContent.setText(song ? "Song Guessing" : "Movie Guessing");
+        clapperBar.setVisible(!song);
+        clapperBar.setManaged(!song);
+        songHeaderBox.setVisible(song);
+        songHeaderBox.setManaged(song);
+        changeSceneButton.setVisible(!song);
+        changeSceneButton.setManaged(!song);
+        qualitySection.setVisible(!song);
+        qualitySection.setManaged(!song);
+        lblSceneCount.setVisible(!song);
+        videoView.setVisible(!song);
+        songStage.setVisible(song);
+        songStage.setManaged(song);
+        waveCanvas.setVisible(song);
+        timelinePane.getStyleClass().remove("timeline-song");
+        if (song) {
+            timelinePane.getStyleClass().add("timeline-song");
+        }
+        searchField.setPromptText(song
+                ? "Type the song title\u2026" : "Type the movie title\u2026");
+        if (!song && vinylSpin != null) {
+            vinylSpin.stop();
+        }
+    }
+
+    /** Reads the waveform in the background so a long track never freezes the round. */
+    private void loadWaveform(Path clip) {
+        String key = clip.toAbsolutePath().toString();
+        double[] cached = waveCache.get(key);
+        if (cached != null) {
+            wavePeaks = cached;
+            layoutTimeline();
+            return;
+        }
+        long token = ++waveToken;
+        wavePeaks = null;
+        Task<double[]> task = new Task<>() {
+            @Override protected double[] call() {
+                return AudioWaveform.peaks(clip.toFile(), 240);
+            }
+        };
+        task.setOnSucceeded(event -> {
+            if (disposed || token != waveToken) return;
+            wavePeaks = task.getValue();
+            if (wavePeaks != null) {
+                waveCache.put(key, wavePeaks);
+            }
+            layoutTimeline();
+        });
+        Thread thread = new Thread(task, "audio-waveform");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Draws the audio wave inside the film track: short bars around the middle. */
+    private void drawWaveform(double width) {
+        waveCanvas.setWidth(Math.max(1, width));
+        waveCanvas.setHeight(56);
+        GraphicsContext g = waveCanvas.getGraphicsContext2D();
+        g.clearRect(0, 0, width, 56);
+        if (!song) return;
+        double left = trackLeft();
+        double track = trackWidth();
+        double centerY = 21;
+        double unlockedX = durationMs > 0 ? xAt(allowedMs()) : left;
+        boolean light = "light".equals(PlayerTheme.current().id());
+        Color bright = light ? Color.web("#111111", 0.85) : Color.web("#e0bb72", 0.85);
+        Color dim = light ? Color.web("#c7c7c7", 0.55) : Color.web("#6f6042", 0.3);
+        // Unlocked part of the line is bright, the rest stays dim.
+        g.setLineWidth(2);
+        g.setStroke(bright);
+        g.strokeLine(left, centerY, unlockedX, centerY);
+        g.setStroke(dim);
+        g.strokeLine(unlockedX, centerY, left + track, centerY);
+        if (wavePeaks == null || wavePeaks.length == 0) return;
+        int count = wavePeaks.length;
+        double step = track / count;
+        double bar = Math.max(1.5, step * 0.55);
+        for (int i = 0; i < count; i++) {
+            boolean unlocked = durationMs <= 0
+                    || (i + 0.5) / count * durationMs <= allowedMs();
+            g.setFill(unlocked ? bright : dim);
+            double height = 4 + Math.min(1, Math.max(0, wavePeaks[i])) * 22;
+            g.fillRoundRect(left + i * step, centerY - height / 2, bar, height, bar, bar);
+        }
+    }
+
+    /** Slanted clapper stripes, same pattern as the old hard-coded SVG, but for any width. */    private static String stripePath(double width) {
         StringBuilder sb = new StringBuilder();
         for (double x = -39; x < width + 54; x += 54) {
             sb.append("M ").append(x).append(" 0 L ").append(x + 28.08).append(" 0 L ")
@@ -340,12 +559,20 @@ public class MoviePlay {
                 new FxBufferFormat(), new FxRender(), true, VideoSurfaceAdapters.getVideoSurfaceAdapter()));
 
         mediaPlayer.events().addMediaPlayerEventListener(new MediaPlayerEventAdapter() {
-            @Override public void playing(MediaPlayer mp)  { Platform.runLater(() -> onPlaying()); }
-            @Override public void paused(MediaPlayer mp)   { Platform.runLater(() -> setPlayIcon(false)); }
-            @Override public void finished(MediaPlayer mp) { Platform.runLater(() -> onFinished()); }
-            @Override public void lengthChanged(MediaPlayer mp, long len) { Platform.runLater(() -> setDuration(len)); }
+            @Override public void playing(MediaPlayer mp)  { Platform.runLater(() -> { if (!disposed) onPlaying(); }); }
+            @Override public void paused(MediaPlayer mp)   { Platform.runLater(() -> {
+                if (disposed) return;
+                setPlayIcon(false);
+                if (vinylSpin != null) vinylSpin.pause();
+            }); }
+            @Override public void finished(MediaPlayer mp) { Platform.runLater(() -> { if (!disposed) onFinished(); }); }
+            @Override public void lengthChanged(MediaPlayer mp, long len) { Platform.runLater(() -> { if (!disposed) setDuration(len); }); }
             @Override public void error(MediaPlayer mp) {
-                Platform.runLater(() -> { showLoading(false); showNote("Could not play this clip"); });
+                Platform.runLater(() -> {
+                    if (disposed) return;
+                    showLoading(false);
+                    showNote("Could not play this clip");
+                });
             }
         });
     }
@@ -366,10 +593,17 @@ public class MoviePlay {
         }
 
         @Override public void allocatedBuffers(ByteBuffer[] buffers) {
+            if (disposed) {
+                return;
+            }
             pixelBuffer = new PixelBuffer<>(bufW, bufH, buffers[0], PixelFormat.getByteBgraPreInstance());
             frameImage = new WritableImage(pixelBuffer);
             WritableImage img = frameImage;
-            Platform.runLater(() -> videoView.setImage(img));
+            Platform.runLater(() -> {
+                if (!disposed && videoView != null) {
+                    videoView.setImage(img);
+                }
+            });
         }
     }
 
@@ -380,7 +614,11 @@ public class MoviePlay {
             if (pb != null) {
                 // Only update buffer if the ImageView is actually showing
                 if (videoView.getOpacity() > 0) {
-                    Platform.runLater(() -> pb.updateBuffer(b -> null));
+                    Platform.runLater(() -> {
+                        if (!disposed) {
+                            pb.updateBuffer(b -> null);
+                        }
+                    });
                 }
             }
         }
@@ -399,7 +637,7 @@ public class MoviePlay {
             if (now == null) { old.setSelected(true); return; }   // always keep one selected
             String t = ((ToggleButton) now).getText().replace("x", "");
             speed = Float.parseFloat(t);
-            if (hasMedia) mediaPlayer.controls().setRate(speed);
+            if (hasMedia && mediaPlayer != null) mediaPlayer.controls().setRate(speed);
         });
 
         qualityGroup.selectedToggleProperty().addListener((o, old, now) -> {
@@ -407,7 +645,7 @@ public class MoviePlay {
             Quality q = Quality.fromLabel(((ToggleButton) now).getText());
             if (q == quality) return;
             quality = q;
-            if (hasMedia) {                       // format is picked when playback starts -> restart at same spot
+            if (hasMedia && mediaPlayer != null) { // format is picked when playback starts -> restart at same spot
                 pendingPause = !mediaPlayer.status().isPlaying();
                 showLoading(true);
                 restartAt(currentMs);
@@ -418,11 +656,18 @@ public class MoviePlay {
     @FXML
     private void clickSettings() {
         if (settingsPopover == null) {
-            settingsContent.getStylesheets().setAll(rootPane.getStylesheets());
+            Parent pageRoot = rootPane.getScene() == null ? rootPane : rootPane.getScene().getRoot();
             settingsPopover = new Popover(settingsContent);
+            settingsPopover.getStyleClass().add("settings-popover");
             settingsPopover.setArrowLocation(Popover.ArrowLocation.BOTTOM_CENTER);
             settingsPopover.setHeaderAlwaysVisible(false);
             settingsPopover.setDetachable(false);
+            // The popover is its own window: it needs the page stylesheet on
+            // its root (the bubble Path is a sibling of the content, not a
+            // child of it), plus the active palette tokens. Otherwise the
+            // default black border shows around the rounded card.
+            settingsPopover.getRoot().getStylesheets().setAll(pageRoot.getStylesheets());
+            PlayerTheme.apply(settingsPopover.getRoot());
         }
         if (settingsPopover.isShowing()) settingsPopover.hide();
         else settingsPopover.show(settingsButton);
@@ -432,6 +677,11 @@ public class MoviePlay {
     //  Round / scene flow  (public API)
     // ------------------------------------------------------------------
     public void setListener(RoundListener l) { this.listener = (l == null) ? new RoundListener() {} : l; }
+
+    /** Supplies extra multiple-choice titles; used only to fill empty slots. */
+    public void setChoiceSource(java.util.function.Supplier<List<String>> source) {
+        choiceSource = source;
+    }
 
     public int getPointsAvailable() { return pointsAvailable; }
     public int getSceneNumber()     { return sceneIndex + 1; }
@@ -445,6 +695,8 @@ public class MoviePlay {
         mode = MODE_CHOICE.equals(cfg.mode()) ? MODE_CHOICE : MODE_SEARCH;
         answerTitle = cfg.answerTitle() == null ? "" : cfg.answerTitle();
         suggestions = cfg.suggestions() == null ? List.of() : List.copyOf(cfg.suggestions());
+        song = cfg.isSong();
+        applyContentTypeUi();
         currentStreak = cfg.currentStreak();
         secondsPerRound = cfg.seconds() > 0 ? cfg.seconds() : DEFAULT_ROUND_SECONDS;
         secondsLeft = secondsPerRound;
@@ -452,6 +704,7 @@ public class MoviePlay {
         pointsAvailable = BASE_POINTS;
         roundLocked = scenes.isEmpty();
         answered = false;
+        answerOverlayPausedRound = false;
         lastResult = null;
         roundStartNanos = System.nanoTime();
 
@@ -470,7 +723,9 @@ public class MoviePlay {
         updateHintButton();
         nextRoundButton.setText(cfg.roundNumber() >= cfg.totalRounds() ? "See results" : "Next round");
 
-        playClap();
+        if (!song) {
+            playClap();
+        }
         if (scenes.isEmpty()) {
             hasMedia = false;
             showNote("The video clips are being cut by the group members");
@@ -498,7 +753,8 @@ public class MoviePlay {
         List<SceneEntry> entries = new ArrayList<>();
         for (Path path : sceneClips) entries.add(new SceneEntry(0, path));
         startRound(new RoundConfig(0, round, totalRounds, MODE_SEARCH, entries,
-                List.of(), List.of(), List.of(), "", 0, DEFAULT_ROUND_SECONDS, 0));
+                List.of(), List.of(), List.of(), "", 0, DEFAULT_ROUND_SECONDS, 0,
+                "movie", null));
     }
 
     /** Freezes the video + timer (e.g. while the answer picker is open). */
@@ -525,26 +781,109 @@ public class MoviePlay {
 
     /** Pauses playback without locking the round (used by the how-to-play tour). */
     public void pauseVideo() {
-        if (hasMedia && mediaPlayer.status().isPlaying()) {
+        if (disposed) return;
+        if (hasMedia && mediaPlayer != null && mediaPlayer.status().isPlaying()) {
             mediaPlayer.controls().setPause(true);
         }
         frameLoop.stop();
     }
 
-    /** Release VLC. Call this when the screen is closed. */
+    @Override
+    public void onPageHidden() {
+        dispose();
+    }
+
+    @Override
     public void dispose() {
         if (disposed) return;
         disposed = true;
+        waveToken++;
+        tmdbSearchToken++;
+        if (escapeFilter != null && rootPane != null) {
+            rootPane.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, escapeFilter);
+            escapeFilter = null;
+        }
         frameLoop.stop();
         if (roundTimer != null) roundTimer.stop();
         if (countdownTimeline != null) countdownTimeline.stop();
-        if (settingsPopover != null) settingsPopover.hide();
-        // Release pixel buffer to free RAM
+        if (pointsTween != null) pointsTween.stop();
+        if (vinylSpin != null) vinylSpin.stop();
+        if (ringSpin != null) ringSpin.stop();
+        if (toastAnim != null) toastAnim.stop();
+        tmdbSearchDebounce.stop();
+        for (Animation animation : transientAnimations) {
+            animation.stop();
+        }
+        transientAnimations.clear();
+        if (settingsPopover != null) {
+            settingsPopover.hide();
+            settingsPopover = null;
+        }
+        if (suggestionList != null) {
+            hideSuggestions();
+            suggestionList.getItems().clear();
+        }
+        if (rootPane != null) {
+            rootPane.setEffect(null);
+            rootPane.setCache(false);
+            rootPane.setCacheHint(CacheHint.DEFAULT);
+        }
+        if (countdownOverlay != null) {
+            countdownOverlay.setVisible(false);
+            countdownOverlay.setManaged(false);
+        }
+        if (loadingBox != null) {
+            loadingBox.setVisible(false);
+        }
+        if (videoView != null) {
+            videoView.setImage(null);
+            videoView.setOpacity(0);
+        }
+        waveCache.clear();
+        wavePeaks = null;
+        suggestions = List.of();
+        roundOptions.clear();
+        hints = List.of();
+        scenes = List.of();
+        config = null;
+        choiceSource = null;
+        listener = new RoundListener() {};
+        // Release the pixel buffer and callback image to free RAM.
         pixelBuffer = null;
         frameImage = null;
         EmbeddedMediaPlayer mp = mediaPlayer;
         MediaPlayerFactory f = factory;
-        new Thread(() -> { mp.controls().stop(); mp.release(); f.release(); }, "vlc-release").start();
+        mediaPlayer = null;
+        factory = null;
+        hasMedia = false;
+        if (mp != null || f != null) {
+            Thread release = new Thread(() -> {
+                try {
+                    if (mp != null) {
+                        mp.controls().stop();
+                        mp.release();
+                    }
+                } catch (Throwable ignored) {
+                    // VLC may already be shutting down.
+                }
+                try {
+                    if (f != null) {
+                        f.release();
+                    }
+                } catch (Throwable ignored) {
+                    // Best effort.
+                }
+            }, "vlc-release");
+            release.setDaemon(true);
+            release.start();
+        }
+    }
+
+    private <T extends Animation> T track(T animation) {
+        if (animation != null) {
+            transientAnimations.add(animation);
+        }
+        return animation;
     }
 
     private void loadScene(int index) {
@@ -554,8 +893,12 @@ public class MoviePlay {
         ended = false; atLimit = false;
         Path clip = scenes.get(index).path();
 
-        lblSceneCount.setText("SCENE " + (index + 1) + " OF " + scenes.size());
-        popNode(lblSceneCount);
+        if (!song) {
+            lblSceneCount.setText("SCENE " + (index + 1) + " OF " + scenes.size());
+            popNode(lblSceneCount);
+        } else {
+            loadWaveform(clip);
+        }
         hideLimitHint();
         videoView.setOpacity(0);
         layoutTimeline();
@@ -588,6 +931,7 @@ public class MoviePlay {
 
     /** Shows the countdown while the clip is loaded (and held) underneath. */
     private void startCountdown() {
+        if (disposed) return;
         countdownActive = true;
         roundLocked = true;
         refreshButtons();
@@ -625,7 +969,7 @@ public class MoviePlay {
         fade.setToValue(0);
         fade.setDelay(Duration.millis(480));
 
-        new ParallelTransition(pop, fade).play();
+        track(new ParallelTransition(pop, fade)).play();
     }
 
     /** Lifts the blur, starts the clock and lets the held clip play. */
@@ -655,8 +999,13 @@ public class MoviePlay {
     //  Player events
     // ------------------------------------------------------------------
     private void onPlaying() {
+        if (disposed || mediaPlayer == null) return;
         showLoading(false);
-        if (videoView.getOpacity() < 1) fadeTo(videoView, 1, 350, null);
+        if (song) {
+            if (vinylSpin != null) vinylSpin.play();
+        } else if (videoView.getOpacity() < 1) {
+            fadeTo(videoView, 1, 350, null);
+        }
         mediaPlayer.controls().setRate(speed);
         setPlayIcon(true);
         frameLoop.play(); // Start frame updates only when playing
@@ -667,6 +1016,7 @@ public class MoviePlay {
     }
 
     private void onFinished() {
+        if (disposed || mediaPlayer == null) return;
         ended = true;
         currentMs = durationMs;
         updatePlayhead(durationMs);
@@ -676,7 +1026,7 @@ public class MoviePlay {
     }
 
     private void setDuration(long len) {
-        if (len <= 0 || len == durationMs) return;
+        if (disposed || len <= 0 || len == durationMs) return;
         durationMs = len;
         layoutTimeline();
         refreshButtons();
@@ -684,7 +1034,7 @@ public class MoviePlay {
 
     /** Runs ~4x/sec: playhead, time label and the "clip is locked" limit. */
     private void onFrame() {
-        if (!hasMedia) return;
+        if (disposed || !hasMedia || mediaPlayer == null) return;
         // Skip expensive VLC status calls when paused or ended
         if (ended) return;
         boolean playing = mediaPlayer.status().isPlaying();
@@ -758,6 +1108,23 @@ public class MoviePlay {
         playheadInner.setVisible(known);
         playheadOuter.setVisible(known);
         filmProgress.setVisible(known);
+        drawWaveform(w);
+        if (song) {
+            // The song timeline is the line, the wave and the round thumb; the
+            // 3s/5s markers stay visible above it.
+            filmTrack.setVisible(false);
+            sprocketHoles.setVisible(false);
+            seg3s.setVisible(false);
+            seg5s.setVisible(false);
+            segFull.setVisible(false);
+            lblFull.setVisible(false);
+            filmProgress.setVisible(false);
+            playheadOuter.setVisible(false);
+            playheadInner.setVisible(false);
+        }
+        if (songThumb != null) {
+            songThumb.setVisible(song && known);
+        }
     }
 
     private static void place(Region r, double x1, double x2) {
@@ -778,6 +1145,10 @@ public class MoviePlay {
         playheadInner.setLayoutX(x - 2);
         filmProgress.setLayoutX(trackLeft());
         filmProgress.setPrefWidth(Math.max(0, x - trackLeft()));
+        if (songThumb != null) {
+            songThumb.setCenterX(x);
+            songThumb.setCenterY(21);
+        }
     }
 
     private void refreshTimelineStyles() {
@@ -863,7 +1234,7 @@ public class MoviePlay {
 
     @FXML
     private void clickChangeScene() {
-        if (roundLocked || sceneIndex >= scenes.size() - 1) return;
+        if (song || roundLocked || sceneIndex >= scenes.size() - 1) return;
         applyPenalty(SCENE_CHANGE_COST);
         loadScene(sceneIndex + 1);
     }
@@ -873,7 +1244,19 @@ public class MoviePlay {
         if (roundLocked || answered) return;
         listener.onChooseAnswer(pointsAvailable, sceneIndex + 1, secondsLeft);
         pauseRound();
+        answerOverlayPausedRound = true;
         openAnswerOverlay();
+    }
+
+    /** Closes the answer card without answering and lets the round continue. */
+    @FXML
+    private void clickCloseAnswer() {
+        if (answered) return;
+        hideAnswerOverlay();
+        if (answerOverlayPausedRound) {
+            answerOverlayPausedRound = false;
+            resumeRound();
+        }
     }
 
     @FXML
@@ -936,6 +1319,11 @@ public class MoviePlay {
     // ------------------------------------------------------------------
     private void openAnswerOverlay() {
         boolean mc = MODE_CHOICE.equals(mode);
+        if (mc && choiceSource != null) {
+            // Only fill empty slots with same-genre titles that arrived since the
+            // round began; the existing buttons stay exactly where they are.
+            topUpChoices(choiceSource.get());
+        }
         choiceGrid.setVisible(mc);
         choiceGrid.setManaged(mc);
         searchBox.setVisible(!mc);
@@ -947,10 +1335,11 @@ public class MoviePlay {
         }
         searchField.setDisable(false);
         submitSearchButton.setDisable(false);
+        closeAnswerButton.setDisable(false);
 
         lblAnswerFeedback.setText("");
         lblAnswerFeedback.getStyleClass().removeAll("feedback-good", "feedback-bad");
-        lblAnswerPrompt.setText("Which movie is this?");
+        lblAnswerPrompt.setText(song ? "Which song is this?" : "Which movie is this?");
         lblAnswerSub.setText(mc ? "Pick one answer" : "Type the title and press Enter");
         nextRoundButton.setVisible(false);
         nextRoundButton.setManaged(false);
@@ -961,7 +1350,11 @@ public class MoviePlay {
         fadeTo(answerOverlay, 1, 160, null);
         if (!mc) {
             searchField.clear();
-            Platform.runLater(searchField::requestFocus);
+            Platform.runLater(() -> {
+                if (!disposed) {
+                    searchField.requestFocus();
+                }
+            });
         }
     }
 
@@ -973,10 +1366,22 @@ public class MoviePlay {
 
     /** Live autocomplete for the typed-answer mode. */
     private void updateSuggestions(String typed) {
-        if (typed == null || typed.isBlank() || suggestions.isEmpty()) {
+        if (typed == null || typed.isBlank()) {
             hideSuggestions();
             return;
         }
+        List<String> local = localMatches(typed);
+        if (!local.isEmpty()) {
+            showSuggestionItems(local);
+        } else {
+            clearSuggestionView();
+        }
+        scheduleTmdbSuggestions(typed);
+    }
+
+    /** Instant matches from the round's catalogue, shown until TMDB answers. */
+    private List<String> localMatches(String typed) {
+        if (suggestions.isEmpty()) return List.of();
         String query = searchKey(typed);
         List<String> starts = new ArrayList<>();
         List<String> contains = new ArrayList<>();
@@ -988,10 +1393,86 @@ public class MoviePlay {
         List<String> matches = new ArrayList<>(starts);
         matches.addAll(contains);
         if (matches.size() > 6) matches = new ArrayList<>(matches.subList(0, 6));
-        if (matches.isEmpty()) {
-            hideSuggestions();
+        return matches;
+    }
+
+    /** Live TMDB (movies) or Genius (songs) search: suggestions show only the title. */
+    private void scheduleTmdbSuggestions(String typed) {
+        boolean ready = song
+                ? MainApp.genius.GeniusConfig.configured()
+                : MainApp.tmdb.TmdbClient.configured();
+        if (!ready) {
             return;
         }
+        tmdbSearchQuery = typed.trim();
+        tmdbSearchToken++;
+        tmdbSearchDebounce.playFromStart();
+    }
+
+    /** A chosen search result becomes the guess and is judged right away. */
+    private void chooseSuggestion(String suggestion) {
+        String title = titleOf(suggestion);
+        fillingFromSuggestion = true;
+        searchField.setText(title);
+        searchField.positionCaret(title.length());
+        hideSuggestions();
+        fillingFromSuggestion = false;
+        submitAnswer(title);
+    }
+
+    /** "Title · Artist" rows submit only the title. */
+    private static String titleOf(String suggestion) {
+        if (suggestion == null) return "";
+        int separator = suggestion.indexOf(" \u00b7 ");
+        return separator > 0 ? suggestion.substring(0, separator) : suggestion;
+    }
+
+    private void runTmdbSuggestions(String query) {
+        if (query == null || query.isBlank() || !answerOverlay.isVisible()) return;
+        int token = tmdbSearchToken;
+        if (lblAnswerSub != null) {
+            lblAnswerSub.setText(song ? "Searching Genius\u2026" : "Searching TMDB\u2026");
+        }
+        Task<List<String>> task = new Task<>() {
+            @Override protected List<String> call() throws Exception {
+                if (song) {
+                    return MainApp.genius.GeniusClient.search(query).stream()
+                            .filter(track -> track.title() != null && !track.title().isBlank())
+                            .map(track -> track.artist() == null || track.artist().isBlank()
+                                    ? track.title()
+                                    : track.title() + " \u00b7 " + track.artist())
+                            .distinct()
+                            .limit(6)
+                            .toList();
+                }
+                return MainApp.tmdb.TmdbClient.search(query).stream()
+                        .map(MainApp.tmdb.TmdbMovie::title)
+                        .filter(title -> title != null && !title.isBlank())
+                        .distinct()
+                        .limit(6)
+                        .toList();
+            }
+        };
+        task.setOnSucceeded(event -> {
+            if (disposed || token != tmdbSearchToken || !answerOverlay.isVisible()) return;
+            if (lblAnswerSub != null) {
+                lblAnswerSub.setText("Type the title and press Enter");
+            }
+            List<String> titles = task.getValue();
+            if (titles.isEmpty()) return;
+            showSuggestionItems(titles);
+        });
+        task.setOnFailed(event -> {
+            if (!disposed && token == tmdbSearchToken && lblAnswerSub != null) {
+                lblAnswerSub.setText("Type the title and press Enter");
+            }
+        });
+        Thread thread = new Thread(task, "tmdb-title-suggest");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void showSuggestionItems(List<String> matches) {
         suggestionList.setItems(FXCollections.observableArrayList(matches));
         suggestionList.setVisible(true);
         suggestionList.setManaged(true);
@@ -1000,6 +1481,13 @@ public class MoviePlay {
     }
 
     private void hideSuggestions() {
+        if (suggestionList == null) return;
+        tmdbSearchDebounce.stop();
+        tmdbSearchToken++;
+        clearSuggestionView();
+    }
+
+    private void clearSuggestionView() {
         if (suggestionList == null) return;
         suggestionList.setVisible(false);
         suggestionList.setManaged(false);
@@ -1010,25 +1498,63 @@ public class MoviePlay {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).trim();
     }
 
+    /**
+     * Builds the round's answer buttons once. The grid keeps this order for the
+     * whole round, so closing and reopening the picker never moves the answers.
+     */
     private void buildChoices(List<String> choices) {
-        choiceGrid.getChildren().clear();
-        List<String> options = new ArrayList<>();
+        roundOptions.clear();
         if (choices != null) {
             for (String choice : choices) {
                 if (choice != null && !choice.isBlank()
                         && !normalize(choice).equals(normalize(answerTitle))
-                        && !options.contains(choice)) {
-                    options.add(choice);
+                        && !containsOption(choice)) {
+                    roundOptions.add(choice);
                 }
             }
         }
-        Collections.shuffle(options);
-        while (options.size() > 3) options.remove(options.size() - 1);
-        if (!answerTitle.isBlank()) options.add(answerTitle);
-        Collections.shuffle(options);
+        while (roundOptions.size() > MAX_CHOICES) {
+            roundOptions.remove(roundOptions.size() - 1);
+        }
+        if (!answerTitle.isBlank() && !containsOption(answerTitle)) {
+            roundOptions.add(answerTitle);
+        }
+        Collections.shuffle(roundOptions);
+        renderChoices();
+    }
 
+    /**
+     * Fills slots that are still empty with newly arrived titles. Existing
+     * options keep their position; nothing is ever re-shuffled mid-round.
+     */
+    private void topUpChoices(List<String> extra) {
+        if (extra == null || roundOptions.size() >= MAX_CHOICES) return;
+        boolean added = false;
+        for (String title : extra) {
+            if (roundOptions.size() >= MAX_CHOICES) break;
+            if (title == null || title.isBlank()
+                    || normalize(title).equals(normalize(answerTitle))
+                    || containsOption(title)) {
+                continue;
+            }
+            roundOptions.add(title);
+            added = true;
+        }
+        if (added) renderChoices();
+    }
+
+    private boolean containsOption(String title) {
+        String key = normalize(title);
+        for (String option : roundOptions) {
+            if (normalize(option).equals(key)) return true;
+        }
+        return false;
+    }
+
+    private void renderChoices() {
+        choiceGrid.getChildren().clear();
         int index = 0;
-        for (String option : options) {
+        for (String option : roundOptions) {
             Button button = new Button(option);
             button.setMaxWidth(Double.MAX_VALUE);
             button.getStyleClass().add("answer-choice");
@@ -1091,19 +1617,20 @@ public class MoviePlay {
     private void showFeedback(boolean correct, boolean skipped, boolean timedOut,
                               String guessText, int points) {
         lblAnswerFeedback.getStyleClass().removeAll("feedback-good", "feedback-bad");
+        String answerWord = song ? "song" : "movie";
         if (correct) {
             String text = "Correct!  +" + String.format(Locale.US, "%,d", points) + " points";
-            if (points >= BASE_POINTS) text += "   —   PERFECT ROUND!";
+            if (points >= BASE_POINTS) text += "   -   PERFECT ROUND!";
             lblAnswerFeedback.setText(text);
             lblAnswerFeedback.getStyleClass().add("feedback-good");
         } else if (timedOut) {
-            lblAnswerFeedback.setText("Time's up!  The movie was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Time's up!  The " + answerWord + " was \"" + answerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else if (skipped) {
-            lblAnswerFeedback.setText("Skipped.  The movie was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Skipped.  The " + answerWord + " was \"" + answerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else {
-            lblAnswerFeedback.setText("Not quite.  The movie was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Not quite.  The " + answerWord + " was \"" + answerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         }
 
@@ -1118,6 +1645,7 @@ public class MoviePlay {
         }
         searchField.setDisable(true);
         submitSearchButton.setDisable(true);
+        closeAnswerButton.setDisable(true);
         hideSuggestions();
         nextRoundButton.setVisible(true);
         nextRoundButton.setManaged(true);
@@ -1138,6 +1666,9 @@ public class MoviePlay {
     private static String normalize(String value) {
         if (value == null) return "";
         String text = value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\([^)]*\\)", " ")
+                .replaceAll("\\[[^]]*]", " ")
+                .replaceAll("\\b(feat|ft|featuring)\\b.*$", " ")
                 .replaceAll("[^a-z0-9 ]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
@@ -1157,16 +1688,21 @@ public class MoviePlay {
         scale.setInterpolator(Interpolator.EASE_OUT);
         FadeTransition fade = new FadeTransition(Duration.millis(260), lblPerfect);
         fade.setToValue(1);
-        new ParallelTransition(scale, fade).play();
+        track(new ParallelTransition(scale, fade)).play();
 
-        Platform.runLater(() -> Confetti.play(confettiLayer, 110));
+        Platform.runLater(() -> {
+            if (!disposed) {
+                Confetti.play(confettiLayer, 110);
+            }
+        });
 
         PauseTransition hide = new PauseTransition(Duration.seconds(3.4));
+        track(hide);
         hide.setOnFinished(e -> {
             FadeTransition out = new FadeTransition(Duration.millis(300), lblPerfect);
             out.setToValue(0);
             out.setOnFinished(x -> lblPerfect.setVisible(false));
-            out.play();
+            track(out).play();
         });
         hide.play();
     }
@@ -1208,7 +1744,7 @@ public class MoviePlay {
             lblPointPerRound.getStyleClass().add("points-hit");
             PauseTransition p = new PauseTransition(Duration.millis(700));
             p.setOnFinished(e -> lblPointPerRound.getStyleClass().remove("points-hit"));
-            p.play();
+            track(p).play();
             pulse(lblPointPerRound, 1.15);
         }
     }
@@ -1255,6 +1791,7 @@ public class MoviePlay {
     //  Animations
     // ------------------------------------------------------------------
     private void playIntro() {
+        if (disposed) return;
         slideFadeIn(topBar, -20, 0);
         slideFadeIn(clapperBar, -10, 120);
         slideFadeIn(mediaBorder, 24, 220);
@@ -1272,7 +1809,7 @@ public class MoviePlay {
                 new KeyFrame(Duration.millis(270), new KeyValue(clapperStripes.translateYProperty(), 0)),
                 new KeyFrame(Duration.millis(140), new KeyValue(clapperFlash.opacityProperty(), 0.55)),
                 new KeyFrame(Duration.millis(420), new KeyValue(clapperFlash.opacityProperty(), 0)));
-        clap.play();
+        track(clap).play();
     }
 
     private void slideFadeIn(Node n, double fromY, double delayMs) {
@@ -1285,7 +1822,7 @@ public class MoviePlay {
         t.setInterpolator(Interpolator.EASE_OUT);
         ParallelTransition p = new ParallelTransition(f, t);
         p.setDelay(Duration.millis(delayMs));
-        p.play();
+        track(p).play();
     }
 
     private void popNode(Node n) {
@@ -1294,14 +1831,14 @@ public class MoviePlay {
         s.setToX(1); s.setToY(1); s.setInterpolator(Interpolator.EASE_OUT);
         FadeTransition f = new FadeTransition(Duration.millis(200), n);
         f.setToValue(1);
-        new ParallelTransition(s, f).play();
+        track(new ParallelTransition(s, f)).play();
     }
 
     private void swapText(Label l, String text) {
         FadeTransition out = new FadeTransition(Duration.millis(120), l);
         out.setToValue(0);
         out.setOnFinished(e -> { l.setText(text); popNode(l); });
-        out.play();
+        track(out).play();
     }
 
     private void pulse(Node n, double peak) {
@@ -1309,7 +1846,7 @@ public class MoviePlay {
         s.setToX(peak); s.setToY(peak);
         s.setAutoReverse(true);
         s.setCycleCount(2);
-        s.play();
+        track(s).play();
     }
 
     private void shake(Node n) {
@@ -1320,21 +1857,21 @@ public class MoviePlay {
                 new KeyFrame(Duration.millis(150), new KeyValue(n.translateXProperty(), -5)),
                 new KeyFrame(Duration.millis(200), new KeyValue(n.translateXProperty(), 5)),
                 new KeyFrame(Duration.millis(250), new KeyValue(n.translateXProperty(), 0)));
-        t.play();
+        track(t).play();
     }
 
     private void flash(Node n) {
         FadeTransition f = new FadeTransition(Duration.millis(650), n);
         f.setFromValue(0.15);
         f.setToValue(1);
-        f.play();
+        track(f).play();
     }
 
     private void fadeTo(Node n, double to, int ms, Runnable after) {
         FadeTransition f = new FadeTransition(Duration.millis(ms), n);
         f.setToValue(to);
         if (after != null) f.setOnFinished(e -> after.run());
-        f.play();
+        track(f).play();
     }
 
     private void showLoading(boolean show) {

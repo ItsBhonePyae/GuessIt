@@ -3,6 +3,7 @@ package MainApp.app;
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.AuthDialogs;
+import MainApp.util.Branding;
 import MainApp.util.Navigator;
 import MainApp.util.Session;
 import javafx.application.Application;
@@ -19,6 +20,7 @@ public class GuessItApp extends Application {
     public void start(Stage stage) {
         Navigator.bind(stage);
         stage.setTitle("GuessIt");
+        Branding.applyStageIcon(stage);
         stage.setResizable(true);
         stage.setMinWidth(960);
         stage.setMinHeight(720);
@@ -46,6 +48,13 @@ public class GuessItApp extends Application {
                     () -> stage.setFullScreen(!stage.isFullScreen()));
         }
         stage.show();
+        // Start in full screen; F11 / Alt+Enter (or Esc) toggles it back.
+        stage.setFullScreen(true);
+        if (remembered != null && !Session.isAdmin()) {
+            final User resumeUser = remembered;
+            javafx.application.Platform.runLater(
+                    () -> MainApp.controller.GameHost.offerResume(resumeUser.id()));
+        }
         if (rememberError != null) {
             AuthDialogs.showError("Remember me", rememberError);
         }

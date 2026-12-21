@@ -5,6 +5,7 @@ import MainApp.model.User;
 import MainApp.util.EmailOtpService;
 import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
+import MainApp.util.PlayerTheme;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -85,6 +86,7 @@ public class EmailVerificationController {
             FXMLLoader loader = new FXMLLoader(EmailVerificationController.class
                     .getResource("/fxml/MainApp/EmailVerification.fxml"));
             Parent content = loader.load();
+            PlayerTheme.apply(content);
             EmailVerificationController controller = loader.getController();
 
             Stage owner = activeOwnerStage();

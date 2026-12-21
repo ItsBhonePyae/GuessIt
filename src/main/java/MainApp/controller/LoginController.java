@@ -4,9 +4,11 @@ import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.Anim;
 import MainApp.util.AuthDialogs;
+import MainApp.util.Branding;
 import MainApp.util.GoogleAuthService;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordVisibility;
+import MainApp.util.PosterSlideshow;
 import MainApp.util.Session;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -16,8 +18,10 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 
 /** Login page — logic ported from local_test_files/Login_Test. */
 public class LoginController {
@@ -34,9 +38,13 @@ public class LoginController {
     @FXML private CheckBox rememberBox;
     @FXML private Button loginButton;
     @FXML private Button googleButton;
+    @FXML private StackPane posterStage;
+    @FXML private ImageView brandLogo;
 
     public void initialize() {
+        Branding.install(brandLogo);
         PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
+        new PosterSlideshow(posterStage, "/assets/menu posters").start();
     }
 
     @FXML
@@ -82,7 +90,10 @@ public class LoginController {
         signIn.setOnSucceeded(done -> {
             googleButton.setDisable(false);
             loginButton.setDisable(false);
-            finishAuthentication(signIn.getValue(), rememberBox.isSelected());
+            // A Google sign-in stays remembered on this device until logout,
+            // regardless of the "Remember ticket" checkbox.
+            rememberBox.setSelected(true);
+            finishAuthentication(signIn.getValue(), true);
         });
         signIn.setOnFailed(failed -> {
             googleButton.setDisable(false);
@@ -132,6 +143,9 @@ public class LoginController {
             }
             Session.signIn(user);
             statusLabel.setText("Welcome, " + user.username() + "!");
+            if (!Session.isAdmin() && GameHost.offerResume(user.id())) {
+                return;
+            }
             Navigator.clear("menu");
             Navigator.go(Session.isAdmin() ? "admin" : "menu");
         } catch (Exception e) {

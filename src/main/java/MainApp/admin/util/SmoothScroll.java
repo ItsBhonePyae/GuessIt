@@ -27,10 +27,27 @@ public final class SmoothScroll {
     private SmoothScroll() {
     }
 
-    /** Installs the wheel filter on a scroll pane. Safe to call once per pane. */
-    public static void install(ScrollPane pane) {
+    /**
+     * Installs the wheel filter on a scroll pane. Safe to call once per pane.
+     *
+     * @return a cleanup callback that stops the glide and removes the filter
+     */
+    public static Runnable install(ScrollPane pane) {
         SmoothScroll scroller = new SmoothScroll();
-        pane.addEventFilter(ScrollEvent.SCROLL, event -> scroller.onScroll(pane, event));
+        javafx.event.EventHandler<ScrollEvent> filter = event -> scroller.onScroll(pane, event);
+        pane.addEventFilter(ScrollEvent.SCROLL, filter);
+        return () -> {
+            scroller.stop();
+            pane.removeEventFilter(ScrollEvent.SCROLL, filter);
+        };
+    }
+
+    private void stop() {
+        if (animation != null) {
+            animation.stop();
+            animation = null;
+        }
+        hasTarget = false;
     }
 
     private void onScroll(ScrollPane pane, ScrollEvent event) {

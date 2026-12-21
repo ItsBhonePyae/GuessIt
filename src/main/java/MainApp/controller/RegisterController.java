@@ -4,6 +4,7 @@ import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.Anim;
 import MainApp.util.AuthDialogs;
+import MainApp.util.Branding;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordPolicy;
 import MainApp.util.PasswordVisibility;
@@ -13,6 +14,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 
@@ -37,8 +39,10 @@ public class RegisterController {
     @FXML private Button confirmEye;
     @FXML private Label statusLabel;
     @FXML private Button createButton;
+    @FXML private ImageView brandLogo;
 
     public void initialize() {
+        Branding.install(brandLogo);
         PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
         PasswordVisibility.install(confirmField, confirmVisibleField, confirmEye, 16);
     }

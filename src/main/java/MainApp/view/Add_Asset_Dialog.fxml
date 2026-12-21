@@ -9,6 +9,7 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
@@ -18,6 +19,10 @@
 <?import javafx.scene.layout.VBox?>
 
 <VBox fx:id="dialogRoot" prefHeight="720.0" prefWidth="780.0" styleClass="dialog" stylesheets="@AddAssetDialog.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.AddAssetDialogController">
+
+    <fx:define>
+        <ToggleGroup fx:id="contentTypeGroup" />
+    </fx:define>
 
     <!-- Dialog header -->
     <HBox fx:id="headerBox" alignment="CENTER_LEFT" spacing="12.0" styleClass="dialog-header">
@@ -40,7 +45,7 @@
                 <children>
 
                     <!-- Movie / song lookup -->
-                    <VBox spacing="8.0" styleClass="tmdb-block">
+                    <VBox fx:id="lookupBlock" spacing="8.0" styleClass="tmdb-block">
                         <children>
                             <HBox alignment="CENTER_LEFT" spacing="10.0">
                                 <children>
@@ -71,7 +76,7 @@
                                 <children>
                                     <VBox spacing="10.0">
                                         <children>
-                                            <Label styleClass="muted" text="Searching…" />
+                                            <Label styleClass="muted" text="Searchingâ€¦" />
                                             <HBox alignment="CENTER_LEFT" spacing="12.0">
                                                 <children>
                                                     <Region prefHeight="66.0" prefWidth="44.0" styleClass="skeleton-block" />
@@ -131,36 +136,71 @@
                                 </children>
                             </HBox>
                             <Label styleClass="muted"
-                                   text="Pick a match to fill the title, category, genres and poster. You can also type everything yourself."
+                                   text="Pick a match to fill the title, category, genres and poster, or enter everything manually and upload an optional poster."
                                    wrapText="true" />
                         </children>
                     </VBox>
 
-                    <!-- Type + title -->
-                    <HBox alignment="BOTTOM_LEFT" spacing="18.0">
+                    <!-- Content type -->
+                    <VBox spacing="6.0">
                         <children>
-                            <VBox spacing="6.0">
+                            <Label styleClass="field-label" text="Content type" />
+                            <HBox spacing="0.0" styleClass="segmented">
                                 <children>
-                                    <Label styleClass="field-label" text="Content type" />
-                                    <HBox spacing="0.0" styleClass="segmented">
-                                        <children>
-                                            <ToggleButton fx:id="movieToggle" onAction="#onMovieSelected" selected="true" styleClass="seg-left" text="Movie" />
-                                            <ToggleButton fx:id="songToggle" onAction="#onSongSelected" styleClass="seg-right" text="Song" />
-                                        </children>
-                                    </HBox>
+                                    <ToggleButton fx:id="movieToggle" onAction="#onMovieSelected"
+                                                  selected="true" styleClass="seg-left" text="Movie"
+                                                  toggleGroup="$contentTypeGroup" />
+                                    <ToggleButton fx:id="songToggle" onAction="#onSongSelected"
+                                                  styleClass="seg-mid" text="Song"
+                                                  toggleGroup="$contentTypeGroup" />
+                                    <ToggleButton fx:id="celebrityToggle" onAction="#onCelebritySelected"
+                                                  styleClass="seg-mid" text="Celebrity"
+                                                  toggleGroup="$contentTypeGroup" />
+                                    <ToggleButton fx:id="esterEggToggle" onAction="#onEsterEggSelected"
+                                                  styleClass="seg-right" text="Easter Egg"
+                                                  toggleGroup="$contentTypeGroup" />
                                 </children>
-                            </VBox>
-                            <VBox spacing="6.0" HBox.hgrow="ALWAYS">
-                                <children>
-                                    <Label styleClass="field-label" text="Title" />
-                                    <TextField fx:id="titleField" promptText="e.g. The Lord of the Rings" styleClass="field" />
-                                </children>
-                            </VBox>
+                            </HBox>
                         </children>
-                    </HBox>
+                    </VBox>
+
+                    <!-- Title sits under the content type chooser -->
+                    <VBox spacing="6.0">
+                        <children>
+                            <Label styleClass="field-label" text="Title" />
+                            <TextField fx:id="titleField" promptText="e.g. The Lord of the Rings" styleClass="field" />
+                        </children>
+                    </VBox>
+
+                    <!-- Manual poster upload (required for celebrity, optional for the rest) -->
+                    <VBox fx:id="celebrityPosterBlock" managed="false" spacing="8.0" visible="false">
+                        <children>
+                            <Label fx:id="posterBlockTitleLabel" styleClass="group-title" text="Celebrity poster" />
+                            <Label fx:id="posterBlockHintLabel" styleClass="muted"
+                                   text="Add the celebrity's name and a poster. More fields and the API provider will be added later."
+                                   wrapText="true" />
+                            <HBox alignment="CENTER_LEFT" spacing="14.0">
+                                <children>
+                                    <StackPane fx:id="celebrityPosterPreview" maxHeight="171.0"
+                                               maxWidth="114.0" minHeight="171.0" minWidth="114.0"
+                                               styleClass="poster-preview" />
+                                    <VBox spacing="8.0">
+                                        <children>
+                                            <Button fx:id="chooseCelebrityPosterButton"
+                                                    onAction="#onChooseCelebrityPoster"
+                                                    styleClass="secondary-button" text="Choose poster" />
+                                            <Button fx:id="clearCelebrityPosterButton"
+                                                    onAction="#onClearCelebrityPoster"
+                                                    styleClass="secondary-button" text="Remove poster" />
+                                        </children>
+                                    </VBox>
+                                </children>
+                            </HBox>
+                        </children>
+                    </VBox>
 
                     <!-- Category / genre / status -->
-                    <GridPane hgap="18.0" vgap="14.0">
+                    <GridPane fx:id="categoryGenreGrid" hgap="18.0" vgap="14.0">
                         <columnConstraints>
                             <ColumnConstraints percentWidth="38.0" />
                             <ColumnConstraints percentWidth="62.0" />
@@ -202,30 +242,30 @@
                             <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="2">
                                 <children>
                                     <Label styleClass="field-label" text="Status" />
-                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active — available in the guessing game" />
+                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active â€” available in the guessing game" />
                                 </children>
                             </VBox>
                         </children>
                     </GridPane>
 
                     <!-- Hints -->
-                    <VBox spacing="8.0">
+                    <VBox fx:id="hintsBlock" spacing="8.0">
                         <children>
                             <Label styleClass="group-title" text="Hints" />
-                            <Label styleClass="muted" text="Shown to the player from easiest to hardest. Leave a hint blank to skip it." wrapText="true" />
+                            <Label fx:id="hintsHintLabel" styleClass="muted" text="Shown to the player from easiest to hardest. Leave a hint blank to skip it." wrapText="true" />
                             <TextField fx:id="hint1Field" promptText="Hint 1 (easiest)" styleClass="field" />
                             <TextField fx:id="hint2Field" promptText="Hint 2" styleClass="field" />
                             <TextField fx:id="hint3Field" promptText="Hint 3 (hardest)" styleClass="field" />
                         </children>
                     </VBox>
 
-                    <!-- Scenes / audio -->
-                    <VBox spacing="0.0">
+                    <!-- Scenes / audio / video -->
+                    <VBox fx:id="scenesBlock" spacing="0.0">
                         <children>
                             <HBox alignment="CENTER_LEFT" spacing="10.0">
                                 <children>
                                     <Label fx:id="scenesTitleLabel" styleClass="group-title" text="Scenes" />
-                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips — duration is read from the file." wrapText="true" />
+                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips â€” duration is read from the file." wrapText="true" />
                                 </children>
                             </HBox>
 

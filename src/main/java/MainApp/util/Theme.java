@@ -15,10 +15,10 @@ public final class  Theme {
         if (scene == null) {
             return;
         }
-        scene.setFill(BACKGROUND);
         String url = Theme.class.getResource(CSS).toExternalForm();
         if (!scene.getStylesheets().contains(url)) {
             scene.getStylesheets().setAll(url);
         }
+        PlayerTheme.apply(scene);
     }
 }

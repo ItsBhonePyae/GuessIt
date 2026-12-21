@@ -4,14 +4,20 @@ import MainApp.dao.AuthDao;
 import MainApp.dao.AvatarDao;
 import MainApp.model.AvatarOption;
 import MainApp.model.User;
+import MainApp.util.AuthLogout;
+import MainApp.util.Icons;
+import MainApp.util.Navigator;
 import MainApp.util.Session;
+import MainApp.util.Toast;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.kordamp.ikonli.feather.Feather;
 
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.Locale;
@@ -29,6 +35,7 @@ public class ProfileController {
     @FXML private Label errorLabel;
     @FXML private TextField usernameField;
     @FXML private TextField emailField;
+    @FXML private Button logoutButton;
 
     private Stage stage;
     private AvatarPicker avatarPicker;
@@ -36,6 +43,9 @@ public class ProfileController {
 
     @FXML
     void initialize() {
+        emailField.setEditable(false);
+        emailField.setFocusTraversable(false);
+        Icons.on(logoutButton, Feather.LOG_OUT, 13);
         User user = Session.user();
         if (user == null) {
             errorLabel.setText("Sign in to edit your profile.");
@@ -100,14 +110,8 @@ public class ProfileController {
         }
 
         String username = usernameField.getText() == null ? "" : usernameField.getText().trim();
-        String email = emailField.getText() == null ? ""
-                : emailField.getText().trim().toLowerCase(Locale.ROOT);
         if (!username.matches("[A-Za-z0-9._-]{3,32}")) {
             showError("Username must be 3–32 letters, numbers, dots, underscores or hyphens.");
-            return;
-        }
-        if (!email.matches("[\\w.+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")) {
-            showError("Enter a valid e-mail address.");
             return;
         }
 
@@ -116,16 +120,7 @@ public class ProfileController {
                 showError("That username is already in use.");
                 return;
             }
-            boolean emailChanged = !email.equalsIgnoreCase(user.email());
-            if (emailChanged && AuthDao.isEmailTaken(email)) {
-                showError("That e-mail address is already in use.");
-                return;
-            }
-            if (emailChanged
-                    && !EmailVerificationController.show(user, "email_verify", email, false)) {
-                return;
-            }
-            if (!AuthDao.updateProfile(user.id(), username, email, emailChanged)) {
+            if (!AuthDao.updateProfile(user.id(), username)) {
                 showError("Your profile could not be updated.");
                 return;
             }
@@ -133,16 +128,38 @@ public class ProfileController {
                 AvatarDao.setUserAvatar(user.id(), selectedAvatarId);
             }
 
-            Session.signIn(new User(user.id(), username, email, user.status(), user.role(),
+            Session.signIn(new User(user.id(), username, user.email(), user.status(), user.role(),
                     user.level(), user.totalExp(), user.twoFactorEnabled()));
             close();
+            Toast.success(Navigator.stage(), "Profile saved");
         } catch (SQLIntegrityConstraintViolationException e) {
-            showError("That username or e-mail address is already in use.");
+            showError("That username is already in use.");
+            Toast.error(usernameField, "That username is already in use.");
         } catch (Exception e) {
             String message = e.getMessage();
-            showError(message == null || message.isBlank()
-                    ? "Could not save your profile. Please try again." : message);
+            String error = message == null || message.isBlank()
+                    ? "Could not save your profile. Please try again." : message;
+            showError(error);
+            Toast.error(usernameField, error);
         }
+    }
+
+    @FXML
+    void onLogout() {
+        boolean signedIn = Session.signedIn();
+        close();
+        // Let the modal window finish closing before swapping the owner page.
+        javafx.application.Platform.runLater(() -> {
+            if (signedIn) {
+                AuthLogout.run();
+            }
+            Navigator.clear("menu");
+            Navigator.clear("cards");
+            Navigator.clear("movie");
+            Navigator.clear("song");
+            Navigator.clear("admin");
+            Navigator.go("login");
+        });
     }
 
     @FXML

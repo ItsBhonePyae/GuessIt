@@ -3,8 +3,11 @@ package MainApp.controller;
 import MainApp.dao.AvatarDao;
 import MainApp.model.AvatarOption;
 import MainApp.util.AvatarImages;
+import MainApp.util.Navigator;
+import MainApp.util.Toast;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -22,6 +25,7 @@ import java.io.File;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /**
@@ -86,7 +90,7 @@ public final class AvatarPicker extends VBox {
     public void reload() {
         try {
             options.clear();
-            options.addAll(AvatarDao.list());
+            options.addAll(AvatarDao.list(userId));
         } catch (SQLException e) {
             message.setText("Could not load avatars: " + e.getMessage());
         }
@@ -128,9 +132,61 @@ public final class AvatarPicker extends VBox {
             fallback.getStyleClass().add("avatar-tile-letter");
             tile.getChildren().add(fallback);
         }
+        if (AvatarDao.isCustomFile(option.file())) {
+            Button clear = new Button("\u00d7");
+            clear.getStyleClass().add("avatar-tile-clear");
+            clear.setFocusTraversable(false);
+            clear.setTooltip(new Tooltip("Remove uploaded picture"));
+            StackPane.setAlignment(clear, Pos.TOP_RIGHT);
+            clear.setTranslateX(-1);
+            clear.setTranslateY(1);
+            clear.setOnAction(event -> clearCustom(option));
+            tile.getChildren().add(clear);
+            tile.setOnMouseClicked(event -> {
+                if (inside(event.getTarget(), clear)) {
+                    return;
+                }
+                pick(option.id());
+            });
+        } else {
+            tile.setOnMouseClicked(event -> pick(option.id()));
+        }
         Tooltip.install(tile, new Tooltip(option.name()));
-        tile.setOnMouseClicked(e -> pick(option.id()));
         return tile;
+    }
+
+    private static boolean inside(Object target, Node ancestor) {
+        Node node = target instanceof Node value ? value : null;
+        while (node != null && node != ancestor) {
+            node = node.getParent();
+        }
+        return node == ancestor;
+    }
+
+    /** Clears an uploaded picture only; bundled default avatars have no X button. */
+    private void clearCustom(AvatarOption option) {
+        if (!AvatarDao.isCustomFile(option.file())) {
+            return;
+        }
+        try {
+            if (!AvatarDao.deleteCustom(option.id(), userId)) {
+                return;
+            }
+            AvatarImages.deleteUpload(option.file());
+            boolean wasSelected = selectedId == option.id();
+            if (wasSelected) {
+                selectedId = 0;
+            }
+            reload();
+            message.setText("Removed uploaded picture");
+            Toast.success(Navigator.stage(), "Uploaded picture removed");
+            if (wasSelected) {
+                onChange.accept(0);
+            }
+        } catch (SQLException e) {
+            message.setText("Could not remove picture: " + e.getMessage());
+            Toast.error(Navigator.stage(), "Could not remove picture");
+        }
     }
 
     private void pick(int avatarId) {
@@ -159,8 +215,10 @@ public final class AvatarPicker extends VBox {
         try {
             AvatarDao.setUserAvatar(userId, selectedId);
             message.setText("Saved");
+            Toast.success(Navigator.stage(), "Avatar saved");
         } catch (SQLException e) {
             message.setText("Could not save: " + e.getMessage());
+            Toast.error(Navigator.stage(), "Could not save avatar");
         }
     }
 
@@ -174,17 +232,51 @@ public final class AvatarPicker extends VBox {
             return;
         }
         try {
-            String path = AvatarImages.saveUpload(userId, file);
+            var cropped = AvatarCropDialog.show(
+                    getScene() == null ? null : getScene().getWindow(), file);
+            if (cropped == null) {
+                return;
+            }
+            String path = AvatarImages.saveUpload(userId, cropped);
             String name = file.getName().replaceAll("\\.[^.]+$", "");
-            int id = AvatarDao.addCustom(name, path);
+            int id = AvatarDao.addCustom(name, path, userId);
             reload();
             if (id > 0) {
                 pick(id);
             }
             message.setText("Uploaded");
+            Toast.success(Navigator.stage(), "Profile picture uploaded");
         } catch (Exception e) {
-            message.setText(e.getMessage() == null ? "Upload failed." : e.getMessage());
+            String error = e.getMessage() == null ? "Upload failed." : e.getMessage();
+            message.setText(error);
+            Toast.error(Navigator.stage(), error);
         }
+    }
+
+    /**
+     * Fills an account popover/header avatar with the account's chosen picture,
+     * falling back to the username initial when none is set.
+     */
+    public static void fillAccountAvatar(StackPane avatar, int userId, String username,
+                                         String letterStyleClass, double size) {
+        String file = null;
+        try {
+            AvatarOption option = AvatarDao.find(AvatarDao.userAvatarId(userId));
+            if (option != null) {
+                file = option.file();
+            }
+        } catch (SQLException ignored) {
+            // Fall back to the letter placeholder below.
+        }
+        ImageView photo = preview(file, size);
+        if (photo.getImage() != null) {
+            avatar.getChildren().setAll(photo);
+            return;
+        }
+        Label letter = new Label(username == null || username.isBlank() ? "A"
+                : username.substring(0, 1).toUpperCase(Locale.ROOT));
+        letter.getStyleClass().add(letterStyleClass);
+        avatar.getChildren().setAll(letter);
     }
 
     /** Round picture used by the profile header preview. */

@@ -17,7 +17,7 @@
     -accent-pressed: #a8874a;
     -accent-text: #e3cd95;
     -accent-soft: #4b402f;
-    -on-accent: #1c160c;
+    -on-accent: #ffffff;
     -on-success: #ffffff;
     -success-soft: #1f3b2d;
     -success-text: #86d9a7;
@@ -230,7 +230,7 @@
 
 /* Segmented type switch */
 .segmented { -fx-background-color: -inset; -fx-background-radius: 8; -fx-padding: 3; -fx-spacing: 2; }
-.seg-left, .seg-right {
+.seg-left, .seg-mid, .seg-right {
     -fx-background-color: transparent;
     -fx-background-radius: 6;
     -fx-text-fill: -ink-soft;
@@ -238,7 +238,7 @@
     -fx-font-weight: bold;
     -fx-cursor: hand;
 }
-.seg-left:selected, .seg-right:selected {
+.seg-left:selected, .seg-mid:selected, .seg-right:selected {
     -fx-background-color: -surface;
     -fx-text-fill: -ink;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.10), 4, 0, 0, 1);
@@ -538,7 +538,7 @@
 .genre-pill-remove:hover { -fx-text-fill: -danger; }
 .difficulty-pill { -fx-background-color: -surface; -fx-border-color: -line; -fx-text-fill: -ink-soft; }
 .segmented { -fx-background-color: -inset; }
-.seg-left:selected, .seg-right:selected {
+.seg-left:selected, .seg-mid:selected, .seg-right:selected {
     -fx-background-color: -accent;
     -fx-text-fill: -on-accent;
 }

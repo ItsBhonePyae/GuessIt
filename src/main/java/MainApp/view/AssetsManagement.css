@@ -44,6 +44,40 @@
     -fx-text-fill:-ink;
 }
 
+/* Quick asset-type pills beside the Asset Library heading */
+.asset-type-pills {
+    -fx-padding: 0 0 0 4;
+}
+.asset-type-pill {
+    -fx-background-color: -card;
+    -fx-background-radius: 999;
+    -fx-border-color: -line;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 13;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.asset-type-pill:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -line-strong;
+    -fx-text-fill: -ink;
+}
+.asset-type-pill:selected {
+    -fx-background-color: -accent;
+    -fx-border-color: -accent;
+    -fx-text-fill: -on-accent;
+}
+.asset-type-pill:selected:hover {
+    -fx-background-color: -accent-hover;
+    -fx-border-color: -accent-hover;
+    -fx-text-fill: -on-accent;
+}
+
 /* Overview Stat Cards */
 .stat-card {
     -fx-background-color: -card;
@@ -307,9 +341,9 @@
     -fx-background-color: -surface;
     -fx-border-color: -line;
     -fx-border-width: 1;
-    -fx-background-radius: 14;
-    -fx-border-radius: 14;
-    -fx-padding: 12 10 10 10;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 9 8 8 8;
 }
 .asset-card:hover {
     -fx-border-color: -line-strong;
@@ -319,6 +353,51 @@
     -fx-border-color: -line-strong;
     -fx-border-style: segments(6, 4);
     -fx-opacity: 0.9;
+}
+.asset-card-close {
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.16);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+    -fx-pref-width: 26;
+    -fx-pref-height: 26;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.asset-card-close .ikonli-font-icon { -fx-icon-color: #ffffff; }
+.asset-card-close:hover {
+    -fx-background-color: -danger;
+    -fx-border-color: -danger;
+}
+.asset-card-close:hover .ikonli-font-icon { -fx-icon-color: #ffffff; }
+.asset-card-skeleton:hover {
+    -fx-border-color: -line;
+    -fx-effect: null;
+}
+
+/* Loading placeholders: fixed-size slots with moving shine */
+.skeleton-block {
+    -fx-background-color: -surface-hover;
+    -fx-background-radius: 8;
+}
+.skeleton-poster-block {
+    -fx-background-radius: 10;
+}
+.skeleton-label-block {
+    -fx-background-radius: 4;
+}
+.skeleton-shine {
+    -fx-background-color: linear-gradient(to right,
+        rgba(255, 255, 255, 0.0),
+        rgba(255, 255, 255, 0.10) 40%,
+        rgba(255, 255, 255, 0.18) 50%,
+        rgba(255, 255, 255, 0.10) 60%,
+        rgba(255, 255, 255, 0.0));
 }
 
 .asset-poster-box {
@@ -330,35 +409,35 @@
     -fx-background-radius: 10;
 }
 .asset-poster-letter {
-    -fx-font-size: 30px;
+    -fx-font-size: 24px;
     -fx-font-weight: bold;
     -fx-text-fill: -accent-text;
     -fx-opacity: 0.85;
 }
 .asset-poster-length {
     -fx-background-color: rgba(0, 0, 0, 0.68);
-    -fx-background-radius: 6;
+    -fx-background-radius: 5;
     -fx-text-fill: white;
-    -fx-font-size: 10px;
-    -fx-padding: 2 6;
+    -fx-font-size: 9px;
+    -fx-padding: 2 5;
 }
 
 .asset-card-title {
-    -fx-font-size: 13.5px;
+    -fx-font-size: 12.5px;
     -fx-font-weight: bold;
     -fx-text-fill: -ink;
     -fx-text-alignment: center;
 }
 .asset-card-meta {
-    -fx-font-size: 11.5px;
+    -fx-font-size: 10.5px;
     -fx-text-fill: -ink-faint;
     -fx-text-alignment: center;
 }
 
 .asset-pill {
     -fx-background-radius: 999;
-    -fx-padding: 2 9;
-    -fx-font-size: 10px;
+    -fx-padding: 2 8;
+    -fx-font-size: 9.5px;
     -fx-font-weight: bold;
 }
 .asset-pill-active {
@@ -376,9 +455,9 @@
 
 .asset-card-action {
     -fx-background-color: transparent;
-    -fx-background-radius: 8;
-    -fx-font-size: 11px;
-    -fx-padding: 5 14;
+    -fx-background-radius: 7;
+    -fx-font-size: 10.5px;
+    -fx-padding: 4 11;
     -fx-cursor: hand;
 }
 .asset-card-action-primary {

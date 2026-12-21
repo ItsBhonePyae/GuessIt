@@ -5,6 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
@@ -40,33 +41,18 @@
                                 <Insets bottom="26.0" left="38.0" right="26.0" top="30.0" />
                             </padding>
                             <children>
-                                <HBox alignment="CENTER_LEFT">
-                                    <children>
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <StackPane maxHeight="20.0" maxWidth="20.0" minHeight="20.0" minWidth="20.0" prefHeight="20.0" prefWidth="20.0">
-                                            <children>
-                                                <SVGPath content="M4.18 2h15.64A2.18 2.18 0 0 1 22 4.18v15.64A2.18 2.18 0 0 1 19.82 22H4.18A2.18 2.18 0 0 1 2 19.82V4.18A2.18 2.18 0 0 1 4.18 2z M7 2v20 M17 2v20 M2 12h20 M2 7h5 M2 17h5 M17 17h5 M17 7h5" scaleX="0.83" scaleY="0.83" styleClass="icon-stroke-pale" />
-                                            </children>
-                                        </StackPane>
-                                    </children>
-                                </HBox>
-
                                 <Region VBox.vgrow="ALWAYS" />
 
-                                <StackPane maxHeight="58.0" maxWidth="58.0" minHeight="58.0" minWidth="58.0" prefHeight="58.0" prefWidth="58.0" styleClass="stub-badge">
+                                <HBox alignment="CENTER_LEFT" spacing="8.0">
                                     <children>
-                                        <SVGPath content="M4.18 2h15.64A2.18 2.18 0 0 1 22 4.18v15.64A2.18 2.18 0 0 1 19.82 22H4.18A2.18 2.18 0 0 1 2 19.82V4.18A2.18 2.18 0 0 1 4.18 2z M7 2v20 M17 2v20 M2 12h20 M2 7h5 M2 17h5 M17 17h5 M17 7h5" scaleX="1.08" scaleY="1.08" styleClass="icon-stroke-gold" />
+                                        <ImageView fx:id="brandLogo" fitWidth="50.0" fitHeight="50.0"
+                                                   preserveRatio="true" smooth="true" styleClass="stub-logo" />
+                                        <Label styleClass="stub-title" text="GUESSIT" />
                                     </children>
                                     <VBox.margin>
-                                        <Insets bottom="20.0" />
+                                        <Insets bottom="2.0" left="-6.0" />
                                     </VBox.margin>
-                                </StackPane>
-
-                                <Label styleClass="stub-title" text="GUESSIT">
-                                    <VBox.margin>
-                                        <Insets bottom="2.0" left="-3.0" />
-                                    </VBox.margin>
-                                </Label>
+                                </HBox>
                                 <Label styleClass="stub-tagline" text="TEST YOUR MOVIE IQ">
                                     <VBox.margin>
                                         <Insets bottom="18.0" />

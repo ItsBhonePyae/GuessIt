@@ -1,5 +1,6 @@
 package MainApp.admin.dao;
 
+import MainApp.util.AssetTypes;
 import MainApp.util.DBUtil;
 import MainApp.admin.model.AssetRow;
 import MainApp.admin.model.AssetStats;
@@ -52,14 +53,19 @@ public final class AssetAdminDao {
             sql.append(" AND (c.title LIKE ? OR c.category LIKE ?)");
         }
 
-        if (has(type) && !"All types".equals(type)) {
-            sql.append(" AND c.content_type = ?");
+        String typeFilter = AssetTypes.filterValue(type);
+        if (typeFilter != null) {
+            sql.append(" AND LOWER(c.content_type) = ?");
         }
-        if ("Deleted".equals(status)) {
+        boolean deletedOnly = has(status) && "Deleted".equalsIgnoreCase(status.trim());
+        if (deletedOnly) {
             sql.append(" AND c.deleted_at IS NOT NULL");
-        } else if (has(status) && !"Any status".equals(status)) {
+        } else {
+            // Removed assets stay out of the normal views and only appear under Removed.
             sql.append(" AND c.deleted_at IS NULL");
-            sql.append(" AND c.is_active = ?");
+            if (has(status) && !"Any status".equalsIgnoreCase(status.trim())) {
+                sql.append(" AND c.is_active = ?");
+            }
         }
         if (createdFrom != null) {
             sql.append(" AND c.created_at >= ?");
@@ -79,12 +85,12 @@ public final class AssetAdminDao {
                     ps.setString(i++, like);
                     ps.setString(i++, like);
                 }
-                if (has(type) && !"All types".equals(type)) {
-                    ps.setString(i++, type.toLowerCase());
+                if (typeFilter != null) {
+                    ps.setString(i++, typeFilter);
                 }
-                if (has(status) && !"Any status".equals(status)
-                        && !"Deleted".equals(status)) {
-                    ps.setInt(i++, "Active".equals(status) ? 1 : 0);
+                if (has(status) && !"Any status".equalsIgnoreCase(status.trim())
+                        && !deletedOnly) {
+                    ps.setInt(i++, "Active".equalsIgnoreCase(status.trim()) ? 1 : 0);
                 }
                 if (createdFrom != null) {
                     ps.setDate(i++, java.sql.Date.valueOf(createdFrom));
@@ -99,7 +105,7 @@ public final class AssetAdminDao {
                         boolean active = rs.getInt("is_active") == 1;
                         rows.add(new AssetRow(
                                 rs.getInt("content_id"),
-                                capitalize(rs.getString("content_type")),
+                                AssetTypes.displayName(rs.getString("content_type")),
                                 rs.getString("title"),
                                 capitalize(rs.getString("category")),
                                 valueOrDash(rs.getString("hint")),
@@ -124,7 +130,8 @@ public final class AssetAdminDao {
                 SELECT COUNT(*),
                        COALESCE(SUM(LOWER(c.content_type) = 'movie'), 0),
                        COALESCE(SUM(LOWER(c.content_type) = 'song'), 0),
-                       COALESCE(SUM(LOWER(c.category) LIKE '%celeb%'), 0)
+                       COALESCE(SUM(LOWER(c.content_type) = 'celebrity'), 0),
+                       COALESCE(SUM(LOWER(c.content_type) = 'ester_egg'), 0)
                   FROM content c
                  WHERE c.deleted_at IS NULL
                 """;
@@ -133,11 +140,12 @@ public final class AssetAdminDao {
             try (PreparedStatement ps = c.prepareStatement(sql);
                  ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new AssetStats(rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(1));
+                    return new AssetStats(rs.getInt(2), rs.getInt(3), rs.getInt(4),
+                            rs.getInt(5), rs.getInt(1));
                 }
             }
         }
-        return new AssetStats(0, 0, 0, 0);
+        return new AssetStats(0, 0, 0, 0, 0);
     }
 
     public static boolean setActive(int contentId, boolean active, int adminId, String title)
@@ -174,6 +182,7 @@ public final class AssetAdminDao {
                     SELECT content_id, title
                       FROM content
                      WHERE deleted_at IS NULL
+                       AND LOWER(content_type) IN ('movie', 'song')
                        AND (poster_file IS NULL OR poster_file = '')
                      ORDER BY content_id
                     """);
@@ -187,7 +196,10 @@ public final class AssetAdminDao {
         }
     }
 
-    /** Writes the TMDB artwork and metadata onto an existing content row. */
+    /**
+     * Writes the TMDB artwork and metadata onto an existing content row. An
+     * existing poster (including an admin upload) is never overwritten.
+     */
     public static void savePoster(int contentId, String posterFile, int tmdbId,
                                   int releaseYear, String overview) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
@@ -198,6 +210,7 @@ public final class AssetAdminDao {
                        SET poster_file = ?, tmdb_id = ?, release_year = ?, overview = ?,
                            updated_at = updated_at
                      WHERE content_id = ?
+                       AND (poster_file IS NULL OR poster_file = '')
                     """)) {
                 ps.setString(1, posterFile);
                 if (tmdbId > 0) {
@@ -222,7 +235,8 @@ public final class AssetAdminDao {
     }
 
     public record RestoreData(String type, String title, String category, String genre,
-                              List<String> hints, List<SceneMedia> scenes) { }
+                              List<String> hints, List<SceneMedia> scenes,
+                              String posterFile) { }
 
     /** A replacement media file for one scene in the edit form. */
     public record SceneReplacement(int sceneId, String filePath, Double durationSeconds) { }
@@ -522,7 +536,7 @@ public final class AssetAdminDao {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
             String sql = """
-                    SELECT c.content_type, c.title, c.category,
+                    SELECT c.content_type, c.title, c.category, c.poster_file,
                            (SELECT g.genre_name
                               FROM content_genre cg JOIN genre g ON g.genre_id = cg.genre_id
                              WHERE cg.content_id = c.content_id
@@ -548,7 +562,7 @@ public final class AssetAdminDao {
                     }
                     return new RestoreData(rs.getString("content_type"), rs.getString("title"),
                             rs.getString("category"), rs.getString("genre"), hints,
-                            sceneMedia(c, contentId));
+                            sceneMedia(c, contentId), rs.getString("poster_file"));
                 }
             }
         }
@@ -570,7 +584,7 @@ public final class AssetAdminDao {
             try {
                 List<SceneMedia> scenes = sceneMedia(c, contentId);
                 if (scenes.size() != replacementPaths.size()
-                        || scenes.size() != durations.size() || scenes.isEmpty()) {
+                        || scenes.size() != durations.size()) {
                     throw new SQLException("Select a replacement file for every existing scene.");
                 }
                 int restored;

@@ -265,3 +265,11 @@
     -fx-text-fill: -ink-soft;
     -fx-font-size: 12px;
 }
+
+.logs-root .logs-page-label {
+    -fx-text-fill: -ink-soft;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-min-width: 48;
+    -fx-alignment: center;
+}

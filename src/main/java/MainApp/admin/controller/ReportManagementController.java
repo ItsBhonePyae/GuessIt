@@ -7,6 +7,7 @@ import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
 import MainApp.admin.util.SmoothScroll;
 import MainApp.util.Icons;
+import MainApp.util.Toast;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.TranslateTransition;
@@ -68,6 +69,10 @@ public class ReportManagementController implements Initializable, AdminPage {
 
     private String selectedStatus = "Pending";
     private final List<ReportRow> visibleReports = new ArrayList<>();
+    private final List<javafx.animation.Animation> cardAnimations = new ArrayList<>();
+    private Runnable smoothScrollCleanup;
+    private boolean pageVisible = true;
+    private boolean disposed;
     private int page = 1;
 
     @Override
@@ -79,7 +84,7 @@ public class ReportManagementController implements Initializable, AdminPage {
         Icons.on(prevPageButton, Feather.CHEVRON_LEFT, 16);
         Icons.on(nextPageButton, Feather.CHEVRON_RIGHT, 16);
 
-        SmoothScroll.install(cardScroll);
+        smoothScrollCleanup = SmoothScroll.install(cardScroll);
         cardScroll.setFitToWidth(true);
 
         cardGrid.getColumnConstraints().clear();
@@ -94,7 +99,59 @@ public class ReportManagementController implements Initializable, AdminPage {
     }
 
     @Override
+    public void onPageShown() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = true;
+        if (smoothScrollCleanup == null && cardScroll != null) {
+            smoothScrollCleanup = SmoothScroll.install(cardScroll);
+        }
+    }
+
+    @Override
+    public void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = false;
+        stopCardAnimations();
+        if (smoothScrollCleanup != null) {
+            smoothScrollCleanup.run();
+            smoothScrollCleanup = null;
+        }
+        if (cardGrid != null) {
+            cardGrid.getChildren().clear();
+        }
+        visibleReports.clear();
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        stopCardAnimations();
+        if (cardGrid != null) {
+            cardGrid.getChildren().clear();
+        }
+        visibleReports.clear();
+    }
+
+    private void stopCardAnimations() {
+        for (javafx.animation.Animation animation : cardAnimations) {
+            animation.stop();
+        }
+        cardAnimations.clear();
+    }
+
+    @Override
     public void refresh() {
+        if (disposed || !pageVisible) {
+            return;
+        }
         String pending = AdminSession.consumePendingSearch();
         if (!pending.isBlank()) {
             searchField.setText(pending);
@@ -170,6 +227,9 @@ public class ReportManagementController implements Initializable, AdminPage {
     }
 
     private void load() {
+        if (disposed || !pageVisible) {
+            return;
+        }
         try {
             visibleReports.clear();
             visibleReports.addAll(ReportDao.list(searchField.getText(), selectedStatus, 300));
@@ -190,6 +250,7 @@ public class ReportManagementController implements Initializable, AdminPage {
     private void renderPage() {
         page = Math.max(1, Math.min(page, pageCount()));
 
+        stopCardAnimations();
         cardGrid.getChildren().clear();
         int from = (page - 1) * PAGE_SIZE;
         int to = Math.min(visibleReports.size(), from + PAGE_SIZE);
@@ -233,6 +294,8 @@ public class ReportManagementController implements Initializable, AdminPage {
             fade.setToValue(1);
             fade.setDelay(delay);
 
+            cardAnimations.add(rise);
+            cardAnimations.add(fade);
             rise.play();
             fade.play();
         }
@@ -391,9 +454,10 @@ public class ReportManagementController implements Initializable, AdminPage {
                 if (action.run()) {
                     load();
                     statusLabel.setText(success + " · logged to admin_log");
+                    Toast.success(statusLabel, success);
                 }
             } catch (SQLException e) {
-                AdminModalHost.showMessage("Report error", e.getMessage());
+                Toast.error(statusLabel, "Report action failed: " + e.getMessage());
             }
         });
     }

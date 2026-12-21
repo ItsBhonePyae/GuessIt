@@ -1,6 +1,8 @@
 package MainApp.controller;
 
+import MainApp.admin.util.ThemeManager;
 import MainApp.dao.AssetDao;
+import MainApp.util.AssetTypes;
 import MainApp.util.MediaMetadataUtil;
 import MainApp.util.Icons;
 
@@ -30,6 +32,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -48,6 +51,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -96,18 +100,31 @@ public class AddAssetDialogController {
     @FXML private Label dialogSubtitleLabel;
     @FXML private ToggleButton movieToggle;
     @FXML private ToggleButton songToggle;
+    @FXML private ToggleButton celebrityToggle;
+    @FXML private ToggleButton esterEggToggle;
+    @FXML private VBox lookupBlock;
     @FXML private TextField titleField;
+    @FXML private VBox celebrityPosterBlock;
+    @FXML private Label posterBlockTitleLabel;
+    @FXML private Label posterBlockHintLabel;
+    @FXML private StackPane celebrityPosterPreview;
+    @FXML private Button chooseCelebrityPosterButton;
+    @FXML private Button clearCelebrityPosterButton;
+    @FXML private GridPane categoryGenreGrid;
     @FXML private ToggleButton internationalToggle;
     @FXML private ToggleButton domesticToggle;
     @FXML private FlowPane genreTags;
     @FXML private TextField genreInput;
     @FXML private Button addGenreButton;
     @FXML private CheckBox activeCheck;
+    @FXML private VBox hintsBlock;
     @FXML private TextField hint1Field;
     @FXML private TextField hint2Field;
     @FXML private TextField hint3Field;
+    @FXML private Label hintsHintLabel;
     @FXML private Label scenesTitleLabel;
     @FXML private Label scenesHintLabel;
+    @FXML private VBox scenesBlock;
     @FXML private StackPane scene1CardWrap;
     @FXML private StackPane scene2CardWrap;
     @FXML private StackPane scene3CardWrap;
@@ -152,6 +169,8 @@ public class AddAssetDialogController {
 
     private TmdbMovie selectedMovie;
     private GeniusSong selectedTrack;
+    private File pendingCelebrityPoster;
+    private String existingCelebrityPoster;
 
     private record GeniusPick(GeniusSong song, String genre) {
     }
@@ -229,10 +248,10 @@ public class AddAssetDialogController {
 
     private void initializeEdit(AssetAdminDao.EditData data) {
         editData = data;
-        boolean movie = "movie".equalsIgnoreCase(data.type());
-        if (!movie) {
-            onSongSelected();
-        }
+        String type = AssetTypes.normalize(data.type());
+        existingCelebrityPoster = data.posterFile();
+        pendingCelebrityPoster = null;
+        selectType(type);
 
         saveButtonLabel = "Save changes";
         dialogTitleLabel.setText("Edit asset");
@@ -242,7 +261,9 @@ public class AddAssetDialogController {
         titleField.setText(data.title());
         setCategory("domestic".equalsIgnoreCase(data.category()));
         selectedGenres.clear();
-        selectedGenres.addAll(data.genres());
+        if (AssetTypes.isGameType(type)) {
+            selectedGenres.addAll(data.genres());
+        }
         renderGenreTags();
         activeCheck.setSelected(data.active());
 
@@ -265,22 +286,31 @@ public class AddAssetDialogController {
             nameLabels[i].setText(fileName(data.scenes().get(i).filePath()));
             metaLabels[i].setText("Already in the library");
         }
-        scenesHintLabel.setText("Pick a new file to overwrite a scene in the library; "
-                + "difficulty is kept. ✕ removes the clip.");
-        for (int i = 0; i < 3; i++) {
+        if (AssetTypes.sceneCount(type) > 0) {
+            scenesHintLabel.setText(switch (type) {
+                case AssetTypes.MOVIE -> "Pick a new file to overwrite a scene in the library; "
+                        + "difficulty is kept. ✕ removes the clip.";
+                case AssetTypes.SONG -> "Pick a new audio file to overwrite the one in the library; "
+                        + "✕ removes it.";
+                default -> "Pick a new video file to overwrite the one in the library; ✕ removes it.";
+            });
+        }
+        for (int i = 0; i < AssetTypes.sceneCount(type); i++) {
             updateClearButton(i);
         }
 
         // Type and media files are fixed once an asset exists.
-        movieToggle.setDisable(true);
-        songToggle.setDisable(true);
+        setTypeTogglesDisabled(true);
 
-        if (tmdbSearchField != null) {
+        if (AssetTypes.isGameType(type) && tmdbSearchField != null) {
             tmdbStatusLabel.setText(data.posterFile() == null || data.posterFile().isBlank()
                     ? "No poster yet - search to add one (optional)"
                     : "Current poster loaded — search to replace it (optional)");
+            showStoredPoster(data);
         }
-        showStoredPoster(data);
+        if (AssetTypes.CELEBRITY.equals(type)) {
+            renderCelebrityPoster();
+        }
     }
 
     /** Shows the saved poster and metadata when the edit form opens. */
@@ -332,24 +362,28 @@ public class AddAssetDialogController {
     }
 
     private void initializeRestore(AssetAdminDao.RestoreData data) throws SQLException {
-        boolean movie = "movie".equalsIgnoreCase(data.type());
-        if (data.scenes().size() != (movie ? 3 : 1)) {
-            throw new SQLException("This asset's scene layout is not supported by the restore form.");
+        String type = AssetTypes.normalize(data.type());
+        int expected = AssetTypes.sceneCount(type);
+        if (data.scenes().size() != expected) {
+            throw new SQLException("This asset's media layout is not supported by the restore form.");
         }
 
+        existingCelebrityPoster = data.posterFile();
+        pendingCelebrityPoster = null;
+        selectType(type);
+
         dialogTitleLabel.setText("Restore asset");
-        dialogSubtitleLabel.setText("Choose replacement media files. Existing game history is kept.");
+        dialogSubtitleLabel.setText(expected > 0
+                ? "Choose replacement media files. Existing game history is kept."
+                : "Restore this celebrity asset. Existing game history is kept.");
         titleField.setText(data.title());
         setCategory("domestic".equalsIgnoreCase(data.category()));
         selectedGenres.clear();
-        if (data.genre() != null && !data.genre().isBlank()) {
+        if (AssetTypes.isGameType(type) && data.genre() != null && !data.genre().isBlank()) {
             selectedGenres.add(data.genre().trim());
         }
         renderGenreTags();
         activeCheck.setSelected(false);
-        if (!movie) {
-            onSongSelected();
-        }
 
         TextField[] hintFields = {hint1Field, hint2Field, hint3Field};
         for (int i = 0; i < hintFields.length; i++) {
@@ -364,15 +398,17 @@ public class AddAssetDialogController {
             fileLabels[i].setText("Media file removed");
             metaLabels[i].setText("Choose a replacement file");
         }
-        scenesHintLabel.setText(movie
-                ? "Choose three replacement clips in scene order."
-                : "Choose the replacement audio file.");
-        dialogSubtitleLabel.setText("Choose replacement media files. Existing game history is kept.");
+        if (expected > 0) {
+            scenesHintLabel.setText(switch (type) {
+                case AssetTypes.MOVIE -> "Choose three replacement clips in scene order.";
+                case AssetTypes.SONG -> "Choose the replacement audio file.";
+                default -> "Choose the replacement video file.";
+            });
+        }
         saveButton.setText("Restore asset");
         saveButtonLabel = "Restore asset";
 
-        movieToggle.setDisable(true);
-        songToggle.setDisable(true);
+        setTypeTogglesDisabled(true);
         titleField.setDisable(true);
         internationalToggle.setDisable(true);
         domesticToggle.setDisable(true);
@@ -383,6 +419,8 @@ public class AddAssetDialogController {
         hint1Field.setDisable(true);
         hint2Field.setDisable(true);
         hint3Field.setDisable(true);
+        chooseCelebrityPosterButton.setDisable(true);
+        clearCelebrityPosterButton.setDisable(true);
 
         if (tmdbSearchField != null) {
             tmdbSearchField.setDisable(true);
@@ -522,8 +560,7 @@ public class AddAssetDialogController {
         internationalToggle.setSelected(true);
         renderGenreTags();
 
-        movieToggle.setSelected(true);
-        updateTypeUi();
+        selectType(AssetTypes.MOVIE);
         configureTmdb();
 
         // Keep the poster preview's rounded corners when an image is shown.
@@ -534,6 +571,14 @@ public class AddAssetDialogController {
         previewClip.heightProperty().bind(posterPreview.heightProperty());
         posterPreview.setClip(previewClip);
         showPosterPlaceholder();
+
+        Rectangle celebrityClip = new Rectangle();
+        celebrityClip.setArcWidth(20);
+        celebrityClip.setArcHeight(20);
+        celebrityClip.widthProperty().bind(celebrityPosterPreview.widthProperty());
+        celebrityClip.heightProperty().bind(celebrityPosterPreview.heightProperty());
+        celebrityPosterPreview.setClip(celebrityClip);
+        renderCelebrityPoster();
 
         // The clear button hangs off the top-right corner of each file card.
         Insets cardInset = new Insets(10, 10, 0, 0);
@@ -653,11 +698,11 @@ public class AddAssetDialogController {
             showEmptyState(TmdbConfig.configured() ? null : "Type a movie title to search.");
         } else {
             tmdbStatusLabel.setText(GeniusConfig.configured()
-                    ? "Search Genius by song title or artist"
-                    : "Song search is not set up yet (missing Genius key).");
+                    ? "Search by song title or artist"
+                    : "Song search is not set up yet (missing API key).");
             showEmptyState(GeniusConfig.configured()
-                    ? "Type a song title or artist name to search Genius."
-                    : "Add GENIUS_API_KEY to .env (or set the environment variable).");
+                    ? "Type a song title or artist name to search."
+                    : "Add the song search key to .env (or set the environment variable).");
         }
     }
 
@@ -681,8 +726,8 @@ public class AddAssetDialogController {
             return;
         }
         if (!movieSearch && !GeniusConfig.configured()) {
-            String message = "Song search is not set up yet (missing Genius key). "
-                    + "Add GENIUS_API_KEY to .env or set the environment variable.";
+            String message = "Song search is not set up yet (missing API key). "
+                    + "Add the song search key to .env or set the environment variable.";
             tmdbStatusLabel.setText(message);
             showEmptyState(message);
             return;
@@ -854,7 +899,7 @@ public class AddAssetDialogController {
         // Fill a genre immediately so the tag is visible while details load;
         // the background lookup replaces it with the real genre when known.
         applyGeniusToForm(track, "Music");
-        tmdbStatusLabel.setText("Loading Genius details and genre…");
+        tmdbStatusLabel.setText("Loading song details and genre…");
         showEmptyState(null);
 
         Task<GeniusPick> task = new Task<>() {
@@ -887,14 +932,14 @@ public class AddAssetDialogController {
             selectedTrack = full;
             applyGeniusToForm(full, picked.genre());
             showTrackSelection(full);
-            tmdbStatusLabel.setText("Filled from Genius — genre: " + picked.genre() + ". Check the fields below.");
+            tmdbStatusLabel.setText("Filled from the song match — genre: " + picked.genre() + ". Check the fields below.");
         });
         task.setOnFailed(event -> {
             if (selectedTrack == null || selectedTrack.id() != track.id()) {
                 return;
             }
             applyGeniusToForm(track, "Music");
-            tmdbStatusLabel.setText("Filled from Genius — genre: Music. Check the fields below.");
+            tmdbStatusLabel.setText("Filled from the song match — genre: Music. Check the fields below.");
         });
         Thread thread = new Thread(task, "genius-details");
         thread.setDaemon(true);
@@ -925,7 +970,7 @@ public class AddAssetDialogController {
 
         String details = shorten(track.description(), 150);
         if (details.isBlank()) {
-            details = track.artist().isBlank() ? "Genius match" : "Song by " + track.artist();
+            details = track.artist().isBlank() ? "Song match" : "Song by " + track.artist();
         }
         tmdbGenresLabel.setText(details);
 
@@ -1148,38 +1193,139 @@ public class AddAssetDialogController {
 
     @FXML
     private void onMovieSelected() {
-        movieToggle.setSelected(true);
-        songToggle.setSelected(false);
-        updateTypeUi();
+        selectType(AssetTypes.MOVIE);
     }
 
     @FXML
     private void onSongSelected() {
-        songToggle.setSelected(true);
-        movieToggle.setSelected(false);
+        selectType(AssetTypes.SONG);
+    }
+
+    @FXML
+    private void onCelebritySelected() {
+        selectType(AssetTypes.CELEBRITY);
+    }
+
+    @FXML
+    private void onEsterEggSelected() {
+        selectType(AssetTypes.EASTER_EGG);
+    }
+
+    private String selectedType() {
+        if (songToggle != null && songToggle.isSelected()) {
+            return AssetTypes.SONG;
+        }
+        if (celebrityToggle != null && celebrityToggle.isSelected()) {
+            return AssetTypes.CELEBRITY;
+        }
+        if (esterEggToggle != null && esterEggToggle.isSelected()) {
+            return AssetTypes.EASTER_EGG;
+        }
+        return AssetTypes.MOVIE;
+    }
+
+    private void selectType(String type) {
+        String normalized = AssetTypes.normalize(type);
+        movieToggle.setSelected(AssetTypes.MOVIE.equals(normalized));
+        songToggle.setSelected(AssetTypes.SONG.equals(normalized));
+        celebrityToggle.setSelected(AssetTypes.CELEBRITY.equals(normalized));
+        esterEggToggle.setSelected(AssetTypes.EASTER_EGG.equals(normalized));
         updateTypeUi();
     }
 
-    private void updateTypeUi() {
-        boolean movie = movieToggle.isSelected();
-        scene2CardWrap.setVisible(movie);
-        scene2CardWrap.setManaged(movie);
-        scene3CardWrap.setVisible(movie);
-        scene3CardWrap.setManaged(movie);
+    private void setTypeTogglesDisabled(boolean disabled) {
+        movieToggle.setDisable(disabled);
+        songToggle.setDisable(disabled);
+        celebrityToggle.setDisable(disabled);
+        esterEggToggle.setDisable(disabled);
+    }
 
-        dialogSubtitleLabel.setText(movie
-                ? "Add a movie with three scenes"
-                : "Add a song with one audio file");
-        scenesTitleLabel.setText(movie ? "Scenes" : "Audio file");
-        scenesHintLabel.setText(movie
-                ? "Choose three clips — difficulty follows file order (3 → 1)."
-                : "Choose one song — duration is read from the file.");
+    private static void show(Node node, boolean visible) {
+        if (node == null) {
+            return;
+        }
+        node.setVisible(visible);
+        node.setManaged(visible);
+    }
+
+    private void updateTypeUi() {
+        String type = selectedType();
+        boolean movie = AssetTypes.MOVIE.equals(type);
+        boolean song = AssetTypes.SONG.equals(type);
+        boolean celebrity = AssetTypes.CELEBRITY.equals(type);
+        boolean esterEgg = AssetTypes.EASTER_EGG.equals(type);
+        boolean game = movie || song;
+        boolean hasScenes = movie || song || esterEgg;
+        boolean showPosterUpload = game || celebrity || esterEgg;
+
+        show(lookupBlock, game);
+        show(celebrityPosterBlock, showPosterUpload);
+        show(categoryGenreGrid, game);
+        show(hintsBlock, game);
+        show(scenesBlock, hasScenes);
+
+        if (posterBlockTitleLabel != null && posterBlockHintLabel != null) {
+            if (celebrity) {
+                posterBlockTitleLabel.setText("Celebrity poster");
+                posterBlockHintLabel.setText("Add the celebrity's name and a poster. "
+                        + "More fields and the API provider will be added later.");
+            } else if (esterEgg) {
+                posterBlockTitleLabel.setText("Easter egg poster");
+                posterBlockHintLabel.setText("Upload a poster for the Easter egg (optional). "
+                        + "It is shown in asset management and on the loading badge.");
+            } else {
+                posterBlockTitleLabel.setText("Poster (optional)");
+                posterBlockHintLabel.setText("Upload your own poster for a manual entry. "
+                        + "An admin-uploaded poster always takes priority over TMDB artwork.");
+            }
+        }
+
+        show(scene1CardWrap, hasScenes);
+        show(scene2CardWrap, movie);
+        show(scene3CardWrap, movie);
+        show(scene1DifficultyLabel, game);
+        show(scene2DifficultyLabel, movie);
+        show(scene3DifficultyLabel, movie);
+        show(hint2Field, movie);
+        show(hint3Field, movie);
+
         if (movie) {
             setDifficultyLabel(scene1DifficultyLabel, 3);
             setDifficultyLabel(scene2DifficultyLabel, 2);
             setDifficultyLabel(scene3DifficultyLabel, 1);
-        } else {
+            scenesTitleLabel.setText("Scenes");
+            scenesHintLabel.setText("Choose three clips — difficulty follows file order (3 → 1).");
+            hintsHintLabel.setText("Shown to the player from easiest to hardest. Leave a hint blank to skip it.");
+            hint1Field.setPromptText("Hint 1 (easiest)");
+            dialogSubtitleLabel.setText("Add a movie with three scenes");
+            titleField.setPromptText("e.g. The Lord of the Rings");
+        } else if (song) {
             setDifficultyLabel(scene1DifficultyLabel, 1);
+            scenesTitleLabel.setText("Audio file");
+            scenesHintLabel.setText("Choose one song — duration is read from the file.");
+            hintsHintLabel.setText("One hint for the song. Leave it blank to skip it.");
+            hint1Field.setPromptText("Hint");
+            dialogSubtitleLabel.setText("Add a song with one audio file");
+            titleField.setPromptText("e.g. Blinding Lights");
+        } else if (esterEgg) {
+            setDifficultyLabel(scene1DifficultyLabel, 1);
+            scenesTitleLabel.setText("Video file");
+            scenesHintLabel.setText("Choose one video clip — duration is read from the file.");
+            dialogSubtitleLabel.setText("Add an Easter Egg with one video file");
+            titleField.setPromptText("e.g. Hidden blooper");
+        } else {
+            dialogSubtitleLabel.setText("Add a celebrity with a name and poster");
+            titleField.setPromptText("e.g. Tom Hanks");
+        }
+
+        if (pendingFiles[0] == null) {
+            scene1MetaLabel.setText(defaultMetaText(0));
+        }
+        if (pendingFiles[1] == null) {
+            scene2MetaLabel.setText(defaultMetaText(1));
+        }
+        if (pendingFiles[2] == null) {
+            scene3MetaLabel.setText(defaultMetaText(2));
         }
 
         // Switch the lookup card to the chosen type and drop stale results.
@@ -1190,25 +1336,90 @@ public class AddAssetDialogController {
         stopTmdbLoading();
         if (tmdbResults != null) {
             tmdbResults.getItems().clear();
-            tmdbResults.setVisible(false);
-            tmdbResults.setManaged(false);
+            show(tmdbResults, false);
         }
         if (tmdbSelection != null) {
-            tmdbSelection.setVisible(false);
-            tmdbSelection.setManaged(false);
+            show(tmdbSelection, false);
         }
         selectedMovie = null;
         selectedTrack = null;
-        updateSearchUi(movie);
+        if (game) {
+            updateSearchUi(movie);
+        }
+        if (showPosterUpload) {
+            renderCelebrityPoster();
+        }
+    }
 
-        if (pendingFiles[0] == null) {
-            scene1MetaLabel.setText(defaultMetaText(0));
+    // ------------------------------------------------------------------
+    // Celebrity poster
+    // ------------------------------------------------------------------
+
+    @FXML
+    private void onChooseCelebrityPoster() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Choose poster");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                "Image files", "*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp", "*.webp"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("All files", "*.*"));
+        File file = chooser.showOpenDialog(stage == null ? owner : stage);
+        if (file == null) {
+            return;
         }
-        if (pendingFiles[1] == null) {
-            scene2MetaLabel.setText(defaultMetaText(1));
+        if (!file.isFile()) {
+            showError("That file could not be read.");
+            return;
         }
-        if (pendingFiles[2] == null) {
-            scene3MetaLabel.setText(defaultMetaText(2));
+        Image preview;
+        try {
+            preview = new Image(file.toURI().toString());
+        } catch (RuntimeException e) {
+            preview = null;
+        }
+        if (preview == null || preview.isError()) {
+            showError("Choose a valid image file for the poster.");
+            return;
+        }
+        errorLabel.setText("");
+        pendingCelebrityPoster = file;
+        renderCelebrityPoster();
+    }
+
+    @FXML
+    private void onClearCelebrityPoster() {
+        pendingCelebrityPoster = null;
+        renderCelebrityPoster();
+    }
+
+    private void renderCelebrityPoster() {
+        if (celebrityPosterPreview == null) {
+            return;
+        }
+        if (clearCelebrityPosterButton != null) {
+            clearCelebrityPosterButton.setDisable(pendingCelebrityPoster == null);
+        }
+        celebrityPosterPreview.getChildren().clear();
+        Image image = null;
+        if (pendingCelebrityPoster != null) {
+            try {
+                image = new Image(pendingCelebrityPoster.toURI().toString(), 320, 0, true, true);
+            } catch (RuntimeException ignored) {
+                image = null;
+            }
+        } else if (existingCelebrityPoster != null && !existingCelebrityPoster.isBlank()) {
+            image = PosterStore.load(existingCelebrityPoster, 320);
+        }
+        if (image != null && !image.isError()) {
+            ImageView view = new ImageView(image);
+            view.setFitWidth(celebrityPosterPreview.getMaxWidth());
+            view.setFitHeight(celebrityPosterPreview.getMaxHeight());
+            view.setPreserveRatio(true);
+            view.setSmooth(true);
+            celebrityPosterPreview.getChildren().add(view);
+        } else {
+            Label placeholder = new Label("🖼");
+            placeholder.getStyleClass().add("poster-placeholder");
+            celebrityPosterPreview.getChildren().add(placeholder);
         }
     }
 
@@ -1287,9 +1498,10 @@ public class AddAssetDialogController {
 
     private String defaultMetaText(int index) {
         if (index == 0) {
-            return movieToggle.isSelected()
-                    ? "Browse for a video file"
-                    : "Browse for an audio file";
+            if (AssetTypes.SONG.equals(selectedType())) {
+                return "Browse for an audio file";
+            }
+            return "Browse for a video file";
         }
         return "Browse for a video file";
     }
@@ -1317,10 +1529,13 @@ public class AddAssetDialogController {
     }
 
     private void chooseFile(int index) {
-        boolean movie = movieToggle.isSelected();
+        String type = selectedType();
+        boolean movie = AssetTypes.MOVIE.equals(type);
+        boolean song = AssetTypes.SONG.equals(type);
         FileChooser chooser = new FileChooser();
-        chooser.setTitle(movie ? "Choose scene " + (index + 1) : "Choose audio file");
-        if (movie) {
+        chooser.setTitle(movie ? "Choose scene " + (index + 1)
+                : song ? "Choose audio file" : "Choose video file");
+        if (!song) {
             chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
                     "Video files", "*.mp4", "*.mkv", "*.mov", "*.avi", "*.webm", "*.m4v"));
         } else {
@@ -1404,7 +1619,8 @@ public class AddAssetDialogController {
                 titleField.setText(parsedTitle);
             }
         }
-        if (selectedGenres.isEmpty() && info.genre() != null && !info.genre().isBlank()) {
+        if (selectedGenres.isEmpty() && AssetTypes.isGameType(selectedType())
+                && info.genre() != null && !info.genre().isBlank()) {
             selectedGenres.add(info.genre().trim());
             renderGenreTags();
         }
@@ -1424,17 +1640,29 @@ public class AddAssetDialogController {
             return;
         }
 
-        boolean movie = movieToggle.isSelected();
+        String type = selectedType();
+        boolean movie = AssetTypes.MOVIE.equals(type);
+        boolean song = AssetTypes.SONG.equals(type);
+        boolean celebrity = AssetTypes.CELEBRITY.equals(type);
         boolean editing = editContentId != null;
-        int required = movie ? 3 : 1;
+        int required = AssetTypes.sceneCount(type);
+
+        if (celebrity) {
+            boolean hasPoster = pendingCelebrityPoster != null
+                    || (editing && existingCelebrityPoster != null
+                    && !existingCelebrityPoster.isBlank());
+            if (restoreContentId == null && !hasPoster) {
+                showError("Choose a poster for the celebrity.");
+                return;
+            }
+        }
+
         if (editing) {
             for (int i = 0; i < required; i++) {
                 boolean empty = pendingFiles[i] == null
                         && (!hasExistingFile(i) || editExistingCleared[i]);
                 if (empty) {
-                    showError(movie
-                            ? "Choose a replacement file for every cleared scene."
-                            : "Choose the audio file.");
+                    showError(editingMediaError(type));
                     return;
                 }
             }
@@ -1450,9 +1678,7 @@ public class AddAssetDialogController {
         } else {
             for (int i = 0; i < required; i++) {
                 if (pendingFiles[i] == null) {
-                    showError(movie
-                            ? "Choose all three scene files."
-                            : "Choose the audio file.");
+                    showError(addingMediaError(type));
                     return;
                 }
             }
@@ -1468,21 +1694,24 @@ public class AddAssetDialogController {
             }
         }
 
-        String category = domesticSelected() ? "Domestic" : "International";
-        if (selectedGenres.isEmpty()) {
+        if (AssetTypes.isGameType(type) && selectedGenres.isEmpty()) {
             showError("Add at least one genre.");
             genreInput.requestFocus();
             return;
         }
 
         List<String> hints = new ArrayList<>();
-        addHint(hints, hint1Field);
-        addHint(hints, hint2Field);
-        addHint(hints, hint3Field);
+        if (AssetTypes.isGameType(type)) {
+            addHint(hints, hint1Field);
+            if (movie) {
+                addHint(hints, hint2Field);
+                addHint(hints, hint3Field);
+            }
+        }
 
         // Difficulty follows file order: scene 1 is 3 (hardest), then 2, then 1.
         // Editing keeps the levels already stored in the library.
-        int[] difficulty = new int[3];
+        int[] difficulty = new int[required];
         for (int i = 0; i < required; i++) {
             if (editing && i < editDifficulties.size()) {
                 difficulty[i] = editDifficulties.get(i);
@@ -1491,11 +1720,24 @@ public class AddAssetDialogController {
             }
         }
 
+        String category;
+        if (AssetTypes.isGameType(type)) {
+            category = domesticSelected() ? "Domestic" : "International";
+        } else if (editData != null && editData.category() != null
+                && !editData.category().isBlank()) {
+            category = editData.category();
+        } else {
+            category = "International";
+        }
+
         File[] files = pendingFiles.clone();
         Double[] capturedDurations = durations.clone();
         boolean active = activeCheck.isSelected();
-        List<String> finalGenres = List.copyOf(selectedGenres);
+        List<String> finalGenres = AssetTypes.isGameType(type)
+                ? List.copyOf(selectedGenres) : List.of();
         TmdbMovie movieChoice = movie ? selectedMovie : null;
+        GeniusSong trackChoice = song ? selectedTrack : null;
+        File celebrityPosterChoice = pendingCelebrityPoster;
 
         saving = true;
         saveButton.setDisable(true);
@@ -1512,25 +1754,49 @@ public class AddAssetDialogController {
                     int newTmdbId = 0;
                     int newYear = 0;
                     String newOverview = null;
-                    if (movieChoice != null && movieChoice.hasPoster()) {
-                        try {
-                            newPoster = PosterStore.download(movieChoice);
-                        } catch (IOException | RuntimeException ignored) {
-                            newPoster = null; // Keep the stored poster.
+                    if (celebrityPosterChoice != null && acceptsPosterUpload(type)) {
+                        // An admin-uploaded poster outranks any TMDB artwork.
+                        newPoster = PosterStore.saveUpload(celebrityPosterChoice, title, type);
+                    } else if (movieChoice != null && movieChoice.hasPoster()) {
+                        if (PosterStore.isAdminUploaded(existingCelebrityPoster)) {
+                            newPoster = existingCelebrityPoster;
+                        } else {
+                            try {
+                                newPoster = PosterStore.download(movieChoice);
+                            } catch (IOException | RuntimeException ignored) {
+                                newPoster = null; // Keep the stored poster.
+                            }
+                        }
+                    } else if (trackChoice != null && trackChoice.hasArt()) {
+                        if (PosterStore.isAdminUploaded(existingCelebrityPoster)) {
+                            newPoster = existingCelebrityPoster;
+                        } else {
+                            try {
+                                newPoster = PosterStore.downloadArt(trackChoice.artUrl(),
+                                        trackChoice.title(), trackChoice.id());
+                            } catch (IOException | RuntimeException ignored) {
+                                newPoster = null; // Keep the stored poster.
+                            }
                         }
                     }
                     if (newPoster != null) {
-                        // TMDB metadata is stored with the poster, so both
-                        // change together (or not at all).
-                        newTmdbId = movieChoice.id();
-                        newYear = movieChoice.year();
-                        newOverview = movieChoice.overview();
+                        if (movieChoice != null) {
+                            // TMDB metadata is stored with the poster, so both
+                            // change together (or not at all).
+                            newTmdbId = movieChoice.id();
+                            newYear = movieChoice.year();
+                            newOverview = movieChoice.overview();
+                        } else if (editData != null) {
+                            // Keep existing metadata when only the poster changed.
+                            newTmdbId = editData.tmdbId();
+                            newYear = editData.releaseYear();
+                            newOverview = editData.overview();
+                        }
                     }
                     List<Integer> levels = new ArrayList<>();
                     for (int i = 0; i < required; i++) {
                         levels.add(difficulty[i]);
                     }
-                    CopyResult replacementCopy = null;
                     ReplacementResult replacement = null;
                     try {
                         List<AssetAdminDao.SceneReplacement> replacements = new ArrayList<>();
@@ -1543,7 +1809,7 @@ public class AddAssetDialogController {
                         }
                         if (replacing) {
                             replacement = replaceSceneFilesInLibrary(
-                                    title, files, required, movie, editData);
+                                    title, files, required, type, editData);
                             for (int i = 0; i < required; i++) {
                                 if (files[i] == null) {
                                     continue;
@@ -1573,7 +1839,7 @@ public class AddAssetDialogController {
                     }
                 }
 
-                CopyResult copy = copyIntoLibrary(title, files, required, movie);
+                CopyResult copy = copyIntoLibrary(title, files, required, type);
                 try {
                     if (restoreContentId != null) {
                         List<String> paths = copy.resourcePaths();
@@ -1595,7 +1861,11 @@ public class AddAssetDialogController {
                                 capturedDurations[i]));
                     }
                     String posterFile = null;
-                    if (movieChoice != null && movieChoice.hasPoster()) {
+                    if (celebrityPosterChoice != null && acceptsPosterUpload(type)) {
+                        // An admin-uploaded poster outranks any TMDB artwork.
+                        posterFile = PosterStore.saveUpload(celebrityPosterChoice, title, type);
+                    }
+                    if (posterFile == null && movieChoice != null && movieChoice.hasPoster()) {
                         try {
                             posterFile = PosterStore.download(movieChoice);
                         } catch (IOException | RuntimeException ignored) {
@@ -1603,8 +1873,17 @@ public class AddAssetDialogController {
                             posterFile = null;
                         }
                     }
+                    if (posterFile == null && trackChoice != null && trackChoice.hasArt()) {
+                        try {
+                            posterFile = PosterStore.downloadArt(trackChoice.artUrl(),
+                                    trackChoice.title(), trackChoice.id());
+                        } catch (IOException | RuntimeException ignored) {
+                            // The asset is still usable without artwork.
+                            posterFile = null;
+                        }
+                    }
                     AssetDao.NewAsset asset = new AssetDao.NewAsset(
-                            movie ? "movie" : "song",
+                            type,
                             title,
                             category.toLowerCase(Locale.ROOT),
                             active,
@@ -1624,10 +1903,10 @@ public class AddAssetDialogController {
             }
         };
         saveTask.setOnSucceeded(event -> {
+            closeDialog();
             if (onSaved != null) {
                 onSaved.run();
             }
-            closeDialog();
         });
         saveTask.setOnFailed(event -> {
             saving = false;
@@ -1641,6 +1920,32 @@ public class AddAssetDialogController {
         Thread thread = new Thread(saveTask, "asset-save");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    private static boolean acceptsPosterUpload(String type) {
+        String normalized = AssetTypes.normalize(type);
+        return AssetTypes.MOVIE.equals(normalized)
+                || AssetTypes.SONG.equals(normalized)
+                || AssetTypes.CELEBRITY.equals(normalized)
+                || AssetTypes.EASTER_EGG.equals(normalized);
+    }
+
+    private static String addingMediaError(String type) {
+        return switch (AssetTypes.normalize(type)) {
+            case AssetTypes.MOVIE -> "Choose all three scene files.";
+            case AssetTypes.SONG -> "Choose the audio file.";
+            case AssetTypes.EASTER_EGG -> "Choose the video file.";
+            default -> "Choose a file.";
+        };
+    }
+
+    private static String editingMediaError(String type) {
+        return switch (AssetTypes.normalize(type)) {
+            case AssetTypes.MOVIE -> "Choose a replacement file for every cleared scene.";
+            case AssetTypes.SONG -> "Choose the audio file.";
+            case AssetTypes.EASTER_EGG -> "Choose the video file.";
+            default -> "Choose a file.";
+        };
     }
 
     private static void addHint(List<String> hints, TextField field) {
@@ -1670,7 +1975,10 @@ public class AddAssetDialogController {
     // ------------------------------------------------------------------
 
     private static CopyResult copyIntoLibrary(String title, File[] files, int count,
-                                              boolean movie) throws IOException {
+                                              String contentType) throws IOException {
+        if (count <= 0) {
+            return new CopyResult(null, null, List.of());
+        }
         Files.createDirectories(MEDIA_LIBRARY);
         String baseName = sanitizeFolderName(title);
         Path directory = MEDIA_LIBRARY.resolve(baseName);
@@ -1691,7 +1999,7 @@ public class AddAssetDialogController {
         try {
             for (int i = 0; i < count; i++) {
                 String extension = extensionOf(files[i].getName());
-                String fileName = (movie ? "scene" + (i + 1) : "audio") + extension;
+                String fileName = mediaBaseName(contentType, i) + extension;
                 Files.copy(files[i].toPath(), directory.resolve(fileName),
                         StandardCopyOption.REPLACE_EXISTING);
                 if (buildDirectory != null) {
@@ -1716,15 +2024,24 @@ public class AddAssetDialogController {
      * back when saving the database rows fails.
      */
     private static ReplacementResult replaceSceneFilesInLibrary(
-            String title, File[] files, int count, boolean movie,
+            String title, File[] files, int count, String contentType,
             AssetAdminDao.EditData editData) throws IOException {
-        return replaceSceneFilesInLibrary(title, files, count, movie, editData,
+        return replaceSceneFilesInLibrary(title, files, count, contentType, editData,
                 MEDIA_LIBRARY, MEDIA_LIBRARY_BUILD, Path.of("target/classes"));
     }
 
     /** Testable core: the library roots are explicit instead of project paths. */
     static ReplacementResult replaceSceneFilesInLibrary(
             String title, File[] files, int count, boolean movie,
+            AssetAdminDao.EditData editData,
+            Path library, Path buildLibrary, Path buildRoot) throws IOException {
+        return replaceSceneFilesInLibrary(title, files, count,
+                movie ? AssetTypes.MOVIE : AssetTypes.SONG,
+                editData, library, buildLibrary, buildRoot);
+    }
+
+    static ReplacementResult replaceSceneFilesInLibrary(
+            String title, File[] files, int count, String contentType,
             AssetAdminDao.EditData editData,
             Path library, Path buildLibrary, Path buildRoot) throws IOException {
         List<String> resourcePaths = new ArrayList<>(Collections.nCopies(count, (String) null));
@@ -1742,7 +2059,7 @@ public class AddAssetDialogController {
 
                 String savedName = savedPath == null ? null : fileName(savedPath);
                 Path target = uniqueTarget(folder,
-                        targetName(savedName, files[i], i, movie), savedName);
+                        targetName(savedName, files[i], i, contentType), savedName);
                 result.install(files[i], target);
                 if (savedName != null && !target.getFileName().toString().equals(savedName)) {
                     // A new extension gives a new name; the old clip is retired
@@ -1788,14 +2105,23 @@ public class AddAssetDialogController {
     }
 
     /** Keeps the saved file name so the clip is overwritten in place. */
-    private static String targetName(String savedName, File file, int index, boolean movie) {
+    private static String targetName(String savedName, File file, int index, String contentType) {
         String newExtension = extensionOf(file.getName());
         String savedExtension = savedName == null ? "" : extensionOf(savedName);
         if (savedName != null
                 && (newExtension.isEmpty() || newExtension.equalsIgnoreCase(savedExtension))) {
             return savedName;
         }
-        return (movie ? "scene" + (index + 1) : "audio") + newExtension;
+        return mediaBaseName(contentType, index) + newExtension;
+    }
+
+    /** File name inside the asset folder: scene1/2/3, audio or video. */
+    private static String mediaBaseName(String contentType, int index) {
+        return switch (AssetTypes.normalize(contentType)) {
+            case AssetTypes.MOVIE -> "scene" + (index + 1);
+            case AssetTypes.SONG -> "audio";
+            default -> "video";
+        };
     }
 
     /** Avoids clobbering another scene when the uploaded extension changes. */

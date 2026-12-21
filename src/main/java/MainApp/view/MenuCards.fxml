@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import javafx.geometry.Pos?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.SVGPath?>
 
 <BorderPane fx:id="menuRoot" prefHeight="860.0" prefWidth="1320.0"
-            style="-fx-background-color: #212121;"
-            styleClass="page menu-page" stylesheets="@MenuCards.css"
+            styleClass="page, menu-page" stylesheets="@MenuCards.css"
             xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="MainApp.controller.MenuCardsController">
 
@@ -22,21 +24,16 @@
             <children>
                 <HBox alignment="CENTER_LEFT" spacing="10.0">
                     <children>
-                        <StackPane maxHeight="38.0" maxWidth="38.0" minHeight="38.0" minWidth="38.0" prefHeight="38.0" prefWidth="38.0" styleClass="film-badge">
-                            <children>
-                                <SVGPath content="M4.18 2h15.64A2.18 2.18 0 0 1 22 4.18v15.64A2.18 2.18 0 0 1 19.82 22H4.18A2.18 2.18 0 0 1 2 19.82V4.18A2.18 2.18 0 0 1 4.18 2z M7 2v20 M17 2v20 M2 12h20 M2 7h5 M2 17h5 M17 17h5 M17 7h5" scaleX="1.42" scaleY="1.42" styleClass="film-badge-icon" />
-                            </children>
-                        </StackPane>
-                        <VBox spacing="0.0">
+                        <ImageView fx:id="brandLogo" fitWidth="32.0" fitHeight="32.0"
+                                   preserveRatio="true" smooth="true" styleClass="header-brand-logo" />
+                        <VBox alignment="CENTER_LEFT" spacing="0.0">
                             <children>
                                 <Label styleClass="header-brand" text="GuessIt" />
-                                <Label styleClass="header-brand-sub" text="Movie quiz" />
                             </children>
                         </VBox>
                     </children>
                 </HBox>
                 <Region HBox.hgrow="ALWAYS" />
-                <Label fx:id="welcomeLabel" styleClass="header-note" text="Welcome back, Guest Player" />
                 <Button fx:id="mainMenuButton" mnemonicParsing="false" onAction="#handleMainMenu" styleClass="ghost-btn" text="Main menu" />
                 <Button fx:id="logoutButton" mnemonicParsing="false" onAction="#handleLogout" styleClass="ghost-btn" text="Log out" />
             </children>
@@ -46,18 +43,17 @@
     <center>
         <StackPane>
             <children>
+                <Pane fx:id="topPosterBand" maxHeight="154.0" maxWidth="Infinity" minHeight="154.0"
+                      mouseTransparent="true" prefHeight="154.0" styleClass="poster-band"
+                      StackPane.alignment="TOP_CENTER" />
+                <Pane fx:id="bottomPosterBand" maxHeight="172.0" maxWidth="Infinity" minHeight="172.0"
+                      mouseTransparent="true" prefHeight="172.0" styleClass="poster-band"
+                      StackPane.alignment="BOTTOM_CENTER" />
                 <VBox>
                     <children>
-                        <VBox fx:id="menuIntro" spacing="5.0" styleClass="menu-intro">
-                            <children>
-                                <Label styleClass="section-heading" text="Choose a game" />
-                                <Label styleClass="menu-hint" text="More modes will be added later." />
-                            </children>
-                        </VBox>
-
                         <ScrollPane fx:id="menuScroll" fitToHeight="true" hbarPolicy="NEVER" pannable="true" styleClass="menu-scroll" vbarPolicy="NEVER" VBox.vgrow="ALWAYS">
                             <content>
-                                <HBox fx:id="cardRow" alignment="CENTER_LEFT" spacing="20.0" styleClass="menu-row">
+                                <HBox fx:id="cardRow" alignment="CENTER" spacing="20.0" styleClass="menu-row">
                                     <children>
 
                                         <!-- ============================ movie card ============================ -->
@@ -86,27 +82,29 @@
                                             </children>
                                         </StackPane>
 
-                                        <!-- ============================ song card (locked) ============================ -->
-                                        <StackPane fx:id="songCard" accessibleRole="BUTTON" accessibleText="Song mode — coming soon" maxHeight="540.0" maxWidth="1000.0" onMouseClicked="#openSong" prefHeight="540.0" prefWidth="1000.0" styleClass="game-card-song game-card-locked">
+                                        <!-- ============================ song card ============================ -->
+                                        <StackPane fx:id="songCard" accessibleRole="BUTTON" accessibleText="Song mode" maxHeight="540.0" maxWidth="1000.0" onMouseClicked="#openSong" prefHeight="540.0" prefWidth="1000.0" styleClass="game-card-song">
                                             <children>
                                                 <Region maxHeight="540.0" maxWidth="1000.0" styleClass="card-fade-song" />
-                                                <Region maxHeight="540.0" maxWidth="1000.0" styleClass="lock-scrim" />
-                                                <VBox alignment="CENTER" maxWidth="440.0" spacing="9.0" styleClass="lock-box" StackPane.alignment="CENTER">
+                                                <VBox alignment="TOP_LEFT" maxHeight="Infinity" maxWidth="640.0" prefWidth="416.0" spacing="10.0" StackPane.alignment="CENTER_LEFT">
                                                     <padding>
-                                                        <Insets bottom="8.0" top="8.0" />
+                                                        <Insets bottom="34.0" left="38.0" right="38.0" top="34.0" />
                                                     </padding>
                                                     <children>
-                                                        <StackPane maxHeight="64.0" maxWidth="64.0" minHeight="64.0" minWidth="64.0" prefHeight="64.0" prefWidth="64.0" styleClass="lock-circle">
+                                                        <Label maxWidth="-Infinity" styleClass="menu-availability menu-availability-live" text="Available now" />
+                                                        <Region VBox.vgrow="ALWAYS" />
+                                                        <StackPane maxHeight="48.0" maxWidth="48.0" minHeight="48.0" minWidth="48.0" prefHeight="48.0" prefWidth="48.0" styleClass="icon-box">
                                                             <children>
-                                                                <SVGPath content="M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2z M7 11V7a5 5 0 0 1 10 0v4" scaleX="1.22" scaleY="1.22" styleClass="lock-icon" />
+                                                                <SVGPath content="M9 18V5l12-2v13 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z M21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" scaleX="0.83" scaleY="0.83" styleClass="icon-stroke-soft" />
                                                             </children>
                                                         </StackPane>
-                                                        <Label styleClass="lock-title" text="Song" />
-                                                        <Label maxWidth="-Infinity" styleClass="lock-pill" text="COMING SOON" />
-                                                        <Label alignment="CENTER" maxWidth="360.0" styleClass="lock-caption" text="Guess the track from short audio cues." textAlignment="CENTER" wrapText="true" />
+                                                        <Label styleClass="menu-title" text="Song" />
+                                                        <Label styleClass="menu-tagline" text="Name that track" />
+                                                        <Label maxWidth="430.0" styleClass="menu-copy" text="Listen to a short clip and guess the song." wrapText="true" />
+                                                        <Label maxWidth="560.0" styleClass="menu-details" text="Choose your rounds, timer and answer mode. Start with a short audio clip and reveal more of the track, hints or another song for fewer points. 10,000 points per round." wrapText="true" />
+                                                        <Label maxWidth="-Infinity" styleClass="menu-open" text="Play song mode  →" />
                                                     </children>
                                                 </VBox>
-                                                <Label alignment="CENTER" mouseTransparent="true" styleClass="lock-notice" text="Coming soon" textAlignment="CENTER" visible="false" />
                                             </children>
                                         </StackPane>
 

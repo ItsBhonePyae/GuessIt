@@ -6,8 +6,10 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -17,6 +19,9 @@
             stylesheets="@AssetsManagement.css"
             xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="MainApp.admin.controller.AssetManagementController">
+    <fx:define>
+        <ToggleGroup fx:id="assetTypeGroup" />
+    </fx:define>
     <children>
         <VBox spacing="14.0" styleClass="content-container" AnchorPane.bottomAnchor="0.0"
               AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
@@ -24,19 +29,26 @@
                 <Insets bottom="18.0" left="24.0" right="24.0" top="18.0" />
             </padding>
             <children>
-                <HBox alignment="CENTER_LEFT" spacing="12.0">
-                    <children>
-                        <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="260.0"
-                                   promptText="Search assets by title..." styleClass="search-field" />
-                        <Region HBox.hgrow="ALWAYS" />
-                        <Button onAction="#openAddDialog" styleClass="add-asset-button"
-                                text="+ Add new" />
-                    </children>
-                </HBox>
-
                 <VBox spacing="14.0" styleClass="dashboard-panel" VBox.vgrow="ALWAYS">
                     <children>
-                        <Label styleClass="page-title" text="Assets Management" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                            <children>
+                                <Label styleClass="page-title" text="Assets Management" />
+                                <Region HBox.hgrow="ALWAYS" />
+                                <Button onAction="#openAddDialog" styleClass="add-asset-button"
+                                        text="+ Add new" />
+                            </children>
+                        </HBox>
+
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                            <children>
+                                <TextField fx:id="searchField" onAction="#applyFilters" prefWidth="260.0"
+                                           promptText="Search assets by title..." styleClass="search-field" />
+                                <Button onAction="#applyFilters" styleClass="action-button"
+                                        text="Search" />
+                                <Region HBox.hgrow="ALWAYS" />
+                            </children>
+                        </HBox>
 
                         <HBox spacing="15.0">
                             <children>
@@ -60,6 +72,12 @@
                                 </VBox>
                                 <VBox spacing="8.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
                                     <children>
+                                        <Label styleClass="stat-description" text="Easter Eggs" />
+                                        <Label fx:id="totalEsterEggsLabel" styleClass="stat-number" text="0" />
+                                    </children>
+                                </VBox>
+                                <VBox spacing="8.0" styleClass="stat-card" HBox.hgrow="ALWAYS">
+                                    <children>
                                         <Label styleClass="stat-description" text="Total Assets" />
                                         <Label fx:id="totalAssetsLabel" styleClass="stat-number" text="0" />
                                     </children>
@@ -71,7 +89,28 @@
 
                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                             <children>
-                                <Label styleClass="section-title" text="Asset Library" />
+                                <HBox alignment="CENTER_LEFT" spacing="5.0" styleClass="asset-type-pills">
+                                    <children>
+                                        <ToggleButton fx:id="allTypeToggle" onAction="#showAllAssets"
+                                                      styleClass="asset-type-pill" text="All"
+                                                      toggleGroup="$assetTypeGroup" />
+                                        <ToggleButton fx:id="movieTypeToggle" onAction="#showMovieAssets"
+                                                      styleClass="asset-type-pill" text="Movies"
+                                                      toggleGroup="$assetTypeGroup" />
+                                        <ToggleButton fx:id="songTypeToggle" onAction="#showSongAssets"
+                                                      styleClass="asset-type-pill" text="Songs"
+                                                      toggleGroup="$assetTypeGroup" />
+                                        <ToggleButton fx:id="celebrityTypeToggle" onAction="#showCelebrityAssets"
+                                                      styleClass="asset-type-pill" text="Celebrity"
+                                                      toggleGroup="$assetTypeGroup" />
+                                        <ToggleButton fx:id="esterEggTypeToggle" onAction="#showEsterEggAssets"
+                                                      styleClass="asset-type-pill" text="Easter Eggs"
+                                                      toggleGroup="$assetTypeGroup" />
+                                        <ToggleButton fx:id="removedTypeToggle" onAction="#showRemovedAssets"
+                                                      styleClass="asset-type-pill" text="Removed"
+                                                      toggleGroup="$assetTypeGroup" />
+                                    </children>
+                                </HBox>
                                 <Region HBox.hgrow="ALWAYS" />
                                 <Button fx:id="fetchPostersButton" onAction="#fetchPosters"
                                         styleClass="action-button" text="Fetch posters" />
@@ -85,12 +124,12 @@
                                 <ScrollPane fx:id="cardScroll" fitToWidth="true" hbarPolicy="NEVER"
                                             styleClass="asset-scroll" VBox.vgrow="ALWAYS">
                                     <content>
-                                        <GridPane fx:id="cardGrid" hgap="16.0" styleClass="asset-grid"
-                                                  vgap="16.0">
+                                        <FlowPane fx:id="cardGrid" alignment="TOP_CENTER" hgap="14.0"
+                                                  styleClass="asset-grid" vgap="14.0">
                                             <padding>
-                                                <Insets bottom="8.0" left="2.0" right="8.0" top="2.0" />
+                                                <Insets bottom="8.0" left="4.0" right="8.0" top="2.0" />
                                             </padding>
-                                        </GridPane>
+                                        </FlowPane>
                                     </content>
                                 </ScrollPane>
                                 <Label fx:id="emptyLabel" mouseTransparent="true"
@@ -99,10 +138,9 @@
                             </children>
                         </StackPane>
 
-                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                        <HBox alignment="CENTER" spacing="10.0">
                             <children>
-                                <Label fx:id="statusLabel" styleClass="status" text="Loading…" />
-                                <Region HBox.hgrow="ALWAYS" />
+                                <Label fx:id="statusLabel" managed="false" styleClass="status" text="Loading…" visible="false" />
                                 <Button fx:id="prevButton" onAction="#handlePrevious"
                                         styleClass="asset-pager-button" />
                                 <Label fx:id="pageLabel" styleClass="asset-page-label" text="1 / 1" />

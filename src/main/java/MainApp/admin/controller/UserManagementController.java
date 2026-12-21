@@ -27,7 +27,7 @@ import MainApp.admin.model.UserFilterCriteria;
 import MainApp.admin.model.UserRow;
 import MainApp.admin.util.AdminModalHost;
 import MainApp.admin.util.AdminSession;
-import MainApp.admin.util.SmoothScroll;
+import MainApp.util.Toast;
 
 import java.io.IOException;
 import java.net.URL;
@@ -60,6 +60,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     @FXML private Label adminsCountLabel;
     @FXML private Label playersStatIcon;
     @FXML private Label adminsStatIcon;
+    @FXML private Button allFilterButton;
     @FXML private Button activeFilterButton;
     @FXML private Button suspendFilterButton;
     @FXML private Button banFilterButton;
@@ -74,6 +75,10 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     private final PauseTransition searchDebounce = new PauseTransition(Duration.millis(120));
     private boolean quietSearch;
     private int page = 1;
+    private boolean pageVisible = true;
+    private boolean disposed;
+    private final List<javafx.animation.Animation> cardAnimations = new ArrayList<>();
+    private javafx.beans.value.ChangeListener<String> searchListener;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -82,7 +87,6 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         Icons.on(prevPageButton, Feather.CHEVRON_LEFT, 16);
         Icons.on(nextPageButton, Feather.CHEVRON_RIGHT, 16);
 
-        SmoothScroll.install(cardScroll);
         cardScroll.setFitToWidth(true);
 
         cardGrid.getColumnConstraints().clear();
@@ -94,21 +98,76 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
 
         // Live search: every typed letter filters the cards straight away.
         searchDebounce.setOnFinished(event -> {
+            if (disposed || !pageVisible) {
+                return;
+            }
             page = 1;
             load();
         });
-        searchField.textProperty().addListener((observable, before, after) -> {
-            if (!quietSearch) {
+        searchListener = (observable, before, after) -> {
+            if (!quietSearch && !disposed && pageVisible) {
                 searchDebounce.playFromStart();
             }
-        });
+        };
+        searchField.textProperty().addListener(searchListener);
 
         updateStatusFilterButtons();
         refresh();
     }
 
     @Override
+    public void onPageShown() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = true;
+    }
+
+    @Override
+    public void onPageHidden() {
+        if (disposed) {
+            return;
+        }
+        pageVisible = false;
+        searchDebounce.stop();
+        stopCardAnimations();
+        if (cardGrid != null) {
+            cardGrid.getChildren().clear();
+        }
+        visibleUsers.clear();
+    }
+
+    @Override
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        onPageHidden();
+        disposed = true;
+        searchDebounce.stop();
+        stopCardAnimations();
+        if (searchField != null && searchListener != null) {
+            searchField.textProperty().removeListener(searchListener);
+            searchListener = null;
+        }
+        if (cardGrid != null) {
+            cardGrid.getChildren().clear();
+        }
+        visibleUsers.clear();
+    }
+
+    private void stopCardAnimations() {
+        for (javafx.animation.Animation animation : cardAnimations) {
+            animation.stop();
+        }
+        cardAnimations.clear();
+    }
+
+    @Override
     public void refresh() {
+        if (disposed || !pageVisible) {
+            return;
+        }
         String pending = AdminSession.consumePendingSearch();
         if (!pending.isBlank()) {
             quietSearch = true;
@@ -123,6 +182,11 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         searchDebounce.stop();
         page = 1;
         load();
+    }
+
+    @FXML
+    void filterAll() {
+        setStatusFilter("All statuses");
     }
 
     @FXML
@@ -169,6 +233,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     }
 
     private void updateStatusFilterButtons() {
+        setFilterButtonActive(allFilterButton, "All statuses".equalsIgnoreCase(selectedStatus));
         setFilterButtonActive(activeFilterButton, "active".equals(selectedStatus));
         setFilterButtonActive(suspendFilterButton, "suspended".equals(selectedStatus));
         setFilterButtonActive(banFilterButton, "banned".equals(selectedStatus));
@@ -179,11 +244,9 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         if (button == null) {
             return;
         }
-        button.getStyleClass().remove("filter-button-active");
+        button.getStyleClass().remove("filter-pill-active");
         if (active) {
-            button.getStyleClass().add("filter-button-active");
-        } else if (!button.getStyleClass().contains("filter-button")) {
-            button.getStyleClass().add("filter-button");
+            button.getStyleClass().add("filter-pill-active");
         }
     }
 
@@ -238,6 +301,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
             loader.<AddAdminController>getController().init(username -> {
                 load();
                 statusLabel.setText("Created admin " + username);
+                Toast.success(statusLabel, "Created admin " + username);
             });
             AdminModalHost.show(root);
         } catch (IOException e) {
@@ -246,6 +310,9 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     }
 
     private void load() {
+        if (disposed || !pageVisible) {
+            return;
+        }
         try {
             Map<String, Integer> roleCounts = UserDao.roleCounts();
             totalPlayersLabel.setText(String.valueOf(roleCounts.getOrDefault("player", 0)));
@@ -266,6 +333,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     private void renderPage() {
         page = Math.max(1, Math.min(page, pageCount()));
 
+        stopCardAnimations();
         cardGrid.getChildren().clear();
         int from = (page - 1) * PAGE_SIZE;
         int to = Math.min(visibleUsers.size(), from + PAGE_SIZE);
@@ -309,6 +377,8 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
             fade.setToValue(1);
             fade.setDelay(delay);
 
+            cardAnimations.add(rise);
+            cardAnimations.add(fade);
             rise.play();
             fade.play();
         }
@@ -375,6 +445,15 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         you.setVisible(locked);
         you.setManaged(locked);
 
+        Button restore = new Button("Restore");
+        restore.setGraphic(Icons.of(Feather.REFRESH_CW, 12));
+        restore.getStyleClass().add("user-card-restore");
+        restore.setFocusTraversable(false);
+        restore.setTooltip(new javafx.scene.control.Tooltip("Restore account"));
+        restore.setVisible(deleted);
+        restore.setManaged(deleted);
+        restore.setOnAction(e -> confirmRestore(user));
+
         Label name = new Label(nvl(user.username()));
         name.getStyleClass().add("user-card-name");
         Label email = new Label(nvl(user.email()));
@@ -390,7 +469,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         VBox info = new VBox(6, avatar, name, email, meta);
         info.setAlignment(Pos.CENTER);
 
-        HBox controls = new HBox(4, menu, you, close);
+        HBox controls = new HBox(4, menu, you, restore, close);
         controls.setAlignment(Pos.TOP_RIGHT);
         StackPane.setAlignment(controls, Pos.TOP_RIGHT);
 
@@ -401,6 +480,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
     private static Label statusPill(String status) {
         String raw = nvl(status);
         Label pill = new Label(raw.isBlank() ? "Unknown"
+                : "deleted".equalsIgnoreCase(raw) ? "Removed"
                 : raw.substring(0, 1).toUpperCase(Locale.ROOT) + raw.substring(1));
         pill.getStyleClass().addAll("status-pill", switch (raw.toLowerCase(Locale.ROOT)) {
             case "active" -> "status-active";
@@ -429,11 +509,13 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         javafx.scene.control.MenuItem toggle = new javafx.scene.control.MenuItem(
                 active ? "Suspend" : "Activate");
         toggle.setOnAction(e -> change(user, () -> UserDao.setStatus(user.id(),
-                active ? "suspended" : "active", AdminSession.id(), user.username())));
+                active ? "suspended" : "active", AdminSession.id(), user.username()),
+                (active ? "Suspended " : "Activated ") + nvl(user.username())));
 
         javafx.scene.control.MenuItem unlock = new javafx.scene.control.MenuItem("Unlock");
         unlock.setOnAction(e -> change(user, () -> UserDao.unlock(user.id(),
-                AdminSession.id(), user.username())));
+                AdminSession.id(), user.username()),
+                "Unlocked " + nvl(user.username())));
 
         javafx.scene.control.MenuItem ban = new javafx.scene.control.MenuItem("Ban");
         ban.setDisable("banned".equals(user.status()));
@@ -442,7 +524,8 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
                 confirmed -> {
                     if (confirmed) {
                         change(user, () -> UserDao.setStatus(user.id(), "banned",
-                                AdminSession.id(), user.username()));
+                                AdminSession.id(), user.username()),
+                                "Banned " + nvl(user.username()));
                     }
                 }));
 
@@ -457,14 +540,17 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         boolean run() throws SQLException;
     }
 
-    private void change(UserRow user, DbAction action) {
+    private void change(UserRow user, DbAction action, String success) {
         try {
             if (action.run()) {
                 load();
-                statusLabel.setText("Updated " + nvl(user.username()) + " · logged to admin_log");
+                statusLabel.setText(success + " · logged to admin_log");
+                Toast.success(statusLabel, success);
             }
         } catch (SQLException e) {
-            AdminModalHost.showMessage("User management", "Database error: " + e.getMessage());
+            String message = "Could not update " + nvl(user.username()) + ": " + e.getMessage();
+            statusLabel.setText(message);
+            Toast.error(statusLabel, message);
         }
     }
 
@@ -481,11 +567,36 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
                         if (UserDao.softDelete(user.id(), AdminSession.id(),
                                 user.username(), user.email())) {
                             load();
-                            statusLabel.setText("Removed " + nvl(user.username())
-                                    + " · logged to admin_log");
+                            String message = "Removed " + nvl(user.username());
+                            statusLabel.setText(message + " · logged to admin_log");
+                            Toast.success(statusLabel, message);
                         }
                     } catch (SQLException e) {
-                        AdminModalHost.showMessage("Delete failed", e.getMessage());
+                        Toast.error(statusLabel, "Delete failed: " + e.getMessage());
+                    }
+                });
+    }
+
+    private void confirmRestore(UserRow user) {
+        AdminModalHost.showConfirmation("Restore account",
+                "Restore " + nvl(user.username()) + "? The account becomes active again"
+                        + " and its original e-mail address is put back.",
+                confirmed -> {
+                    if (!confirmed) {
+                        return;
+                    }
+                    try {
+                        if (UserDao.restore(user.id(), AdminSession.id(), user.username())) {
+                            load();
+                            String message = "Restored " + nvl(user.username());
+                            statusLabel.setText(message + " · logged to admin_log");
+                            Toast.success(statusLabel, message);
+                        }
+                    } catch (SQLException e) {
+                        String message = "Could not restore " + nvl(user.username())
+                                + ": " + e.getMessage();
+                        statusLabel.setText(message);
+                        Toast.error(statusLabel, message);
                     }
                 });
     }

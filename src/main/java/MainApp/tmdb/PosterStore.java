@@ -2,12 +2,20 @@ package MainApp.tmdb;
 
 import javafx.scene.image.Image;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.time.Duration;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -19,11 +27,24 @@ import java.util.Map;
 public final class PosterStore {
 
     public static final String RESOURCE_DIR = "/assets/TMDB movie posters/";
+    /** Saved posters are split by content type. */
+    public static final String MOVIE_DIR = RESOURCE_DIR + "movies/";
+    public static final String SONG_DIR = RESOURCE_DIR + "songs/";
+    public static final String CELEBRITY_DIR = RESOURCE_DIR + "celebrities/";
+    /** Admin-uploaded movie/song posters; these outrank TMDB artwork. */
+    public static final String UPLOADS_DIR = RESOURCE_DIR + "uploads/";
     private static final Path SOURCE = projectRoot().resolve(
             "src/main/resources/assets/TMDB movie posters");
     private static final Path BUILD = projectRoot().resolve(
             "target/classes/assets/TMDB movie posters");
-    private static final Map<String, Image> CACHE = new HashMap<>();
+    private static final int CACHE_LIMIT = 160;
+    private static final Map<String, Image> CACHE = Collections.synchronizedMap(
+            new LinkedHashMap<>(96, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+                    return size() > CACHE_LIMIT;
+                }
+            });
 
     private PosterStore() {
     }
@@ -85,21 +106,125 @@ public final class PosterStore {
      */
     public static String download(TmdbMovie movie) throws IOException {
         String name = fileName(movie);
-        Path build = BUILD.resolve(name);
+        Path build = BUILD.resolve("movies").resolve(name);
         if (Files.isReadable(build)) {
-            return RESOURCE_DIR + name;
+            return MOVIE_DIR + name;
         }
-        Path source = SOURCE.resolve(name);
+        Path source = SOURCE.resolve("movies").resolve(name);
         if (Files.isReadable(source)) {
             copy(source, build);
-            return RESOURCE_DIR + name;
+            return MOVIE_DIR + name;
         }
         byte[] bytes = TmdbClient.poster(movie.posterPath());
-        Files.createDirectories(SOURCE);
+        Files.createDirectories(source.getParent());
         Files.write(source, bytes);
         copy(source, build);
-        CACHE.remove(RESOURCE_DIR + name);
-        return RESOURCE_DIR + name;
+        CACHE.remove(MOVIE_DIR + name);
+        return MOVIE_DIR + name;
+    }
+
+    /**
+     * Downloads song artwork from an image URL (once) and returns its resource
+     * path, using the same folder and cache as the movie posters.
+     */
+    public static String downloadArt(String imageUrl, String title, long songId)
+            throws IOException {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return null;
+        }
+        String name = artFileName(title, songId, imageUrl);
+        Path build = BUILD.resolve("songs").resolve(name);
+        if (Files.isReadable(build)) {
+            return SONG_DIR + name;
+        }
+        Path source = SOURCE.resolve("songs").resolve(name);
+        if (Files.isReadable(source)) {
+            copy(source, build);
+            return SONG_DIR + name;
+        }
+        byte[] bytes = fetch(imageUrl);
+        Files.createDirectories(source.getParent());
+        Files.write(source, bytes);
+        copy(source, build);
+        CACHE.remove(SONG_DIR + name);
+        return SONG_DIR + name;
+    }
+
+    /** Copies a manually chosen celebrity poster into the project's poster folder as PNG. */
+    public static String saveUpload(File source, String title) throws IOException {
+        return saveUpload(source, title, "celebrity");
+    }
+
+    /**
+     * Copies an admin-chosen poster as PNG, grouped by content type. Movie and
+     * song uploads live in {@code uploads/} so they can be recognized as manual
+     * artwork and always take priority over TMDB posters.
+     */
+    public static String saveUpload(File source, String title, String contentType)
+            throws IOException {
+        if (source == null || !source.isFile()) {
+            throw new IOException("Choose a poster image.");
+        }
+        BufferedImage image = ImageIO.read(source);
+        if (image == null) {
+            throw new IOException("That file is not a supported image.");
+        }
+        String type = contentType == null ? "" : contentType.trim().toLowerCase(Locale.ROOT);
+        String relativeFolder;
+        String resourcePrefix;
+        String fallbackSlug;
+        switch (type) {
+            case "movie" -> {
+                relativeFolder = "uploads/movies";
+                resourcePrefix = UPLOADS_DIR + "movies/";
+                fallbackSlug = "movie";
+            }
+            case "song" -> {
+                relativeFolder = "uploads/songs";
+                resourcePrefix = UPLOADS_DIR + "songs/";
+                fallbackSlug = "song";
+            }
+            case "celebrity" -> {
+                relativeFolder = "celebrities";
+                resourcePrefix = CELEBRITY_DIR;
+                fallbackSlug = "celebrity";
+            }
+            case "ester_egg", "easter_egg", "ester egg", "easter egg" -> {
+                relativeFolder = "uploads/easter_eggs";
+                resourcePrefix = UPLOADS_DIR + "easter_eggs/";
+                fallbackSlug = "easter-egg";
+            }
+            default -> throw new IOException("Poster upload is not supported for this asset type.");
+        }
+        String slug = slug(title);
+        if (slug.isBlank()) {
+            slug = fallbackSlug;
+        }
+        String base = slug + "-" + System.currentTimeMillis();
+        String name = base + ".png";
+        Path sourceDir = SOURCE.resolve(relativeFolder);
+        int suffix = 2;
+        while (Files.exists(sourceDir.resolve(name))) {
+            name = base + "-" + (suffix++) + ".png";
+        }
+        Path sourcePath = sourceDir.resolve(name);
+        Path buildPath = BUILD.resolve(relativeFolder).resolve(name);
+        Files.createDirectories(sourcePath.getParent());
+        if (!ImageIO.write(image, "png", sourcePath.toFile())) {
+            throw new IOException("Could not save the poster image.");
+        }
+        copy(sourcePath, buildPath);
+        CACHE.remove(resourcePrefix + name);
+        return resourcePrefix + name;
+    }
+
+    /** True when the poster was uploaded by an admin rather than fetched from TMDB. */
+    public static boolean isAdminUploaded(String resourcePath) {
+        if (resourcePath == null || resourcePath.isBlank()) {
+            return false;
+        }
+        return resourcePath.startsWith(UPLOADS_DIR)
+                || resourcePath.startsWith(CELEBRITY_DIR);
     }
 
     /** True when the poster for this movie is already downloaded. */
@@ -175,15 +300,71 @@ public final class PosterStore {
         String title = movie.title() == null || movie.title().isBlank()
                 ? (movie.originalTitle() == null ? "movie" : movie.originalTitle())
                 : movie.title();
-        String slug = title.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-+|-+$", "");
+        String slug = slug(title);
         if (slug.isBlank()) {
             slug = "movie";
         }
+        return slug + "-" + movie.id() + ".jpg";
+    }
+
+    /** "Blinding Lights" -> "blinding-lights-song-1234.jpg" */
+    static String artFileName(String title, long songId, String imageUrl) {
+        String slug = slug(title);
+        if (slug.isBlank()) {
+            slug = "song";
+        }
+        return slug + "-song-" + songId + "." + imageExtension(imageUrl);
+    }
+
+    private static String slug(String title) {
+        String slug = title == null ? "" : title.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
         if (slug.length() > 70) {
             slug = slug.substring(0, 70).replaceAll("-+$", "");
         }
-        return slug + "-" + movie.id() + ".jpg";
+        return slug;
+    }
+
+    private static String imageExtension(String imageUrl) {
+        String path = imageUrl;
+        int query = path.indexOf('?');
+        if (query >= 0) {
+            path = path.substring(0, query);
+        }
+        int dot = path.lastIndexOf('.');
+        if (dot >= 0) {
+            String extension = path.substring(dot + 1).toLowerCase(Locale.ROOT);
+            if (extension.matches("jpe?g|png|gif")) {
+                return extension.equals("jpeg") ? "jpg" : extension;
+            }
+        }
+        return "jpg";
+    }
+
+    private static byte[] fetch(String imageUrl) throws IOException {
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(15))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(imageUrl))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("User-Agent", "GuessIt/1.0")
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> response = client.send(request,
+                    HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200) {
+                throw new IOException("Artwork download failed (HTTP "
+                        + response.statusCode() + ").");
+            }
+            return response.body();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Artwork download was interrupted.", e);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("The artwork address is not valid.", e);
+        }
     }
 }
