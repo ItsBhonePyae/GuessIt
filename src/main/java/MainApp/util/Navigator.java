@@ -219,7 +219,7 @@ public final class Navigator {
 
         currentKey = key;
 
-        StackPane transition = createTransition(next);
+        StackPane transition = createTransition(next, key);
         if (scene == null) {
             Scene created = new Scene(transition, 1320, 860);
             stage.setScene(created);
@@ -278,7 +278,7 @@ public final class Navigator {
         }
     }
 
-    private static StackPane createTransition(Parent page) {
+    private static StackPane createTransition(Parent page, String key) {
         page.setOpacity(0.82);
         page.setTranslateY(8);
 
@@ -300,13 +300,16 @@ public final class Navigator {
         loadingLayer.setPickOnBounds(true);
         StackPane wrapper = new StackPane(page, loadingLayer);
 
-        EasterEggBadge egg = EasterEggBadge.createForLoadingPage();
-        if (egg != null) {
-            loadingEgg = egg;
-            Node eggNode = egg.node();
-            StackPane.setAlignment(eggNode, Pos.BOTTOM_RIGHT);
-            StackPane.setMargin(eggNode, new Insets(0, 30, 26, 0));
-            wrapper.getChildren().add(eggNode);
+        // The Easter Egg badge belongs to the player landing menu only.
+        if ("menu".equals(key)) {
+            EasterEggBadge egg = EasterEggBadge.createForLoadingPage();
+            if (egg != null) {
+                loadingEgg = egg;
+                Node eggNode = egg.node();
+                StackPane.setAlignment(eggNode, Pos.BOTTOM_RIGHT);
+                StackPane.setMargin(eggNode, new Insets(0, 30, 26, 0));
+                wrapper.getChildren().add(eggNode);
+            }
         }
         return wrapper;
     }
