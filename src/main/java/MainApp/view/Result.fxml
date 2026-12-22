@@ -26,7 +26,6 @@
                   <VBox spacing="4.0">
                      <children>
                         <Label styleClass="result-title" text="Match complete" />
-                        <Label fx:id="lblSubtitle" styleClass="result-sub" text="" />
                      </children>
                   </VBox>
                   <Region HBox.hgrow="ALWAYS" />

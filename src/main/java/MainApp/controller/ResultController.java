@@ -35,7 +35,6 @@ public class ResultController implements PageLifecycle {
     private static final double POSTER_H = 102;
 
     @FXML private StackPane rootPane;
-    @FXML private Label lblSubtitle;
     @FXML private Label lblTitleColumn;
     @FXML private VBox roundsBox;
 
@@ -57,10 +56,6 @@ public class ResultController implements PageLifecycle {
 
         boolean song = host != null && "song".equals(host.contentType());
         lblTitleColumn.setText(song ? "Song" : "Movie");
-        lblSubtitle.setText(correct + " of " + totalRounds + " correct  Â·  "
-                + String.format(Locale.US, "%,d", score) + " pts  Â·  "
-                + String.format(Locale.US, "%,d", score / 10) + " EXP earned  Â·  "
-                + seconds + "s");
 
         roundsBox.getChildren().clear();
         stopRowAnimations();

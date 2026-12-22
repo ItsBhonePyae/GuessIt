@@ -363,11 +363,6 @@
 
 /* The locked scrim stays dark, so its contents always stay light. */
 .icon-box .icon-stroke-soft { -fx-stroke: #e8e2d6; }
-/* Hovering a mode card tints its glyph violet like the rest of the player UI. */
-.game-card-movie:hover .icon-stroke-soft,
-.game-card-song:hover .icon-stroke-soft,
-.game-card-celebrity:hover .icon-stroke-soft,
-.game-card-locked:hover .lock-icon { -fx-stroke: -pt-icon-hover; }
 .game-card-locked .lock-title { -fx-text-fill: #f4efe6; }
 .game-card-locked .lock-caption { -fx-text-fill: #cfc8bb; }
 .game-card-locked .lock-pill { -fx-text-fill: #f4f1ea; }

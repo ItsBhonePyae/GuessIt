@@ -100,6 +100,40 @@
 .easter-control-button:hover .ikonli-font-icon { -fx-icon-color: -pt-primary; }
 .easter-control-button .ikonli-font-icon { -fx-icon-color: -pt-muted; }
 
+.easter-fullscreen-button {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 999px;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 999px;
+    -fx-border-width: 1;
+    -fx-padding: 0;
+    -fx-min-width: 40px;
+    -fx-min-height: 40px;
+    -fx-pref-width: 40px;
+    -fx-pref-height: 40px;
+    -fx-max-width: 40px;
+    -fx-max-height: 40px;
+    -fx-cursor: hand;
+}
+.easter-fullscreen-button:hover { -fx-background-color: -pt-border; }
+.easter-fullscreen-button .ikonli-font-icon { -fx-icon-color: -pt-muted; }
+.easter-fullscreen-button:hover .ikonli-font-icon { -fx-icon-color: -pt-primary; }
+
+/* Fullscreen mode: the card fills the screen and the video takes the space. */
+.easter-viewer-card.fullscreen {
+    -fx-background-color: #000000;
+    -fx-background-radius: 0;
+    -fx-border-width: 0;
+    -fx-effect: null;
+    -fx-padding: 0 18 14 18;
+}
+.easter-viewer-card.fullscreen .easter-video-frame {
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-border-width: 0;
+}
+.easter-viewer-card.fullscreen .easter-time { -fx-text-fill: #D8D8D8; }
+
 .easter-play-button {
     -fx-background-color: -pt-primary;
     -fx-background-radius: 999px;

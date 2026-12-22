@@ -148,9 +148,14 @@ public final class Toast {
         double y = owner.getY() + TOP;
         popup.show(owner, startX, y);
         // The popup scene's fill would show as square corners around the
-        // rounded toast, so keep the window transparent.
+        // rounded toast, so keep the window and its scene root transparent.
         if (toast.getScene() != null) {
             toast.getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
+            Node popupRoot = toast.getScene().getRoot();
+            String style = popupRoot.getStyle() == null ? "" : popupRoot.getStyle();
+            if (!style.contains("-fx-background-color: transparent")) {
+                popupRoot.setStyle(style + " -fx-background-color: transparent;");
+            }
         }
         toast.applyCss();
         toast.autosize();

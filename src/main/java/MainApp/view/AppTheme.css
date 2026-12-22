@@ -440,6 +440,44 @@
 }
 .account-popover-name { -fx-text-fill: -pt-text; -fx-font-size: 14px; -fx-font-weight: bold; }
 .account-popover-email { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
+.account-level-card {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 12;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 12;
+}
+.account-level-pill {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 999;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 9 3 9;
+    -fx-graphic-text-gap: 5;
+}
+.account-level-pill .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }
+.account-level-title { -fx-text-fill: -pt-text; -fx-font-size: 14px; -fx-font-weight: bold; }
+.account-level-exp { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
+.account-level-bar {
+    -fx-pref-height: 8px;
+    -fx-min-height: 8px;
+    -fx-max-height: 8px;
+    -fx-padding: 0;
+}
+.account-level-bar > .track {
+    -fx-background-color: -pt-border;
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-pref-height: 8px;
+}
+.account-level-bar > .bar {
+    -fx-background-color: linear-gradient(to right, -pt-secondary, -pt-primary);
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
 .account-popover-action {
     -fx-background-color: -pt-surface-2;
     -fx-background-radius: 4;
@@ -687,34 +725,90 @@
 .guessit-dialog-pane {
     -fx-background-color: -pt-surface;
     -fx-background-insets: 0;
-    -fx-background-radius: 10;
+    -fx-background-radius: 16;
     -fx-border-color: -pt-border;
-    -fx-border-radius: 10;
+    -fx-border-radius: 16;
     -fx-border-width: 1;
-    -fx-padding: 18;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+    -fx-padding: 22 24 18 24;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.14, 0, 10);
 }
-.guessit-dialog-pane .header-panel,
-.guessit-dialog-pane .content {
+.guessit-dialog-pane > .header-panel {
     -fx-background-color: transparent;
+    -fx-padding: 0 0 10 0;
 }
 .guessit-dialog-pane .header-panel .label,
-.guessit-dialog-pane .content .label {
+.guessit-dialog-pane .label,
+.guessit-dialog-pane .content.label {
     -fx-text-fill: -pt-text;
+}
+.guessit-dialog-pane > .content {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.guessit-dialog-message-row {
+    -fx-spacing: 14;
+    -fx-alignment: center-left;
+    -fx-min-height: 38;
+}
+.guessit-dialog-message {
+    -fx-font-size: 13.5px;
+    -fx-line-spacing: 3px;
+    -fx-text-fill: -pt-text;
+}
+.guessit-dialog-icon {
+    -fx-min-width: 38;
+    -fx-min-height: 38;
+    -fx-pref-width: 38;
+    -fx-pref-height: 38;
+    -fx-max-width: 38;
+    -fx-max-height: 38;
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 999;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 999;
+    -fx-border-width: 1.4;
+}
+.guessit-dialog-icon-info { -fx-border-color: -pt-primary; }
+.guessit-dialog-icon-info .ikonli-font-icon { -fx-icon-color: -pt-primary; }
+.guessit-dialog-icon-warning { -fx-border-color: #F4C96B; }
+.guessit-dialog-icon-warning .ikonli-font-icon { -fx-icon-color: #F4C96B; }
+.guessit-dialog-icon-error { -fx-border-color: -pt-error; }
+.guessit-dialog-icon-error .ikonli-font-icon { -fx-icon-color: -pt-error; }
+.guessit-dialog-icon-confirm { -fx-border-color: -pt-success; }
+.guessit-dialog-icon-confirm .ikonli-font-icon { -fx-icon-color: -pt-success; }
+.player-light .guessit-dialog-icon-warning { -fx-border-color: #B45309; }
+.player-light .guessit-dialog-icon-warning .ikonli-font-icon { -fx-icon-color: #B45309; }
+.guessit-dialog-pane > .button-bar {
+    -fx-background-color: transparent;
+}
+.guessit-dialog-pane > .button-bar > .container {
+    -fx-padding: 18 0 0 0;
+    -fx-alignment: center-right;
+    -fx-spacing: 10;
 }
 .guessit-dialog-pane .button {
     -fx-background-color: -pt-surface-2;
-    -fx-background-radius: 4;
+    -fx-background-radius: 8;
     -fx-border-color: -pt-border;
-    -fx-border-radius: 4;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
     -fx-text-fill: -pt-text;
-    -fx-padding: 8 13;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+    -fx-padding: 8 22;
+    -fx-min-width: 82;
     -fx-cursor: hand;
 }
+.guessit-dialog-pane .button:hover { -fx-background-color: -pt-border; }
 .guessit-dialog-pane .button:default {
     -fx-background-color: -pt-primary;
+    -fx-border-color: -pt-primary;
     -fx-text-fill: -pt-on-primary;
     -fx-font-weight: bold;
+}
+.guessit-dialog-pane .button:default:hover {
+    -fx-background-color: -pt-primary-hover;
+    -fx-border-color: -pt-primary-hover;
 }
 .timer-track { -fx-background-color: -pt-surface-2; -fx-background-radius: 4; }
 .timer-bar { -fx-background-color: -pt-primary; -fx-background-radius: 4; }
@@ -844,13 +938,66 @@
     -fx-border-color: transparent;
     -fx-padding: 0;
 }
-.player-notification-popover .notification-list .list-cell {
+.notification-scroll {
     -fx-background-color: transparent;
-    -fx-padding: 0 0 8 0;
+    -fx-background: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
 }
-.player-notification-popover .notification-list .list-cell:filled:selected,
-.player-notification-popover .notification-list .list-cell:filled:hover {
+.notification-scroll > .viewport {
     -fx-background-color: transparent;
+}
+.notification-scroll > .corner {
+    -fx-background-color: transparent;
+}
+.notification-scroll .scroll-bar:horizontal {
+    -fx-opacity: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+}
+.notification-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8px;
+    -fx-min-width: 8px;
+    -fx-max-width: 8px;
+    -fx-padding: 0 1 0 0;
+}
+.notification-scroll .scroll-bar:vertical .track,
+.notification-scroll .scroll-bar:vertical .track-background {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+}
+.notification-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: -pt-border;
+    -fx-background-insets: 0 1 0 1;
+    -fx-background-radius: 999px;
+}
+.notification-scroll .scroll-bar:vertical .thumb:hover,
+.notification-scroll .scroll-bar:vertical .thumb:pressed {
+    -fx-background-color: -pt-muted;
+}
+.notification-scroll .scroll-bar:vertical .increment-button,
+.notification-scroll .scroll-bar:vertical .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-min-height: 0;
+    -fx-max-height: 0;
+}
+.notification-scroll .scroll-bar:vertical .increment-arrow,
+.notification-scroll .scroll-bar:vertical .decrement-arrow {
+    -fx-shape: "";
+    -fx-padding: 0;
+}
+.notification-scroll .scroll-bar:vertical:disabled {
+    -fx-opacity: 0;
+}
+.notification-empty {
+    -fx-text-fill: -pt-muted;
+    -fx-font-size: 12px;
+    -fx-padding: 8 4;
 }
 .notification-item {
     -fx-background-color: -pt-surface-2;

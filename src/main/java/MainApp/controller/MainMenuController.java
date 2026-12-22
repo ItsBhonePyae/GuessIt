@@ -4,6 +4,7 @@ import MainApp.model.User;
 import MainApp.util.AuthLogout;
 import MainApp.util.Branding;
 import MainApp.util.Icons;
+import MainApp.util.Levels;
 import MainApp.util.Navigator;
 import MainApp.util.PlayerNotifications;
 import MainApp.util.PlayerTheme;
@@ -25,6 +26,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.Node;
 import javafx.scene.effect.GaussianBlur;
 import javafx.geometry.Bounds;
@@ -33,6 +35,7 @@ import javafx.geometry.Pos;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -186,6 +189,43 @@ public class MainMenuController implements PageLifecycle {
         HBox header = new HBox(12, avatar, identity);
         header.setAlignment(Pos.CENTER_LEFT);
 
+        int level = Levels.levelFor(user.totalExp());
+        long totalExp = Math.max(0, user.totalExp());
+        long levelStart = Levels.levelStart(level);
+        long nextLevel = Levels.nextLevelTotal(level);
+        long intoLevel = Levels.expIntoLevel(totalExp, level);
+
+        Label levelPill = new Label("LV " + level);
+        levelPill.getStyleClass().add("account-level-pill");
+        levelPill.setGraphic(Icons.of(Feather.AWARD, 12));
+        levelPill.setGraphicTextGap(5);
+        Label levelTitle = new Label("Level " + level);
+        levelTitle.getStyleClass().add("account-level-title");
+        Region levelSpacer = new Region();
+        HBox.setHgrow(levelSpacer, Priority.ALWAYS);
+        Label totalExpLabel = new Label(String.format(java.util.Locale.US,
+                "%,d EXP", totalExp));
+        totalExpLabel.getStyleClass().add("account-level-exp");
+        HBox levelTop = new HBox(8, levelPill, levelTitle, levelSpacer, totalExpLabel);
+        levelTop.setAlignment(Pos.CENTER_LEFT);
+
+        ProgressBar levelBar = new ProgressBar(Levels.progress(totalExp, level));
+        levelBar.setMaxWidth(Double.MAX_VALUE);
+        levelBar.getStyleClass().add("account-level-bar");
+
+        Label progressLabel = new Label(String.format(java.util.Locale.US,
+                "%,d / %,d EXP", intoLevel, nextLevel - levelStart));
+        progressLabel.getStyleClass().add("account-level-exp");
+        Region progressSpacer = new Region();
+        HBox.setHgrow(progressSpacer, Priority.ALWAYS);
+        Label nextLabel = new Label("Next: Level " + (level + 1));
+        nextLabel.getStyleClass().add("account-level-exp");
+        HBox levelBottom = new HBox(8, progressLabel, progressSpacer, nextLabel);
+        levelBottom.setAlignment(Pos.CENTER_LEFT);
+
+        VBox levelCard = new VBox(8, levelTop, levelBar, levelBottom);
+        levelCard.getStyleClass().add("account-level-card");
+
         Button editProfile = new Button("Edit profile");
         editProfile.getStyleClass().add("account-popover-action");
         editProfile.setMaxWidth(Double.MAX_VALUE);
@@ -194,7 +234,7 @@ public class MainMenuController implements PageLifecycle {
             ProfileDialog.show();
         });
 
-        VBox content = new VBox(16, header, editProfile);
+        VBox content = new VBox(14, header, levelCard, editProfile);
         content.setPadding(new Insets(16));
         content.getStyleClass().add("account-popover");
         content.setPrefWidth(280);

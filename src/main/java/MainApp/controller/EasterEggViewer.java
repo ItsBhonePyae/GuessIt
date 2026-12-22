@@ -54,7 +54,9 @@ public final class EasterEggViewer {
             }
             scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
                 if (event.getCode() == KeyCode.ESCAPE) {
-                    dialog.close();
+                    if (!controller.exitFullscreenIfActive()) {
+                        dialog.close();
+                    }
                     event.consume();
                     return;
                 }

@@ -2,6 +2,7 @@ package MainApp.dao;
 
 import MainApp.model.User;
 import MainApp.util.Db;
+import MainApp.util.Levels;
 import MainApp.util.PasswordPolicy;
 import org.mindrot.jbcrypt.BCrypt;
 
@@ -109,7 +110,7 @@ public final class AuthDao {
                         update.executeUpdate();
                     }
                     User user = new User(userId, rs.getString(2), rs.getString(3),
-                            status, rs.getString(5), rs.getInt(6), rs.getInt(7),
+                            status, rs.getString(5), Levels.levelFor(rs.getInt(7)), rs.getInt(7),
                             rs.getBoolean(9));
                     c.commit();
                     return user;
@@ -229,7 +230,7 @@ public final class AuthDao {
                             activity(c, id, "email_verified", null, normalizedEmail, null);
                         }
                         User user = new User(id, rs.getString(2), rs.getString(3),
-                                "active", rs.getString(5), rs.getInt(6), rs.getInt(7),
+                                "active", rs.getString(5), Levels.levelFor(rs.getInt(7)), rs.getInt(7),
                                 rs.getBoolean(8));
                         c.commit();
                         return user;
@@ -507,7 +508,7 @@ public final class AuthDao {
 
     private static User userFrom(ResultSet rs, boolean hasTwoFactor) throws SQLException {
         return new User(rs.getInt(1), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getString(5), rs.getInt(6), rs.getInt(7),
+                rs.getString(4), rs.getString(5), Levels.levelFor(rs.getInt(7)), rs.getInt(7),
                 hasTwoFactor && rs.getBoolean(8));
     }
 

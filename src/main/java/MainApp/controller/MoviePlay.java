@@ -28,6 +28,7 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -40,6 +41,7 @@ import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
+import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory;
 import uk.co.caprica.vlcj.player.base.MediaPlayer;
@@ -1347,6 +1349,9 @@ public class MoviePlay implements PageLifecycle {
         answerOverlay.setVisible(true);
         answerOverlay.setManaged(true);
         answerOverlay.setOpacity(0);
+        if (mc) {
+            Platform.runLater(this::equalizeChoiceSizes);
+        }
         fadeTo(answerOverlay, 1, 160, null);
         if (!mc) {
             searchField.clear();
@@ -1551,18 +1556,53 @@ public class MoviePlay implements PageLifecycle {
         return false;
     }
 
+    private static final double CHOICE_GRID_WIDTH = 624;
+
     private void renderChoices() {
         choiceGrid.getChildren().clear();
+        choiceGrid.getColumnConstraints().clear();
+        for (int col = 0; col < 2; col++) {
+            ColumnConstraints constraints = new ColumnConstraints();
+            constraints.setPercentWidth(50);
+            constraints.setHgrow(Priority.ALWAYS);
+            constraints.setFillWidth(true);
+            choiceGrid.getColumnConstraints().add(constraints);
+        }
+        choiceGrid.setPrefWidth(CHOICE_GRID_WIDTH);
+        choiceGrid.setMaxWidth(CHOICE_GRID_WIDTH);
         int index = 0;
         for (String option : roundOptions) {
             Button button = new Button(option);
             button.setMaxWidth(Double.MAX_VALUE);
+            button.setWrapText(true);
+            button.setTextAlignment(TextAlignment.LEFT);
             button.getStyleClass().add("answer-choice");
             button.setOnAction(e -> submitAnswer(option));
             GridPane.setHgrow(button, Priority.ALWAYS);
             choiceGrid.add(button, index % 2, index / 2);
             index++;
         }
+        Platform.runLater(this::equalizeChoiceSizes);
+    }
+
+    /** Gives every multiple-choice box the same fixed size as the largest one. */
+    private void equalizeChoiceSizes() {
+        if (disposed || choiceGrid == null || choiceGrid.getChildren().isEmpty()) return;
+        choiceGrid.applyCss();
+        double colWidth = (CHOICE_GRID_WIDTH - choiceGrid.getHgap()) / 2.0;
+        double maxHeight = 0;
+        for (Node node : choiceGrid.getChildren()) {
+            if (!(node instanceof Button button)) continue;
+            maxHeight = Math.max(maxHeight, button.prefHeight(colWidth));
+        }
+        if (maxHeight <= 0) return;
+        for (Node node : choiceGrid.getChildren()) {
+            if (!(node instanceof Button button)) continue;
+            button.setMinHeight(maxHeight);
+            button.setPrefHeight(maxHeight);
+            button.setMaxHeight(maxHeight);
+        }
+        choiceGrid.requestLayout();
     }
 
     private void submitAnswer(String guess) {

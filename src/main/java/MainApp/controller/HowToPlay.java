@@ -2,6 +2,7 @@ package MainApp.controller;
 
 import MainApp.dao.GameDao;
 import MainApp.util.MediaPath;
+import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
 import atlantafx.base.controls.Popover;
 import javafx.application.Platform;
@@ -115,6 +116,7 @@ final class HowToPlay {
             Alert alert = new Alert(Alert.AlertType.INFORMATION,
                     "No playable movies yet - add scenes in the admin console first.");
             alert.setHeaderText(null);
+            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
             alert.showAndWait();
             return;
         }

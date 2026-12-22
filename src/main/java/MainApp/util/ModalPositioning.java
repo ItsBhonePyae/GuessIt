@@ -1,17 +1,25 @@
 package MainApp.util;
 
+import javafx.geometry.Pos;
 import javafx.scene.CacheHint;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.effect.Effect;
 import javafx.scene.effect.GaussianBlur;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import org.kordamp.ikonli.feather.Feather;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /** Positions modal stages at the center of their owner window. */
 public final class ModalPositioning {
@@ -49,11 +57,15 @@ public final class ModalPositioning {
         // A blur fades to transparent at the window edges, revealing the scene
         // fill underneath. Keep the active theme's own background there so no
         // contrasting rim appears around the blurred page in Light mode.
+        // Transparent scenes must stay transparent: a transparent modal stage
+        // (for example the Easter Egg viewer's rounded card) would otherwise
+        // turn into a dark rectangle while a child dialog is open.
         Scene ownerScene = ownerRoot.getScene();
         Paint previousFill = ownerScene.getFill();
-        Paint blurFill = previousFill instanceof Color c && c.getOpacity() > 0
-                ? previousFill : Color.web("#212121");
-        ownerScene.setFill(blurFill);
+        Paint blurFill = previousFill == null ? Color.web("#212121") : previousFill;
+        if (previousFill == null) {
+            ownerScene.setFill(blurFill);
+        }
 
         dialog.setOnHidden(event -> {
             if (ownerRoot.getEffect() == blur) {
@@ -86,6 +98,7 @@ public final class ModalPositioning {
 
         DialogPane pane = dialog.getDialogPane();
         pane.getStyleClass().add("guessit-dialog-pane");
+        styleAlertContent(dialog, pane);
         String theme = Theme.class.getResource(Theme.CSS).toExternalForm();
         if (!pane.getStylesheets().contains(theme)) {
             pane.getStylesheets().add(theme);
@@ -107,6 +120,68 @@ public final class ModalPositioning {
                 centerOnOwner(stage, owner);
             }
         });
+    }
+
+    /** Replaces the stock Modena alert icon and unstyled content with a themed message row. */
+    private static void styleAlertContent(Dialog<?> dialog, DialogPane pane) {
+        // Hide the stock bitmap graphic; alerts use the themed inline badge below.
+        String style = pane.getStyle() == null ? "" : pane.getStyle();
+        if (!style.contains("-fx-graphic: null")) {
+            pane.setStyle(style + " -fx-graphic: null;");
+        }
+        if (!(dialog instanceof Alert alert)) {
+            return;
+        }
+        String text = alert.getContentText();
+        if (text == null || text.isBlank()) {
+            return;
+        }
+        Label message = new Label(text);
+        message.setWrapText(true);
+        message.setMinHeight(Region.USE_PREF_SIZE);
+        message.setPrefWidth(390);
+        message.setMaxWidth(390);
+        message.getStyleClass().add("guessit-dialog-message");
+
+        HBox row = new HBox(14);
+        StackPane icon = alertIcon(alert.getAlertType());
+        if (icon != null) {
+            row.getChildren().add(icon);
+        }
+        row.getChildren().add(message);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().add("guessit-dialog-message-row");
+        pane.setContent(row);
+    }
+
+    private static StackPane alertIcon(Alert.AlertType type) {
+        if (type == null || type == Alert.AlertType.NONE) {
+            return null;
+        }
+        Feather glyph;
+        String kind;
+        switch (type) {
+            case WARNING -> {
+                glyph = Feather.ALERT_TRIANGLE;
+                kind = "warning";
+            }
+            case ERROR -> {
+                glyph = Feather.ALERT_CIRCLE;
+                kind = "error";
+            }
+            case CONFIRMATION -> {
+                glyph = Feather.CHECK_CIRCLE;
+                kind = "confirm";
+            }
+            default -> {
+                glyph = Feather.INFO;
+                kind = "info";
+            }
+        }
+        FontIcon icon = Icons.of(glyph, 18);
+        StackPane badge = new StackPane(icon);
+        badge.getStyleClass().addAll("guessit-dialog-icon", "guessit-dialog-icon-" + kind);
+        return badge;
     }
 
     /** Finds the focused application window for alerts opened without an explicit owner. */

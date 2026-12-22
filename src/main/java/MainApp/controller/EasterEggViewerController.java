@@ -20,6 +20,8 @@ import javafx.scene.image.PixelBuffer;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -51,6 +53,9 @@ public final class EasterEggViewerController {
 
     private static final long SKIP_MS = 10_000;
 
+    @FXML private VBox card;
+    @FXML private HBox headerRow;
+    @FXML private HBox revealRow;
     @FXML private StackPane videoFrame;
     @FXML private ImageView videoView;
     @FXML private Label videoStatus;
@@ -58,6 +63,7 @@ public final class EasterEggViewerController {
     @FXML private Button skipBackButton;
     @FXML private Button playPauseButton;
     @FXML private Button skipForwardButton;
+    @FXML private Button fullscreenButton;
     @FXML private Button revealButton;
     @FXML private Slider timelineSlider;
     @FXML private Label currentTimeLabel;
@@ -70,6 +76,7 @@ public final class EasterEggViewerController {
     private EmbeddedMediaPlayer mediaPlayer;
     private PixelBuffer<ByteBuffer> pixelBuffer;
     private WritableImage frameImage;
+    private Rectangle videoClip;
     private int bufferWidth;
     private int bufferHeight;
     private Timeline statusPoll;
@@ -88,6 +95,7 @@ public final class EasterEggViewerController {
         Icons.on(skipBackButton, Feather.REWIND, 16);
         Icons.on(playPauseButton, Feather.PLAY, 20);
         Icons.on(skipForwardButton, Feather.FAST_FORWARD, 16);
+        Icons.on(fullscreenButton, Feather.MAXIMIZE, 16);
         Icons.on(revealButton, Feather.EYE, 16);
 
         timelineSlider.setMin(0);
@@ -107,6 +115,7 @@ public final class EasterEggViewerController {
         clip.heightProperty().bind(videoFrame.heightProperty());
         clip.setArcWidth(32);
         clip.setArcHeight(32);
+        videoClip = clip;
         videoFrame.setClip(clip);
         videoView.fitWidthProperty().bind(videoFrame.widthProperty());
         videoView.fitHeightProperty().bind(videoFrame.heightProperty());
@@ -115,6 +124,8 @@ public final class EasterEggViewerController {
     void init(EasterEggDao.EasterEgg egg, Stage stage) {
         this.egg = egg;
         this.stage = stage;
+        stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
+        stage.fullScreenProperty().addListener((obs, was, is) -> updateFullscreenUi(is));
         stage.showingProperty().addListener((obs, was, showing) -> {
             if (showing) {
                 startPlayback();
@@ -312,6 +323,55 @@ public final class EasterEggViewerController {
     @FXML
     private void skipForward() {
         skipBy(SKIP_MS);
+    }
+
+    @FXML
+    private void toggleFullscreen() {
+        if (stage == null) {
+            return;
+        }
+        stage.setFullScreen(!stage.isFullScreen());
+    }
+
+    /** Exits fullscreen on Escape; returns false when the viewer is windowed. */
+    boolean exitFullscreenIfActive() {
+        if (stage != null && stage.isFullScreen()) {
+            stage.setFullScreen(false);
+            return true;
+        }
+        return false;
+    }
+
+    private void updateFullscreenUi(boolean fullscreen) {
+        if (card == null) {
+            return;
+        }
+        if (fullscreen) {
+            if (!card.getStyleClass().contains("fullscreen")) {
+                card.getStyleClass().add("fullscreen");
+            }
+        } else {
+            card.getStyleClass().remove("fullscreen");
+        }
+        card.setMaxWidth(fullscreen ? Double.MAX_VALUE : 720);
+        card.setMaxHeight(fullscreen ? Double.MAX_VALUE : 630);
+        if (headerRow != null) {
+            headerRow.setVisible(!fullscreen);
+            headerRow.setManaged(!fullscreen);
+        }
+        if (revealRow != null) {
+            revealRow.setVisible(!fullscreen);
+            revealRow.setManaged(!fullscreen);
+        }
+        if (videoClip != null) {
+            int arc = fullscreen ? 0 : 32;
+            videoClip.setArcWidth(arc);
+            videoClip.setArcHeight(arc);
+        }
+        FontIcon icon = iconOf(fullscreenButton);
+        if (icon != null) {
+            icon.setIconCode(fullscreen ? Feather.MINIMIZE : Feather.MAXIMIZE);
+        }
     }
 
     /** Keyboard shortcuts while the video viewer is focused. */
