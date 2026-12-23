@@ -25,11 +25,18 @@ public final class DBUtil {
     private DBUtil() {
     }
 
+    private static volatile String cachedUrl;
+    private static volatile String cachedUser;
+    private static volatile String cachedPassword;
+
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(
-                value("db.url", "DB_URL", DEFAULT_URL),
-                value("db.user", "DB_USER", DEFAULT_USER),
-                value("db.password", "DB_PASSWORD", DEFAULT_PASSWORD));
+        // Resolve .env / properties once instead of on every DAO call.
+        if (cachedUrl == null) {
+            cachedUrl = value("db.url", "DB_URL", DEFAULT_URL);
+            cachedUser = value("db.user", "DB_USER", DEFAULT_USER);
+            cachedPassword = value("db.password", "DB_PASSWORD", DEFAULT_PASSWORD);
+        }
+        return DriverManager.getConnection(cachedUrl, cachedUser, cachedPassword);
     }
 
     private static String value(String propertyKey, String environmentKey, String fallback) {

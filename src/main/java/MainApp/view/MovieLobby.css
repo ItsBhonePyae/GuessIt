@@ -113,21 +113,20 @@
 .nav-item:hover .icon-nav { -fx-stroke: -pt-icon-hover; }
 
 .nav-item-active {
-    -fx-background-color: -pt-lime;
+    -fx-background-color: -pt-primary;
     -fx-background-radius: 8;
-    -fx-border-color: -pt-icon-hover transparent transparent transparent;
+    -fx-border-color: -pt-on-primary transparent transparent transparent;
     -fx-border-width: 0 0 0 3;
-    -fx-text-fill: -pt-icon-hover;
+    -fx-text-fill: -pt-on-primary;
     -fx-font-size: 12.5px;
     -fx-font-weight: 700;
     -fx-alignment: center-left;
     -fx-padding: 9 12 9 12;
     -fx-cursor: hand;
 }
-.nav-item-active .icon-nav-gold { -fx-stroke: -pt-icon-hover; }
-.nav-item-active:hover { -fx-background-color: #8CCB22; }
-.nav-item-active:hover .icon-nav-gold { -fx-stroke: -pt-icon-hover; }
-.nav-item-active:hover .icon-nav-gold { -fx-stroke: -pt-icon-hover; }
+.nav-item-active .icon-nav-gold { -fx-stroke: -pt-on-primary; }
+.nav-item-active:hover { -fx-background-color: -pt-primary-hover; }
+.nav-item-active:hover .icon-nav-gold { -fx-stroke: -pt-on-primary; }
 
 .icon-nav {
     -fx-fill: transparent;

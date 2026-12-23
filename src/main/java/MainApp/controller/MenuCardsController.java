@@ -1,27 +1,25 @@
 package MainApp.controller;
 
-import MainApp.util.AuthLogout;
-import MainApp.util.Branding;
-import MainApp.util.Icons;
 import MainApp.util.Navigator;
 import MainApp.util.Skeleton;
 import MainApp.util.PageLifecycle;
-import MainApp.util.Session;
+import MainApp.util.TrailerBackground;
+import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.FadeTransition;
+import javafx.animation.ParallelTransition;
 import javafx.animation.Timeline;
+import javafx.animation.TranslateTransition;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
-import javafx.scene.Scene;
 import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.CacheHint;
 import javafx.scene.Cursor;
-import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -37,39 +35,42 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.CornerRadii;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.util.Duration;
-import org.kordamp.ikonli.feather.Feather;
 
 import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 /** Elastic three-card carousel, ported from Controller/MenuApp.java. */
 public class MenuCardsController implements PageLifecycle {
 
-    @FXML private BorderPane menuRoot;
+    @FXML private StackPane menuRoot;
+    @FXML private StackPane posterStage;
     @FXML private ImageView brandLogo;
-    @FXML private Button mainMenuButton;
-    @FXML private Button logoutButton;
+    @FXML private Button navSingleplayer;
+    @FXML private Button navMultiplayer;
+    @FXML private Button navParty;
+    @FXML private Button btnAccount;
+    @FXML private StackPane accountAvatar;
+    @FXML private Label lblAccountName;
+    @FXML private Label lblAccountLevel;
+    @FXML private Button btnNotifications;
+    @FXML private Circle notificationDot;
+    @FXML private Button btnSetting;
+    @FXML private Button homeButton;
+    @FXML private HBox headerActions;
     @FXML private ScrollPane menuScroll;
     @FXML private HBox cardRow;
     @FXML private StackPane movieCard;
     @FXML private StackPane songCard;
     @FXML private StackPane celebrityCard;
-    @FXML private Pane topPosterBand;
-    @FXML private Pane bottomPosterBand;
     @FXML private Region dot1;
     @FXML private Region dot2;
     @FXML private Region dot3;
@@ -77,12 +78,13 @@ public class MenuCardsController implements PageLifecycle {
     private Timeline noticeTimeline;
     private Label activeNotice;
     private Node activeBox;
+    private PlayerTopBar topBar;
+    private ParallelTransition homeReveal;
+    private Timeline homeRewind;
+    private boolean rewinding;
+    private boolean leavingToMenu;
     private boolean pageVisible = true;
     private boolean disposed;
-    private record MarqueeDrift(Pane band, HBox row, AnimationTimer drift,
-                                ChangeListener<Scene> sceneListener) {
-    }
-    private final List<MarqueeDrift> marqueeDrifts = new ArrayList<>();
     private final List<Skeleton.Shine> posterShines = new ArrayList<>();
 
     private static final double CARD_RADIUS = 18;
@@ -116,9 +118,6 @@ public class MenuCardsController implements PageLifecycle {
     private static final Color DOT_IDLE = Color.web("#6b6b6b");
     private static final Color DOT_HOVER = Color.web("#9a9a9a");
     private static final Color DOT_ACTIVE = Color.web("#ffcc17");
-    private static final Color DOT_IDLE_LIGHT = Color.web("#9a9a9a");
-    private static final Color DOT_HOVER_LIGHT = Color.web("#6b6b6b");
-    private static final Color DOT_ACTIVE_LIGHT = Color.web("#111111");
     private enum Mode { IDLE, DRAG, FLING, FOLLOW, TRACK }
 
     private List<StackPane> cards;
@@ -160,8 +159,11 @@ public class MenuCardsController implements PageLifecycle {
 
     @FXML
     void initialize() {
-        Branding.install(brandLogo);
-        setUpMarquees();
+        topBar = PlayerTopBar.install(menuRoot, new PlayerTopBar.Parts(
+                brandLogo, navSingleplayer, navMultiplayer, navParty,
+                btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
+                btnNotifications, notificationDot, btnSetting, homeButton),
+                this::goHome);
         if (scroll() == null || row() == null) {
             return;
         }
@@ -247,21 +249,15 @@ public class MenuCardsController implements PageLifecycle {
         scroll().viewportBoundsProperty().addListener(
                 (o, oldBounds, newBounds) -> applyLayout());
 
-        setUpCard(movieCard, 0, "view-3d-cinema-theatre-room.jpg");
+        setUpCard(movieCard, 0, "hollywood-sign.png");
         setUpCard(songCard, 1,
                 "beautiful-shot-live-concert-performance-with-yellow-light-show-big-crowd-cheering.jpg");
-        setUpCard(celebrityCard, 2, "red-carpet-luxury-hotel.jpg");
+        setUpCard(celebrityCard, 2, "michael-jackson-concert.png");
 
         dots[0] = dot1; dots[1] = dot2; dots[2] = dot3;
         setUpDots();
-        bindThemeWatcher();
         page = 0;
         updateDots(false);
-        if (logoutButton != null) {
-            logoutButton.setVisible(Session.signedIn());
-        }
-        Icons.on(mainMenuButton, Feather.HOME, 14);
-        Icons.on(logoutButton, Feather.LOG_OUT, 14);
     }
 
     @Override
@@ -270,21 +266,159 @@ public class MenuCardsController implements PageLifecycle {
             return;
         }
         pageVisible = true;
+        leavingToMenu = false;
         if (cards != null) {
             for (StackPane card : cards) {
                 card.setCache(true);
                 card.setCacheHint(CacheHint.SPEED);
             }
         }
-        if (marqueeDrifts.isEmpty()) {
-            setUpMarquees();
+        TrailerBackground.attach(posterStage);
+        for (Skeleton.Shine shine : posterShines) {
+            shine.play();
         }
-        bindThemeWatcher();
         applyLayout();
         if (dotActive != null) {
             updateDots(false);
         }
-        renderAllDots();
+        if (topBar != null) {
+            topBar.onPageShown();
+        }
+        revealPageFromRight();
+    }
+
+    /**
+     * Returns to the landing page: rewinds the carousel to the start first
+     * (quickly), then slides it out to the right.
+     */
+    private void goHome() {
+        if (leavingToMenu) {
+            return;
+        }
+        leavingToMenu = true;
+        stopHomeReveal();
+        if (menuScroll == null) {
+            Navigator.go("menu");
+            return;
+        }
+        stopMotion();
+        if (Math.abs(pos) > 1) {
+            rewinding = true;
+            DoubleProperty scrollPos = new SimpleDoubleProperty(pos);
+            scrollPos.addListener((obs, old, value) -> {
+                pos = value.doubleValue();
+                applyPosition();
+            });
+            homeRewind = new Timeline(new KeyFrame(Duration.millis(200),
+                    new KeyValue(scrollPos, 0, Interpolator.EASE_OUT)));
+            homeRewind.setOnFinished(event -> {
+                homeRewind = null;
+                rewinding = false;
+                page = 0;
+                updateDots(false);
+                slideOutToMenu();
+            });
+            homeRewind.play();
+        } else {
+            slideOutToMenu();
+        }
+    }
+
+    private void slideOutToMenu() {
+        TranslateTransition carousel = new TranslateTransition(Duration.millis(240), menuScroll);
+        carousel.setFromX(menuScroll.getTranslateX());
+        carousel.setToX(420);
+        carousel.setInterpolator(Interpolator.EASE_IN);
+
+        Node actions = headerActions != null ? headerActions : homeButton;
+        List<Animation> parts = new ArrayList<>();
+        parts.add(carousel);
+        if (actions != null) {
+            TranslateTransition actionsSlide =
+                    new TranslateTransition(Duration.millis(220), actions);
+            actionsSlide.setFromX(actions.getTranslateX());
+            actionsSlide.setToX(36);
+            actionsSlide.setInterpolator(Interpolator.EASE_IN);
+            FadeTransition actionsFade = new FadeTransition(Duration.millis(200), actions);
+            actionsFade.setFromValue(actions.getOpacity());
+            actionsFade.setToValue(0);
+            parts.add(actionsSlide);
+            parts.add(actionsFade);
+        }
+        homeReveal = new ParallelTransition(parts.toArray(new Animation[0]));
+        homeReveal.setOnFinished(event -> {
+            homeReveal = null;
+            Navigator.go("menu");
+        });
+        homeReveal.play();
+    }
+
+    /**
+     * Slides the card carousel in from the right (and eases the home button
+     * in) after the landing page.
+     */
+    private void revealPageFromRight() {
+        stopHomeReveal();
+        boolean fromLanding = "menu".equals(Navigator.previousKey());
+        if (menuScroll == null) {
+            return;
+        }
+        Node actions = headerActions != null ? headerActions : homeButton;
+        if (!fromLanding) {
+            menuScroll.setTranslateX(0);
+            if (actions != null) {
+                actions.setTranslateX(0);
+                actions.setOpacity(1);
+            }
+            return;
+        }
+
+        menuScroll.setTranslateX(420);
+        TranslateTransition carousel = new TranslateTransition(Duration.millis(380), menuScroll);
+        carousel.setFromX(420);
+        carousel.setToX(0);
+        carousel.setInterpolator(Interpolator.EASE_OUT);
+
+        List<Animation> parts = new ArrayList<>();
+        parts.add(carousel);
+        if (actions != null) {
+            actions.setOpacity(0);
+            actions.setTranslateX(36);
+            TranslateTransition actionsSlide =
+                    new TranslateTransition(Duration.millis(320), actions);
+            actionsSlide.setFromX(36);
+            actionsSlide.setToX(0);
+            actionsSlide.setInterpolator(Interpolator.EASE_OUT);
+            FadeTransition actionsFade = new FadeTransition(Duration.millis(280), actions);
+            actionsFade.setFromValue(0);
+            actionsFade.setToValue(1);
+            parts.add(actionsSlide);
+            parts.add(actionsFade);
+        }
+        homeReveal = new ParallelTransition(parts.toArray(new Animation[0]));
+        homeReveal.setOnFinished(event -> {
+            if (menuScroll != null) {
+                menuScroll.setTranslateX(0);
+            }
+            if (actions != null) {
+                actions.setTranslateX(0);
+                actions.setOpacity(1);
+            }
+            homeReveal = null;
+        });
+        homeReveal.play();
+    }
+
+    private void stopHomeReveal() {
+        rewinding = false;
+        if (homeRewind != null) {
+            homeRewind.stop();
+            homeRewind = null;
+        }
+        if (homeReveal != null) {
+            homeReveal.stop();
+            homeReveal = null;
+        }
     }
 
     @Override
@@ -293,20 +427,21 @@ public class MenuCardsController implements PageLifecycle {
             return;
         }
         pageVisible = false;
+        stopHomeReveal();
+        if (topBar != null) {
+            topBar.onPageHidden();
+        }
         stopMotion();
         stopNotice();
         stopDotTimelines();
-        clearMarquees();
         for (Skeleton.Shine shine : posterShines) {
-            shine.dispose();
+            shine.pause();
         }
-        posterShines.clear();
         if (cards != null) {
             for (StackPane card : cards) {
                 card.setCache(false);
             }
         }
-        unbindThemeWatcher();
     }
 
     @Override
@@ -316,11 +451,17 @@ public class MenuCardsController implements PageLifecycle {
         }
         onPageHidden();
         disposed = true;
+        stopHomeReveal();
+        if (topBar != null) {
+            topBar.dispose();
+        }
         stopMotion();
         stopNotice();
         stopDotTimelines();
-        clearMarquees();
-        unbindThemeWatcher();
+        for (Skeleton.Shine shine : posterShines) {
+            shine.dispose();
+        }
+        posterShines.clear();
         if (cards != null) {
             for (StackPane card : cards) {
                 card.getChildren().clear();
@@ -347,145 +488,8 @@ public class MenuCardsController implements PageLifecycle {
         }
     }
 
-    private void clearMarquees() {
-        for (MarqueeDrift entry : marqueeDrifts) {
-            entry.drift().stop();
-            entry.row().sceneProperty().removeListener(entry.sceneListener());
-            entry.band().getChildren().clear();
-        }
-        marqueeDrifts.clear();
-        if (topPosterBand != null) {
-            topPosterBand.getChildren().clear();
-        }
-        if (bottomPosterBand != null) {
-            bottomPosterBand.getChildren().clear();
-        }
-    }
-
     private ScrollPane scroll() { return menuScroll; }
     private HBox row() { return cardRow; }
-
-    /**
-     * Two slow poster rows behind the menu: movie posters drift left to right
-     * along the top, song posters right to left along the bottom.
-     */
-    private void setUpMarquees() {
-        List<String> movies = posterUrls("/assets/TMDB movie posters/movies/");
-        List<String> songs = posterUrls("/assets/TMDB movie posters/songs/");
-
-        setUpMarquee(topPosterBand, movies, 132, true);
-        setUpMarquee(bottomPosterBand, songs, 150, false);
-    }
-
-    private void setUpMarquee(Pane band, List<String> urls, double height, boolean toRight) {
-        if (band == null || urls.isEmpty()) {
-            return;
-        }
-        HBox row = new HBox(16);
-        row.setManaged(false);
-        row.setLayoutY(6);
-        row.setMouseTransparent(true);
-        band.getChildren().add(row);
-
-        Rectangle clip = new Rectangle();
-        clip.widthProperty().bind(band.widthProperty());
-        clip.heightProperty().bind(band.heightProperty());
-        band.setClip(clip);
-
-        List<String> trimmed = urls.size() > 18 ? urls.subList(0, 18) : urls;
-        // Two copies make the loop seamless. Load synchronously so the row's
-        // width (and one drift cycle) is known before the rows start moving.
-        for (int pass = 0; pass < 2; pass++) {
-            for (String url : trimmed) {
-                Image image = new Image(url, height * 2, height * 2, true, true, false);
-                // Blur once into a bitmap: a live GaussianBlur on a moving node
-                // re-renders every frame and makes the drift shimmer/shake.
-                ImageView view = new ImageView(soften(image, 5.0));
-                view.setFitHeight(height);
-                view.setPreserveRatio(true);
-                view.setSmooth(true);
-                view.setCache(true);
-                view.setCacheHint(CacheHint.QUALITY);
-                row.getChildren().add(view);
-            }
-        }
-        row.setMinWidth(Region.USE_PREF_SIZE);
-        row.setMaxWidth(Region.USE_PREF_SIZE);
-        double cycle = (row.prefWidth(-1) + row.getSpacing()) / 2;
-        if (cycle <= 0) {
-            return;
-        }
-
-        // Drive the drift from elapsed time, not a restarting transition, so
-        // the wrap-around is invisible and frames never jump or jitter.
-        double speed = 12; // px per second
-        double[] offset = {0};
-        long[] last = {0};
-        AnimationTimer drift = new AnimationTimer() {
-            @Override
-            public void handle(long now) {
-                if (last[0] == 0) {
-                    last[0] = now;
-                    return;
-                }
-                double dt = Math.min(0.05, (now - last[0]) / 1e9);
-                last[0] = now;
-                offset[0] = (offset[0] + dt * speed) % cycle;
-                row.setTranslateX(toRight ? -cycle + offset[0] : -offset[0]);
-            }
-        };
-        ChangeListener<Scene> sceneListener = (o, before, scene) -> {
-            last[0] = 0;
-            if (scene == null || !pageVisible || disposed) {
-                drift.stop();
-            } else {
-                drift.start();
-            }
-        };
-        row.sceneProperty().addListener(sceneListener);
-        marqueeDrifts.add(new MarqueeDrift(band, row, drift, sceneListener));
-        if (row.getScene() != null && pageVisible && !disposed) {
-            drift.start();
-        }
-    }
-
-    /** Bakes a Gaussian blur into an image once, off the animation path. */
-    private static Image soften(Image image, double radius) {
-        ImageView view = new ImageView(image);
-        view.setEffect(new GaussianBlur(radius));
-        Group group = new Group(view);
-        // A snapshot needs the node to resolve CSS/layout; an offscreen scene
-        // is enough and never gets shown.
-        new javafx.scene.Scene(group);
-        javafx.scene.SnapshotParameters params = new javafx.scene.SnapshotParameters();
-        params.setFill(Color.TRANSPARENT);
-        return group.snapshot(params, null);
-    }
-
-    /** Pictures in one resource folder, as loadable URLs. */
-    private static List<String> posterUrls(String resourceDir) {
-        List<String> urls = new ArrayList<>();
-        URL directory = MenuCardsController.class.getResource(resourceDir);
-        if (directory == null || !"file".equalsIgnoreCase(directory.getProtocol())) {
-            return urls;
-        }
-        try (Stream<Path> files = Files.list(Path.of(directory.toURI()))) {
-            files.filter(Files::isRegularFile)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> name.toLowerCase(java.util.Locale.ROOT)
-                            .matches(".*\\.(png|jpe?g)$"))
-                    .sorted()
-                    .forEach(name -> {
-                        URL url = MenuCardsController.class.getResource(resourceDir + name);
-                        if (url != null) {
-                            urls.add(url.toExternalForm());
-                        }
-                    });
-        } catch (Exception ignored) {
-            // A jar has no directory to list; the rows stay empty then.
-        }
-        return urls;
-    }
 
     @FXML void openMovie(MouseEvent event) {
         if (isClick(event)) {
@@ -505,18 +509,6 @@ public class MenuCardsController implements PageLifecycle {
         if (isClick(event)) {
             announceLocked(celebrityCard);
         }
-    }
-
-    @FXML void handleMainMenu() {
-        Navigator.go("menu");
-    }
-
-    @FXML void handleLogout() {
-        AuthLogout.run();
-        Navigator.clear("menu");
-        Navigator.clear("movie");
-        Navigator.clear("song");
-        Navigator.go("login");
     }
 
     private boolean isClick(MouseEvent event) {
@@ -669,7 +661,7 @@ public class MenuCardsController implements PageLifecycle {
         int nearest = nearestPage();
         if (nearest != page) {
             page = nearest;
-            updateDots(true);
+            updateDots(!rewinding);
         }
     }
 
@@ -838,105 +830,11 @@ public class MenuCardsController implements PageLifecycle {
         timeline.play();
     }
 
-    private Parent watchedThemeRoot;
-    private Scene watchedScene;
-    private ChangeListener<Scene> themeSceneListener;
-    private ChangeListener<Parent> themeRootListener;
-    private final javafx.beans.value.ChangeListener<String> themeStyleListener =
-            (o, oldStyle, newStyle) -> renderAllDots();
-    private final javafx.collections.ListChangeListener<String> themeClassListener =
-            change -> renderAllDots();
-
-    /**
-     * Repaints the dots whenever the active palette changes (Settings live
-     * preview / save). Navigator applies the tokens and theme class to the
-     * scene root wrapper, not to the cached page root.
-     */
-    private void bindThemeWatcher() {
-        if (menuRoot == null || themeSceneListener != null) {
-            return;
-        }
-        themeSceneListener = (o, oldScene, scene) -> {
-            detachThemeRootListener();
-            if (scene != null) {
-                themeRootListener = (obs, oldRoot, newRoot) -> watchThemeRoot(newRoot);
-                scene.rootProperty().addListener(themeRootListener);
-                watchedScene = scene;
-            }
-            watchThemeRoot(scene == null ? null : scene.getRoot());
-        };
-        menuRoot.sceneProperty().addListener(themeSceneListener);
-        Scene scene = menuRoot.getScene();
-        if (scene != null) {
-            themeRootListener = (obs, oldRoot, newRoot) -> watchThemeRoot(newRoot);
-            scene.rootProperty().addListener(themeRootListener);
-            watchedScene = scene;
-            watchThemeRoot(scene.getRoot());
-        } else {
-            watchThemeRoot(null);
-        }
-    }
-
-    private void detachThemeRootListener() {
-        if (watchedScene != null && themeRootListener != null) {
-            watchedScene.rootProperty().removeListener(themeRootListener);
-        }
-        themeRootListener = null;
-        watchedScene = null;
-    }
-
-    private void unbindThemeWatcher() {
-        if (menuRoot != null && themeSceneListener != null) {
-            menuRoot.sceneProperty().removeListener(themeSceneListener);
-        }
-        themeSceneListener = null;
-        detachThemeRootListener();
-        watchThemeRoot(null);
-    }
-
-    private void watchThemeRoot(Parent root) {
-        if (watchedThemeRoot != null) {
-            watchedThemeRoot.styleProperty().removeListener(themeStyleListener);
-            watchedThemeRoot.getStyleClass().removeListener(themeClassListener);
-        }
-        watchedThemeRoot = root;
-        if (root != null) {
-            root.styleProperty().addListener(themeStyleListener);
-            root.getStyleClass().addListener(themeClassListener);
-        }
-        renderAllDots();
-    }
-
-    private boolean isLightTheme() {
-        for (Node node = menuRoot; node != null; node = node.getParent()) {
-            if (node.getStyleClass().contains("player-light")) {
-                return true;
-            }
-            if (node.getStyleClass().contains("player-dark")) {
-                return false;
-            }
-        }
-        return false;
-    }
-
-    private void renderAllDots() {
-        if (dotActive == null) {
-            return;
-        }
-        for (int i = 0; i < dots.length; i++) {
-            renderDot(i);
-        }
-    }
-
     private void renderDot(int index) {
-        boolean light = isLightTheme();
-        Color idle = light ? DOT_IDLE_LIGHT : DOT_IDLE;
-        Color hoverCol = light ? DOT_HOVER_LIGHT : DOT_HOVER;
-        Color activeCol = light ? DOT_ACTIVE_LIGHT : DOT_ACTIVE;
         double active = dotActive[index].get();
         double hover = dotHover[index].get();
-        Color idleColor = idle.interpolate(hoverCol, hover);
-        Color color = idleColor.interpolate(activeCol, active);
+        Color idleColor = DOT_IDLE.interpolate(DOT_HOVER, hover);
+        Color color = idleColor.interpolate(DOT_ACTIVE, active);
         double width = DOT_IDLE_W + (DOT_ACTIVE_W - DOT_IDLE_W) * active;
         double idleOpacity = 0.55 + 0.45 * hover;
 

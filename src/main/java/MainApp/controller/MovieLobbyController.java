@@ -7,11 +7,9 @@ import MainApp.util.Branding;
 import MainApp.util.CollapsibleRail;
 import MainApp.util.Icons;
 import MainApp.util.ModalPositioning;
-import MainApp.util.NotificationPopover;
 import MainApp.util.Navigator;
 import MainApp.util.PageLifecycle;
 import MainApp.util.Skeleton;
-import MainApp.util.PlayerNotifications;
 import MainApp.util.Session;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -47,7 +45,6 @@ import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
-import javafx.stage.Popup;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
 
@@ -115,8 +112,18 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private VBox railBrand;
     @FXML private ImageView brandLogo;
     @FXML private VBox profileIdentity;
-    @FXML private Button notificationsButton;
+    @FXML private ImageView topBrandLogo;
+    @FXML private Button navSingleplayer;
+    @FXML private Button navMultiplayer;
+    @FXML private Button navParty;
+    @FXML private Button btnAccount;
+    @FXML private StackPane accountAvatar;
+    @FXML private Label lblAccountName;
+    @FXML private Label lblAccountLevel;
+    @FXML private Button btnNotifications;
     @FXML private Circle notificationDot;
+    @FXML private Button btnSetting;
+    @FXML private Button homeButton;
     @FXML private Button playButton;
     @FXML private Button singleplayerButton;
     @FXML private Button historyButton;
@@ -141,6 +148,7 @@ public class MovieLobbyController implements PageLifecycle {
     private LobbyHistory historyView;
     private boolean pageVisible = true;
     private boolean disposed;
+    private PlayerTopBar topBar;
     private Task<List<Movie>> libraryTask;
     private int libraryToken;
     private ChangeListener<Number> rebuildWidthListener;
@@ -154,11 +162,15 @@ public class MovieLobbyController implements PageLifecycle {
     void initialize() {
         Branding.install(brandLogo);
         applySession();
+        topBar = PlayerTopBar.install(lobbyRoot, new PlayerTopBar.Parts(
+                topBrandLogo, navSingleplayer, navMultiplayer, navParty,
+                btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
+                btnNotifications, notificationDot, btnSetting, homeButton),
+                this::home);
         Icons.on(lblLogout, Feather.LOG_OUT, 13);
         CollapsibleRail.install(rail, railToggle,
                 List.of(railBrand, profileIdentity),
                 List.of(singleplayerButton, historyButton, lblLogout));
-        updateNotificationDot();
         historyView = new LobbyHistory(historyScroll, historyCards, historyEmptyLabel,
                 historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle,
                 "movie");
@@ -176,7 +188,9 @@ public class MovieLobbyController implements PageLifecycle {
             return;
         }
         pageVisible = true;
-        updateNotificationDot();
+        if (topBar != null) {
+            topBar.onPageShown();
+        }
         attachShortcutFilter();
         applyResponsiveHero();
         rebuildWall();
@@ -204,8 +218,9 @@ public class MovieLobbyController implements PageLifecycle {
         if (historyView != null) {
             historyView.onPageHidden();
         }
-        notificationPopover.hide();
-        notificationPopover.getContent().clear();
+        if (topBar != null) {
+            topBar.onPageHidden();
+        }
     }
 
     @Override
@@ -261,10 +276,6 @@ public class MovieLobbyController implements PageLifecycle {
     private void applySession() {
         String name = Session.displayName();
         lblUser.setText(name);
-        if (notificationsButton != null) {
-            notificationsButton.setVisible(Session.signedIn());
-            notificationsButton.setManaged(Session.signedIn());
-        }
         if (Session.signedIn()) {
             // Same picture as the profile page and the account popover.
             AvatarPicker.fillAccountAvatar(avatar, Session.userId(), name, "avatar-text", 34);
@@ -839,41 +850,6 @@ public class MovieLobbyController implements PageLifecycle {
     void home() {
         Navigator.go("menu");
     }
-
-    @FXML
-    void settings() {
-        if (!Session.signedIn()) {
-            info("Sign in to manage account settings.");
-            return;
-        }
-        SettingsDialog.show();
-    }
-
-    @FXML
-    void notifications() {
-        if (!Session.signedIn()) {
-            return;
-        }
-        String error = NotificationPopover.show(notificationPopover, notificationsButton,
-                this::updateNotificationDot);
-        if (error != null) {
-            info("Could not open notifications: " + error);
-        }
-    }
-
-    /** Shows the red dot on the bell while the player has unread notifications. */
-    private void updateNotificationDot() {
-        if (notificationDot == null) {
-            return;
-        }
-        try {
-            notificationDot.setVisible(PlayerNotifications.hasUnread());
-        } catch (Exception e) {
-            notificationDot.setVisible(false);
-        }
-    }
-
-    private final Popup notificationPopover = NotificationPopover.newPopup();
 
     @FXML
     void openProfile() {

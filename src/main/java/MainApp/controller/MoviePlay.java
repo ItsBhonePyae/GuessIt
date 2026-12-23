@@ -62,6 +62,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * GuessIt - movie round screen (MoviePlay.fxml).
@@ -223,7 +224,8 @@ public class MoviePlay implements PageLifecycle {
     private String tmdbSearchQuery = "";
 
     private boolean hasMedia, ended, atLimit, loop, pendingPause;
-    private boolean disposed;
+    private volatile boolean disposed;
+    private final AtomicBoolean frameQueued = new AtomicBoolean();
     private long durationMs, currentMs;
     private float speed = 1f;
     private Quality quality = Quality.ORIGINAL;
@@ -611,17 +613,34 @@ public class MoviePlay implements PageLifecycle {
     private final class FxRender implements RenderCallback {
         @Override
         public void display(MediaPlayer mediaPlayer, ByteBuffer[] nativeBuffers, BufferFormat bufferFormat) {
-            PixelBuffer<ByteBuffer> pb = pixelBuffer;
-            if (pb != null) {
-                // Only update buffer if the ImageView is actually showing
-                if (videoView.getOpacity() > 0) {
-                    Platform.runLater(() -> {
-                        if (!disposed) {
-                            pb.updateBuffer(b -> null);
-                        }
-                    });
-                }
+            if (disposed || pixelBuffer == null) {
+                return;
             }
+            // Coalesce: one queued FX update at a time, so decoded frames are
+            // dropped instead of piling up runnables faster than FX drains them.
+            if (!frameQueued.compareAndSet(false, true)) {
+                return;
+            }
+            Platform.runLater(() -> {
+                frameQueued.set(false);
+                if (disposed) {
+                    return;
+                }
+                // Only update buffer if the ImageView is actually showing
+                // (opacity is a JavaFX property and must be read on the FX thread).
+                if (videoView == null || videoView.getOpacity() <= 0) {
+                    return;
+                }
+                PixelBuffer<ByteBuffer> current = pixelBuffer;
+                if (current == null) {
+                    return;
+                }
+                try {
+                    current.updateBuffer(b -> null);
+                } catch (RuntimeException ignored) {
+                    // The buffer was replaced mid-update; the next frame fixes it.
+                }
+            });
         }
     }
 
@@ -850,6 +869,7 @@ public class MoviePlay implements PageLifecycle {
         choiceSource = null;
         listener = new RoundListener() {};
         // Release the pixel buffer and callback image to free RAM.
+        frameQueued.set(false);
         pixelBuffer = null;
         frameImage = null;
         EmbeddedMediaPlayer mp = mediaPlayer;

@@ -16,6 +16,7 @@ import MainApp.util.ModalPositioning;
 import MainApp.util.NotificationPopover;
 import MainApp.util.PageLifecycle;
 import MainApp.util.Session;
+import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -39,6 +40,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -50,6 +52,7 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.transform.Scale;
 import javafx.stage.Popup;
+import javafx.stage.Window;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -94,11 +97,16 @@ public class MainMenuController implements PageLifecycle {
     @FXML private Label lblStreakTitle;
     @FXML private HBox streakWeekRow;
     @FXML private VBox menuSideStack;
+    @FXML private Button communityButton;
     @FXML private HBox dailyChallengeCard;
-    @FXML private Label lblDailyChallengeStatus;
+    @FXML private Label lblDailyChallengeNote;
     @FXML private ImageView dailyChallengeIcon;
     /** Scales the hero block down when the window is too short/narrow for it. */
     private final Scale heroScale = new Scale(1, 1);
+    private ParallelTransition pageIntro;
+    private ParallelTransition pageOutro;
+    private boolean leaving;
+    private boolean introWaitingForStage;
     private VBox modePopover;
     private Button modePopoverTrigger;
     private String modePopoverKey;
@@ -109,6 +117,7 @@ public class MainMenuController implements PageLifecycle {
     private Node notificationPopoverRoot;
     private Node accountPopoverRoot;
     private static final double MODE_POPOVER_WIDTH = 300;
+    private static final double ACCOUNT_POPOVER_WIDTH = 264;
     private static final String FLAME_PATH =
             "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 "
                     + ".5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 "
@@ -123,7 +132,8 @@ public class MainMenuController implements PageLifecycle {
     private Timeline streakDayRollover;
     private LocalDate streakWidgetDay = LocalDate.now();
     private DailyChallengeDao.State challengeState =
-            new DailyChallengeDao.State(LocalDate.now(), false, LocalDateTime.now().plusHours(1));
+            new DailyChallengeDao.State(DailyChallengeDao.currentChallengeDay(),
+                    false, LocalDateTime.now().plusHours(1));
     private StackPane challengeModalOverlay;
     private ParallelTransition challengeModalTransition;
 
@@ -132,6 +142,10 @@ public class MainMenuController implements PageLifecycle {
     void initialize() {
         Branding.install(brandLogo);
         if (menuHero != null) {
+            // The hero's transparent box overlaps the top area; without this
+            // it swallows clicks meant for the streak/daily cards behind it.
+            menuHero.setPickOnBounds(false);
+            menuHero.setBackground(null);
             menuHero.getTransforms().add(heroScale);
             menuHero.widthProperty().addListener((obs, old, value) -> updateHeroScale());
             menuHero.heightProperty().addListener((obs, old, value) -> updateHeroScale());
@@ -144,6 +158,18 @@ public class MainMenuController implements PageLifecycle {
         }
         updateAccountChip();
         btnSetting.setVisible(Session.signedIn());
+        if (dailyChallengeCard != null) {
+            // The whole card is the button; wire it here so every part of the
+            // box (icon, text, padding) activates it, mouse or keyboard.
+            dailyChallengeCard.setOnMouseClicked(event -> onDailyChallengeClicked());
+            dailyChallengeCard.setFocusTraversable(true);
+            dailyChallengeCard.setOnKeyPressed(event -> {
+                if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                    onDailyChallengeClicked();
+                    event.consume();
+                }
+            });
+        }
         if (btnAccount != null) {
             btnAccount.hoverProperty().addListener((obs, wasHovered, hovered) -> {
                 if (hovered) {
@@ -206,6 +232,139 @@ public class MainMenuController implements PageLifecycle {
         startStreakDayRollover();
         updateHeroScale();
         updateNotificationDot();
+        leaving = false;
+        playPageIntro();
+    }
+
+    /** Each landing box slides in from the left; the hero fades in. */
+    private void playPageIntro() {
+        if (menuRoot != null) {
+            menuRoot.setMouseTransparent(false);
+        }
+        if (!stageShowing()) {
+            return;
+        }
+        if (pageIntro != null) {
+            pageIntro.stop();
+            pageIntro = null;
+        }
+        if (pageOutro != null) {
+            pageOutro.stop();
+            pageOutro = null;
+        }
+        if (menuSideStack != null) {
+            menuSideStack.setTranslateX(0);
+            menuSideStack.setOpacity(1);
+        }
+        List<Animation> parts = new ArrayList<>();
+        addIntroSlide(parts, streakWidget, 0);
+        addIntroSlide(parts, dailyChallengeCard, 55);
+        addIntroSlide(parts, communityButton, 110);
+        if (menuHero != null) {
+            menuHero.setOpacity(0);
+            parts.add(fade(menuHero, 0, 1, 190));
+        }
+        if (parts.isEmpty()) {
+            return;
+        }
+        pageIntro = new ParallelTransition(parts.toArray(new Animation[0]));
+        pageIntro.play();
+    }
+
+    /** The stage may not be visible yet on startup; replay once it is. */
+    private boolean stageShowing() {
+        if (menuRoot == null || menuRoot.getScene() == null) {
+            return true;
+        }
+        Window window = menuRoot.getScene().getWindow();
+        if (window == null || window.isShowing()) {
+            return true;
+        }
+        if (!introWaitingForStage) {
+            introWaitingForStage = true;
+            window.showingProperty().addListener((obs, was, showing) -> {
+                if (showing) {
+                    introWaitingForStage = false;
+                    playPageIntro();
+                }
+            });
+        }
+        return false;
+    }
+
+    private void addIntroSlide(List<Animation> parts, Node node, double delay) {
+        if (node == null) {
+            return;
+        }
+        node.setTranslateX(-110);
+        node.setOpacity(0);
+        parts.add(slide(node, -110, 0, 340, delay, Interpolator.EASE_OUT));
+        parts.add(fade(node, 0, 1, 340));
+    }
+
+    /**
+     * The landing's exit before Menu Cards: every box slides off to the left,
+     * the hero fades out fast.
+     */
+    private void playPageOutro(Runnable onFinished) {
+        if (leaving) {
+            return;
+        }
+        leaving = true;
+        if (menuRoot != null) {
+            menuRoot.setMouseTransparent(true);
+        }
+        if (pageIntro != null) {
+            pageIntro.stop();
+            pageIntro = null;
+        }
+        if (pageOutro != null) {
+            pageOutro.stop();
+        }
+        List<Animation> parts = new ArrayList<>();
+        addOutroSlide(parts, streakWidget, 0);
+        addOutroSlide(parts, dailyChallengeCard, 35);
+        addOutroSlide(parts, communityButton, 70);
+        if (menuHero != null) {
+            parts.add(fade(menuHero, 1, 0, 140));
+        }
+        if (parts.isEmpty()) {
+            onFinished.run();
+            return;
+        }
+        pageOutro = new ParallelTransition(parts.toArray(new Animation[0]));
+        pageOutro.setOnFinished(event -> {
+            pageOutro = null;
+            onFinished.run();
+        });
+        pageOutro.play();
+    }
+
+    private void addOutroSlide(List<Animation> parts, Node node, double delay) {
+        if (node == null) {
+            return;
+        }
+        parts.add(slide(node, 0, -140, 220, delay, Interpolator.EASE_IN));
+        parts.add(fade(node, 1, 0, 220));
+    }
+
+    private static TranslateTransition slide(Node node, double fromX, double toX,
+                                             double millis, double delay,
+                                             Interpolator easing) {
+        TranslateTransition slide = new TranslateTransition(Duration.millis(millis), node);
+        slide.setFromX(fromX);
+        slide.setToX(toX);
+        slide.setDelay(Duration.millis(delay));
+        slide.setInterpolator(easing);
+        return slide;
+    }
+
+    private static FadeTransition fade(Node node, double from, double to, double millis) {
+        FadeTransition fade = new FadeTransition(Duration.millis(millis), node);
+        fade.setFromValue(from);
+        fade.setToValue(to);
+        fade.setInterpolator(Interpolator.EASE_OUT);
+        return fade;
     }
 
     /** Refreshes the week strip, challenge state and countdown while the page stays open. */
@@ -217,7 +376,12 @@ public class MainMenuController implements PageLifecycle {
                     streakWidgetDay = today;
                     updateStreakWidget();
                 }
-                updateDailyChallengeCard();
+                if (!challengeState.challengeDay()
+                        .equals(DailyChallengeDao.currentChallengeDay())) {
+                    updateDailyChallengeCard();
+                } else {
+                    renderDailyChallengeCard();
+                }
             }));
             streakDayRollover.setCycleCount(Timeline.INDEFINITE);
         }
@@ -290,7 +454,17 @@ public class MainMenuController implements PageLifecycle {
     }
 
     private void releasePageResources() {
-        TrailerBackground.detach(posterStage);
+        if (menuRoot != null) {
+            menuRoot.setMouseTransparent(false);
+        }
+        if (pageIntro != null) {
+            pageIntro.stop();
+            pageIntro = null;
+        }
+        if (pageOutro != null) {
+            pageOutro.stop();
+            pageOutro = null;
+        }
         if (streakDayRollover != null) {
             streakDayRollover.stop();
             streakDayRollover = null;
@@ -668,7 +842,7 @@ public class MainMenuController implements PageLifecycle {
     }
 
     private void updateDailyChallengeCard() {
-        if (dailyChallengeCard == null || lblDailyChallengeStatus == null) {
+        if (dailyChallengeCard == null || lblDailyChallengeNote == null) {
             return;
         }
         DailyChallengeDao.State state;
@@ -679,13 +853,18 @@ public class MainMenuController implements PageLifecycle {
                     false, DailyChallengeDao.nextReset(LocalDateTime.now()));
         }
         challengeState = state;
-        boolean available = state.available();
-        if (available) {
-            lblDailyChallengeStatus.setText("PLAY NOW");
-        } else {
-            lblDailyChallengeStatus.setText("NEW IN "
-                    + state.hoursUntilReset(LocalDateTime.now()) + " HR");
+        renderDailyChallengeCard();
+    }
+
+    /** Repaints the card from the cached state without hitting the database. */
+    private void renderDailyChallengeCard() {
+        if (dailyChallengeCard == null || lblDailyChallengeNote == null) {
+            return;
         }
+        boolean available = challengeState.available();
+        lblDailyChallengeNote.setText(available
+                ? "Ready to play - tap to start"
+                : "New challenge in " + challengeState.hoursUntilReset(LocalDateTime.now()) + " hr");
         dailyChallengeCard.getStyleClass().remove("menu-daily-card-locked");
         if (!available) {
             dailyChallengeCard.getStyleClass().add("menu-daily-card-locked");
@@ -707,8 +886,10 @@ public class MainMenuController implements PageLifecycle {
             info("Could not check today's Daily Challenge. Please try again.");
             return;
         }
-        updateDailyChallengeCard();
+        renderDailyChallengeCard();
         if (!challengeState.available()) {
+            info("A new Daily Challenge is ready in "
+                    + challengeState.hoursUntilReset(LocalDateTime.now()) + " hr.");
             return;
         }
 
@@ -788,8 +969,9 @@ public class MainMenuController implements PageLifecycle {
     private void startDailyChallengeFromModal() {
         try {
             DailyChallengeDao.State state = DailyChallengeDao.load(Session.userId());
+            challengeState = state;
             if (!state.available()) {
-                updateDailyChallengeCard();
+                renderDailyChallengeCard();
                 return;
             }
             GameHost.startDailyChallenge();
@@ -1080,8 +1262,8 @@ public class MainMenuController implements PageLifecycle {
 
     @FXML
     void goToGameSelection(ActionEvent event) {
-        Navigator.clear("cards");
-        Navigator.go("cards");
+        hideModePopover();
+        playPageOutro(() -> Navigator.go("cards"));
     }
 
     @FXML
@@ -1131,87 +1313,50 @@ public class MainMenuController implements PageLifecycle {
             return;
         }
         User user = Session.user();
-        if (user == null) return;
+        if (user == null) {
+            return;
+        }
+        // The chip may be stale after an edit made from the profile modal.
+        updateAccountChip();
 
-        StackPane avatar = new StackPane();
-        avatar.getStyleClass().add("account-avatar");
-        avatar.setMinSize(48, 48);
-        avatar.setPrefSize(48, 48);
-        avatar.setMaxSize(48, 48);
-        AvatarPicker.fillAccountAvatar(avatar, user.id(), user.username(),
-                "account-avatar-letter", 48);
+        VBox content = AccountMenuPopover.build(new AccountMenuPopover.Actions() {
+            @Override
+            public void openProfile() {
+                hideAccountPopover();
+                ProfileViewDialog.show();
+            }
 
-        Label name = new Label(user.username());
-        name.getStyleClass().add("account-popover-name");
-        Label email = new Label(user.email());
-        email.getStyleClass().add("account-popover-email");
-        VBox identity = new VBox(4, name, email);
-        identity.setAlignment(Pos.CENTER_LEFT);
-        HBox header = new HBox(12, avatar, identity);
-        header.setAlignment(Pos.CENTER_LEFT);
+            @Override
+            public void openSettings() {
+                hideAccountPopover();
+                SettingsDialog.show();
+            }
 
-        int level = Levels.levelFor(user.totalExp());
-        long totalExp = Math.max(0, user.totalExp());
-        long levelStart = Levels.levelStart(level);
-        long nextLevel = Levels.nextLevelTotal(level);
-        long intoLevel = Levels.expIntoLevel(totalExp, level);
+            @Override
+            public void openAccount() {
+                hideAccountPopover();
+                ProfileDialog.show();
+            }
 
-        Label levelPill = new Label("LV " + level);
-        levelPill.getStyleClass().add("account-level-pill");
-        levelPill.setGraphic(Icons.of(Feather.AWARD, 12));
-        levelPill.setGraphicTextGap(5);
-        Label levelTitle = new Label("Level " + level);
-        levelTitle.getStyleClass().add("account-level-title");
-        Region levelSpacer = new Region();
-        HBox.setHgrow(levelSpacer, Priority.ALWAYS);
-        Label totalExpLabel = new Label(String.format(java.util.Locale.US,
-                "%,d EXP", totalExp));
-        totalExpLabel.getStyleClass().add("account-level-exp");
-        HBox levelTop = new HBox(8, levelPill, levelTitle, levelSpacer, totalExpLabel);
-        levelTop.setAlignment(Pos.CENTER_LEFT);
+            @Override
+            public void signOut() {
+                hideAccountPopover();
+                AuthLogout.run();
+                Navigator.clear("menu");
+                Navigator.clear("cards");
+                Navigator.clear("movie");
+                Navigator.clear("song");
+                Navigator.go("login");
+            }
 
-        ProgressBar levelBar = new ProgressBar(Levels.progress(totalExp, level));
-        levelBar.setMaxWidth(Double.MAX_VALUE);
-        levelBar.getStyleClass().add("account-level-bar");
-
-        Label progressLabel = new Label(String.format(java.util.Locale.US,
-                "%,d / %,d EXP", intoLevel, nextLevel - levelStart));
-        progressLabel.getStyleClass().add("account-level-exp");
-        Region progressSpacer = new Region();
-        HBox.setHgrow(progressSpacer, Priority.ALWAYS);
-        Label nextLabel = new Label("Next: Level " + (level + 1));
-        nextLabel.getStyleClass().add("account-level-exp");
-        HBox levelBottom = new HBox(8, progressLabel, progressSpacer, nextLabel);
-        levelBottom.setAlignment(Pos.CENTER_LEFT);
-
-        VBox levelCard = new VBox(8, levelTop, levelBar, levelBottom);
-        levelCard.getStyleClass().add("account-level-card");
-
-        Button editProfile = new Button("Edit profile");
-        editProfile.getStyleClass().add("account-popover-action");
-        editProfile.setMaxWidth(Double.MAX_VALUE);
-        editProfile.setOnAction(action -> {
-            hideAccountPopover();
-            ProfileDialog.show();
+            @Override
+            public void comingSoon(String label) {
+                hideAccountPopover();
+                info(label + " is coming soon.");
+            }
         });
-
-        Button logout = new Button("Log out");
-        logout.getStyleClass().addAll("account-popover-action", "account-popover-logout");
-        logout.setMaxWidth(Double.MAX_VALUE);
-        logout.setOnAction(action -> {
-            hideAccountPopover();
-            AuthLogout.run();
-            Navigator.clear("menu");
-            Navigator.clear("cards");
-            Navigator.clear("movie");
-            Navigator.clear("song");
-            Navigator.go("login");
-        });
-
-        VBox content = new VBox(10, header, levelCard, editProfile, logout);
-        content.setPadding(new Insets(16));
         content.getStyleClass().add("account-popover");
-        content.setPrefWidth(280);
+        content.setPrefWidth(ACCOUNT_POPOVER_WIDTH);
         Region cardBg = new Region();
         cardBg.getStyleClass().add("account-popover-bg");
         cardBg.setMouseTransparent(true);
@@ -1225,7 +1370,7 @@ public class MainMenuController implements PageLifecycle {
 
         accountPopover.getContent().setAll(shell);
         shell.setOpacity(0);
-        shell.setTranslateY(-12);
+        shell.setTranslateY(-28);
         accountPopoverRoot = shell;
         shell.hoverProperty().addListener((obs, wasHovered, hovered) -> {
             if (hovered) {
@@ -1236,7 +1381,7 @@ public class MainMenuController implements PageLifecycle {
         });
         Bounds bounds = btnAccount.localToScreen(btnAccount.getBoundsInLocal());
         if (bounds != null) {
-            accountPopover.show(btnAccount, bounds.getMaxX() - 280 - 12,
+            accountPopover.show(btnAccount, bounds.getMaxX() - ACCOUNT_POPOVER_WIDTH - 12,
                     bounds.getMaxY() + 8 - 12);
             // The popup's own scene root also picks up the .root background;
             // keep it transparent so only the rounded card is visible.
@@ -1246,12 +1391,12 @@ public class MainMenuController implements PageLifecycle {
                 String style = popupRoot.getStyle() == null ? "" : popupRoot.getStyle();
                 popupRoot.setStyle(style + " -fx-background-color: transparent;");
             }
-            FadeTransition fade = new FadeTransition(Duration.millis(160), shell);
+            FadeTransition fade = new FadeTransition(Duration.millis(180), shell);
             fade.setFromValue(0);
             fade.setToValue(1);
             fade.setInterpolator(Interpolator.EASE_OUT);
-            TranslateTransition slide = new TranslateTransition(Duration.millis(200), shell);
-            slide.setFromY(-12);
+            TranslateTransition slide = new TranslateTransition(Duration.millis(230), shell);
+            slide.setFromY(-28);
             slide.setToY(0);
             slide.setInterpolator(Interpolator.EASE_OUT);
             accountPopoverTransition = new ParallelTransition(fade, slide);

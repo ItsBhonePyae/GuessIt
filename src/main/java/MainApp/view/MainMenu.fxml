@@ -36,7 +36,7 @@
                             <children>
                                 <ImageView fx:id="brandLogo" fitWidth="34.0" fitHeight="34.0"
                                            preserveRatio="true" smooth="true" styleClass="menu-brand-logo" />
-                                <Label fx:id="lblLogo" styleClass="menu-brand" text="GuessIt" />
+                                <Label styleClass="menu-brand" text="GuessIt" />
                             </children>
                         </HBox>
                         <Label styleClass="menu-header-slash" text="/" />
@@ -129,31 +129,25 @@
                                                       spacing="4.0" styleClass="menu-streak-week" />
                                             </children>
                                         </VBox>
-                                        <HBox fx:id="dailyChallengeCard" alignment="CENTER_LEFT"
-                                              maxWidth="244.0" minWidth="244.0"
-                                              onMouseClicked="#onDailyChallengeClicked" prefWidth="244.0"
-                                              spacing="8.0" styleClass="menu-daily-card">
+                                        <HBox fx:id="dailyChallengeCard" accessibleRole="BUTTON"
+                                              accessibleText="Daily Challenge" alignment="CENTER_LEFT"
+                                              maxWidth="244.0" minWidth="244.0" pickOnBounds="true"
+                                              prefWidth="244.0" spacing="8.0"
+                                              styleClass="menu-daily-card">
                                             <children>
                                                 <ImageView fx:id="dailyChallengeIcon" fitHeight="60.0"
-                                                           fitWidth="60.0" pickOnBounds="true"
+                                                           fitWidth="60.0" mouseTransparent="true" pickOnBounds="true"
                                                            preserveRatio="true" smooth="true"
                                                            styleClass="menu-daily-icon" />
-                                                <VBox alignment="CENTER_LEFT" spacing="2.0"
+                                                <VBox alignment="CENTER_LEFT" mouseTransparent="true" spacing="2.0"
                                                       HBox.hgrow="ALWAYS">
                                                     <children>
-                                                        <HBox alignment="CENTER_LEFT" spacing="8.0">
-                                                            <children>
-                                                                <Label styleClass="menu-daily-title"
-                                                                       text="Daily Challenge" />
-                                                                <Region HBox.hgrow="ALWAYS" />
-                                                                <Label fx:id="lblDailyChallengeStatus"
-                                                                       styleClass="menu-daily-status"
-                                                                       text="PLAY NOW" />
-                                                            </children>
-                                                        </HBox>
+                                                        <Label styleClass="menu-daily-title"
+                                                               text="Daily Challenge" />
                                                         <Label styleClass="menu-daily-subtitle"
                                                                text="Movie + Song daily mix" />
-                                                        <Label styleClass="menu-daily-note"
+                                                        <Label fx:id="lblDailyChallengeNote"
+                                                               styleClass="menu-daily-note"
                                                                text="Resets at 6:00 AM" />
                                                     </children>
                                                 </VBox>
@@ -200,7 +194,7 @@
                         <Insets left="32.0" right="32.0" />
                     </padding>
                     <children>
-                        <Button contentDisplay="LEFT" mnemonicParsing="false"
+                        <Button fx:id="communityButton" contentDisplay="LEFT" mnemonicParsing="false"
                                 onAction="#openCommunity" styleClass="menu-community-button"
                                 text="Join our Community" translateY="-4.0"
                                 StackPane.alignment="CENTER_LEFT">

@@ -63,18 +63,18 @@ public final class AuthDao {
                     String status = rs.getString(4);
                     if (rs.getBoolean(11)) {
                         c.commit();
-                        activity(userId, "login_failed", null, "Account locked after too many failed attempts");
+                        activity(userId, "login_failed", "Account locked after too many failed attempts");
                         throw new SQLTransientException(
                                 "Too many failed attempts. Try again in 15 minutes.");
                     }
                     if ("deleted".equals(status)) {
                         c.commit();
-                        activity(userId, "login_failed", null, "Account has been removed");
+                        activity(userId, "login_failed", "Account has been removed");
                         throw new SQLException("This account has been removed.");
                     }
                     if (!"active".equals(status) && !"pending".equals(status)) {
                         c.commit();
-                        activity(userId, "login_failed", null, "Account is " + status);
+                        activity(userId, "login_failed", "Account is " + status);
                         throw new SQLException("This account is not available for sign-in.");
                     }
 
@@ -93,7 +93,7 @@ public final class AuthDao {
                             update.executeUpdate();
                         }
                         c.commit();
-                        activity(userId, "login_failed", null, lock
+                        activity(userId, "login_failed", lock
                                 ? "Too many failed attempts - account locked for 15 minutes"
                                 : "Wrong password");
                         if (lock) {
@@ -149,7 +149,7 @@ public final class AuthDao {
                         throw new SQLException("Could not create the account.");
                     }
                     int id = keys.getInt(1);
-                    activity(c, id, "register", null, email, null);
+                    activity(c, id, "register", email, null);
                     c.commit();
                     return new User(id, username, email, "pending",
                             "player", 1, 0, false);
@@ -227,7 +227,7 @@ public final class AuthDao {
                                 activate.setInt(1, id);
                                 activate.executeUpdate();
                             }
-                            activity(c, id, "email_verified", null, normalizedEmail, null);
+                            activity(c, id, "email_verified", normalizedEmail, null);
                         }
                         User user = new User(id, rs.getString(2), rs.getString(3),
                                 "active", rs.getString(5), Levels.levelFor(rs.getInt(7)), rs.getInt(7),
@@ -255,8 +255,8 @@ public final class AuthDao {
                             throw new SQLException("Could not create the Google account.");
                         }
                         int id = keys.getInt(1);
-                        activity(c, id, "register", null, normalizedEmail, null);
-                        activity(c, id, "email_verified", null, normalizedEmail, null);
+                        activity(c, id, "register", normalizedEmail, null);
+                        activity(c, id, "email_verified", normalizedEmail, null);
                         c.commit();
                         return new User(id, username, normalizedEmail, "active",
                                 "player", 1, 0, false);
@@ -287,7 +287,7 @@ public final class AuthDao {
                         }
                     }
                 } else {
-                    activity(c, userId, "email_verified", null, null, null);
+                    activity(c, userId, "email_verified", null, null);
                 }
                 c.commit();
             } catch (SQLException | RuntimeException e) {
@@ -307,7 +307,7 @@ public final class AuthDao {
                 if (ps.executeUpdate() != 1) {
                     throw new SQLException("The account is no longer active.");
                 }
-                activity(c, user.id(), "login_success", null, user.email(), null);
+                activity(c, user.id(), "login_success", user.email(), null);
                 c.commit();
             } catch (SQLException | RuntimeException e) {
                 c.rollback();
@@ -348,7 +348,7 @@ public final class AuthDao {
                     }
                 }
                 activity(c, userId, enabled ? "two_factor_enabled" : "two_factor_disabled",
-                        null, null, null);
+                        null, null);
                 c.commit();
             } catch (SQLException | RuntimeException e) {
                 c.rollback();
@@ -370,7 +370,7 @@ public final class AuthDao {
             ps.setInt(2, userId);
             boolean ok = ps.executeUpdate() > 0;
             if (ok) {
-                activity(userId, "profile_update", null);
+                activity(userId, "profile_update");
             }
             return ok;
         }
@@ -414,7 +414,7 @@ public final class AuthDao {
                 ps.setInt(2, userId);
                 boolean changed = ps.executeUpdate() > 0;
                 if (changed) {
-                    activity(userId, "password_changed", null);
+                    activity(userId, "password_changed");
                 }
                 return changed;
             }
@@ -441,7 +441,7 @@ public final class AuthDao {
                         revoke.setInt(1, userId);
                         revoke.executeUpdate();
                     }
-                    activity(c, userId, "password_changed", null, null, null);
+                    activity(c, userId, "password_changed", null, null);
                 }
                 c.commit();
                 return changed;
@@ -488,7 +488,7 @@ public final class AuthDao {
                         touch.setString(1, hash(raw));
                         touch.executeUpdate();
                     }
-                    activity(user.id(), "remember_me_login", null);
+                    activity(user.id(), "remember_me_login");
                     return user;
                 }
             }
@@ -606,28 +606,23 @@ public final class AuthDao {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
     }
 
-    public static void activity(int userId, String event, Long sessionId) {
-        activity(userId, event, sessionId, null);
+    public static void activity(int userId, String event) {
+        activity(userId, event, (String) null);
     }
 
     /** Records an account event, optionally with the reason it failed. */
-    public static void activity(int userId, String event, Long sessionId, String failureReason) {
+    public static void activity(int userId, String event, String failureReason) {
         String sql = """
                 INSERT INTO account_activity_log
-                    (user_id, email_attempted, event_type, failure_reason, session_id,
+                    (user_id, email_attempted, event_type, failure_reason,
                      device_info, created_at)
-                VALUES (?, NULL, ?, ?, ?, ?, NOW())
+                VALUES (?, NULL, ?, ?, ?, NOW())
                 """;
         try (Connection c = Db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setString(2, event);
             ps.setString(3, failureReason);
-            if (sessionId == null) {
-                ps.setNull(4, java.sql.Types.BIGINT);
-            } else {
-                ps.setLong(4, sessionId);
-            }
-            ps.setString(5, deviceName());
+            ps.setString(4, deviceName());
             ps.executeUpdate();
         } catch (SQLException e) {
             System.err.println("[GuessIt] could not record account activity: " + e.getMessage());
@@ -650,25 +645,20 @@ public final class AuthDao {
         }
     }
 
-    private static void activity(Connection c, int userId, String event, Long sessionId,
+    private static void activity(Connection c, int userId, String event,
                                  String email, String failureReason) throws SQLException {
         String sql = """
                 INSERT INTO account_activity_log
-                    (user_id, email_attempted, event_type, failure_reason, session_id,
+                    (user_id, email_attempted, event_type, failure_reason,
                      device_info, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, NOW())
+                VALUES (?, ?, ?, ?, ?, NOW())
                 """;
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, userId);
             ps.setString(2, email);
             ps.setString(3, event);
             ps.setString(4, failureReason);
-            if (sessionId == null) {
-                ps.setNull(5, java.sql.Types.BIGINT);
-            } else {
-                ps.setLong(5, sessionId);
-            }
-            ps.setString(6, deviceName());
+            ps.setString(5, deviceName());
             ps.executeUpdate();
         }
     }

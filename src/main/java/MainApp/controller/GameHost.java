@@ -31,8 +31,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Orchestrates a match: setup â†’ rounds â†’ result. Ports MovieMatchApp's flow. */
 public final class GameHost {
@@ -357,13 +360,22 @@ public final class GameHost {
         }
     }
 
+    private static final ThreadPoolExecutor GENRE_PREFETCH = new ThreadPoolExecutor(
+            2, 2, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),
+            runnable -> {
+                Thread thread = new Thread(runnable, "genre-choice-prefetch");
+                thread.setDaemon(true);
+                return thread;
+            },
+            new ThreadPoolExecutor.DiscardPolicy());
+
     /** Pulls more same-genre titles: TMDB for movies, Genius for songs. */
     private void prefetchGenre(String type, String genre) {
         String key = genreKey(type, genre);
         if (genre == null || genre.isBlank() || !prefetchedGenres.add(key)) {
             return;
         }
-        Thread thread = new Thread(() -> {
+        GENRE_PREFETCH.execute(() -> {
             try {
                 List<String> found;
                 if ("song".equals(type)) {
@@ -392,9 +404,7 @@ public final class GameHost {
             } catch (Exception ignored) {
                 // The local titles still work.
             }
-        }, "genre-choice-prefetch");
-        thread.setDaemon(true);
-        thread.start();
+        });
     }
 
     private static String normalize(String value) {

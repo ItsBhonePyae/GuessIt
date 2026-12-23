@@ -123,7 +123,8 @@ public final class Toast {
         toast.setMinWidth(WIDTH);
         toast.setMaxWidth(WIDTH);
 
-        String css = Toast.class.getResource(CSS).toExternalForm();
+        String css = Toast.class.getResource(CSS) == null
+                ? null : Toast.class.getResource(CSS).toExternalForm();
         if (css != null) {
             toast.getStylesheets().add(css);
         }

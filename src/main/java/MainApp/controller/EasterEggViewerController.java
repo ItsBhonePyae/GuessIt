@@ -51,6 +51,7 @@ import uk.co.caprica.vlcj.player.embedded.videosurface.callback.format.RV32Buffe
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Video player and title reveal dialog for the hidden Easter Egg asset. */
 public final class EasterEggViewerController {
@@ -91,6 +92,7 @@ public final class EasterEggViewerController {
     private Timeline statusPoll;
 
     private volatile boolean disposed;
+    private final AtomicBoolean frameQueued = new AtomicBoolean();
     private boolean hasMedia;
     private boolean ended;
     private boolean updatingSlider;
@@ -279,7 +281,7 @@ public final class EasterEggViewerController {
                 videoShine.play();
             }
             mediaPlayer.media().play(video.toAbsolutePath().toString());
-            statusPoll = new Timeline(new KeyFrame(Duration.millis(100), e -> pollStatus()));
+            statusPoll = new Timeline(new KeyFrame(Duration.millis(150), e -> pollStatus()));
             statusPoll.setCycleCount(Animation.INDEFINITE);
             statusPoll.play();
         } catch (Throwable t) {
@@ -575,6 +577,7 @@ public final class EasterEggViewerController {
         if (videoShine != null) {
             videoShine.dispose();
         }
+        frameQueued.set(false);
         pixelBuffer = null;
         frameImage = null;
         disposeVlc();
@@ -638,10 +641,31 @@ public final class EasterEggViewerController {
         @Override
         public void display(MediaPlayer mp, ByteBuffer[] nativeBuffers,
                             BufferFormat bufferFormat) {
-            PixelBuffer<ByteBuffer> buffer = pixelBuffer;
-            if (buffer != null && !disposed) {
-                Platform.runLater(() -> buffer.updateBuffer(b -> null));
+            if (disposed || pixelBuffer == null) {
+                return;
             }
+            // Coalesce: one queued FX update at a time so the FX queue never
+            // grows faster than it drains (which would stutter the UI).
+            if (!frameQueued.compareAndSet(false, true)) {
+                return;
+            }
+            Platform.runLater(() -> {
+                frameQueued.set(false);
+                if (disposed) {
+                    return;
+                }
+                // Re-read the field: the buffer can be replaced/freed while
+                // this update is pending, and touching it then corrupts frames.
+                PixelBuffer<ByteBuffer> buffer = pixelBuffer;
+                if (buffer == null) {
+                    return;
+                }
+                try {
+                    buffer.updateBuffer(b -> null);
+                } catch (RuntimeException ignored) {
+                    // The buffer was replaced mid-update; the next frame fixes it.
+                }
+            });
         }
     }
 }

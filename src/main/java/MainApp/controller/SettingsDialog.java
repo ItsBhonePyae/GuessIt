@@ -7,7 +7,7 @@ final class SettingsDialog {
     }
 
     static void show() {
-        AccountModalDialog.show("Settings.fxml", "Account settings", 620, 560,
+        AccountModalDialog.show("Settings.fxml", "Account settings", 620, 670,
                 (loader, dialog) -> loader.<SettingsController>getController().setStage(dialog));
     }
 }

@@ -10,6 +10,7 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
+import javafx.animation.RotateTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.animation.Transition;
@@ -24,6 +25,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -41,10 +43,12 @@ public final class Navigator {
     private static final Map<String, PageLifecycle> LIFECYCLES = new HashMap<>();
     private static Stage stage;
     private static String currentKey = "";
+    private static String previousKey = "";
     private static Parent currentPage;
     private static PageLifecycle currentController;
     private static Transition pageTransition;
     private static SequentialTransition loaderTransition;
+    private static RotateTransition loaderSpin;
     private static EasterEggBadge loadingEgg;
     private static AuthHost authHost;
 
@@ -58,12 +62,18 @@ public final class Navigator {
             disposeAllCached();
             currentPage = null;
             currentKey = "";
+            previousKey = "";
         }
         stage = value;
     }
 
     public static Stage stage() {
         return stage;
+    }
+
+    /** Page key that was active before the current one (empty on first load). */
+    public static String previousKey() {
+        return previousKey;
     }
 
     public static void go(String page) {
@@ -217,9 +227,20 @@ public final class Navigator {
         }
         detachFromPreviousWrapper(next);
 
+        if (!key.equals(currentKey)) {
+            previousKey = currentKey;
+        }
         currentKey = key;
 
-        StackPane transition = createTransition(next, key);
+        // Keep the trailer running when moving between pages that both show
+        // it: attach() re-homes the same player instead of stopping/restarting.
+        if (!(isTrailerPage(previousKey) && isTrailerPage(key))) {
+            TrailerBackground.detach();
+        }
+
+        boolean softTransition = ("menu".equals(previousKey) && "cards".equals(key))
+                || ("cards".equals(previousKey) && "menu".equals(key));
+        StackPane transition = createTransition(next, key, !softTransition);
         if (scene == null) {
             Scene created = new Scene(transition, 1320, 860);
             stage.setScene(created);
@@ -243,12 +264,25 @@ public final class Navigator {
         if (currentController != null) {
             safeShown(currentController);
         }
-        revealPage(next);
-        hideLoader(transition);
+        TrailerBackground.applySettings();
+        if (softTransition) {
+            // The page has its own transition (Menu Cards slides in); a second
+            // fade/rise on top of it reads as a flash.
+            next.setOpacity(1);
+            next.setTranslateY(0);
+        } else {
+            revealPage(next);
+            hideLoader(transition);
+        }
     }
 
     private static boolean isAuth(String key) {
         return "login".equals(key) || "register".equals(key);
+    }
+
+    /** Pages that show the shared trailer backdrop. */
+    private static boolean isTrailerPage(String key) {
+        return "menu".equals(key) || "cards".equals(key) || isAuth(key);
     }
 
     private static void showAuth(String key) {
@@ -280,30 +314,50 @@ public final class Navigator {
         }
     }
 
-    private static StackPane createTransition(Parent page, String key) {
+    private static StackPane createTransition(Parent page, String key, boolean showLoader) {
         page.setOpacity(0.82);
         page.setTranslateY(8);
 
-        Region scrim = new Region();
-        scrim.getStyleClass().add("page-loader-scrim");
+        StackPane wrapper = new StackPane(page);
+        if (showLoader) {
+            Region scrim = new Region();
+            scrim.getStyleClass().add("page-loader-scrim");
 
-        ProgressIndicator spinner = new ProgressIndicator();
-        spinner.setPrefSize(34, 34);
-        spinner.setMaxSize(34, 34);
-        spinner.getStyleClass().add("page-loader-spinner");
+            Node loaderGraphic;
+            ImageView logo = new ImageView(Branding.logo());
+            if (logo.getImage() != null) {
+                logo.setFitWidth(46);
+                logo.setFitHeight(46);
+                logo.setPreserveRatio(true);
+                logo.setSmooth(true);
+                logo.getStyleClass().add("page-loader-logo");
+                loaderSpin = new RotateTransition(Duration.millis(1600), logo);
+                loaderSpin.setByAngle(360);
+                loaderSpin.setCycleCount(RotateTransition.INDEFINITE);
+                loaderSpin.setInterpolator(Interpolator.LINEAR);
+                loaderSpin.play();
+                loaderGraphic = logo;
+            } else {
+                ProgressIndicator spinner = new ProgressIndicator();
+                spinner.setPrefSize(34, 34);
+                spinner.setMaxSize(34, 34);
+                spinner.getStyleClass().add("page-loader-spinner");
+                loaderGraphic = spinner;
+            }
 
-        Label label = new Label("Loading");
-        label.getStyleClass().add("page-loader-label");
-        VBox loader = new VBox(11, spinner, label);
-        loader.setAlignment(Pos.CENTER);
-        loader.getStyleClass().add("page-loader");
+            Label label = new Label("Loading");
+            label.getStyleClass().add("page-loader-label");
+            VBox loader = new VBox(11, loaderGraphic, label);
+            loader.setAlignment(Pos.CENTER);
+            loader.getStyleClass().add("page-loader");
 
-        StackPane loadingLayer = new StackPane(scrim, loader);
-        loadingLayer.setPickOnBounds(true);
-        StackPane wrapper = new StackPane(page, loadingLayer);
+            StackPane loadingLayer = new StackPane(scrim, loader);
+            loadingLayer.setPickOnBounds(true);
+            wrapper.getChildren().add(loadingLayer);
+        }
 
         // The Easter Egg badge belongs to the player landing menu only.
-        if ("menu".equals(key)) {
+        if ("menu".equals(key) || "cards".equals(key)) {
             EasterEggBadge egg = EasterEggBadge.createForLoadingPage();
             if (egg != null) {
                 loadingEgg = egg;
@@ -342,7 +396,13 @@ public final class Navigator {
         fade.setFromValue(1);
         fade.setToValue(0);
         fade.setInterpolator(Interpolator.EASE_OUT);
-        fade.setOnFinished(event -> transition.getChildren().remove(loadingLayer));
+        fade.setOnFinished(event -> {
+            transition.getChildren().remove(loadingLayer);
+            if (loaderSpin != null) {
+                loaderSpin.stop();
+                loaderSpin = null;
+            }
+        });
         loaderTransition = new SequentialTransition(
                 new PauseTransition(Duration.millis(140)), fade);
         loaderTransition.play();
@@ -364,6 +424,10 @@ public final class Navigator {
         if (loaderTransition != null) {
             loaderTransition.stop();
             loaderTransition = null;
+        }
+        if (loaderSpin != null) {
+            loaderSpin.stop();
+            loaderSpin = null;
         }
         if (authHost != null) {
             authHost.stopAnimations();

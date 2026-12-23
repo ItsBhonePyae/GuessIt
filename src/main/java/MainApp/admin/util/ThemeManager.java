@@ -237,9 +237,11 @@ public final class ThemeManager {
         Color accentPressed = dark ? mix(accent, Color.BLACK, 0.18) : mix(accent, Color.BLACK, 0.22);
         Color accentText = dark ? mix(accent, Color.WHITE, 0.42) : mix(accent, Color.BLACK, 0.28);
         Color accentSoft = dark ? mix(surfaceAlt, accent, 0.22) : mix(surfaceAlt, accent, 0.16);
-        Color onAccent = Color.WHITE;
+        Color onAccent = readableOn(accent);
 
         Color success = Color.web("#2f9a5e");
+        Color successFill = Color.web("#187a40");
+        Color onSuccess = Color.WHITE;
         Color warning = Color.web("#c99a3a");
         Color danger = Color.web("#c9565c");
 
@@ -273,13 +275,13 @@ public final class ThemeManager {
         tokens.put("-accent-text", accentText);
         tokens.put("-accent-soft", accentSoft);
         tokens.put("-on-accent", onAccent);
-        tokens.put("-on-success", Color.WHITE);
+        tokens.put("-on-success", onSuccess);
         tokens.put("-success-soft", successSoft);
         tokens.put("-success-text", successText);
         tokens.put("-success-border", successBorder);
-        tokens.put("-success-fill", Color.web("#1f8a4c"));
-        tokens.put("-success-hover", Color.web("#239a57"));
-        tokens.put("-success-pressed", Color.web("#187040"));
+        tokens.put("-success-fill", successFill);
+        tokens.put("-success-hover", mix(successFill, Color.WHITE, 0.12));
+        tokens.put("-success-pressed", mix(successFill, Color.BLACK, 0.18));
         tokens.put("-warn-soft", warnSoft);
         tokens.put("-warn-text", warnText);
         tokens.put("-warn-border", warnBorder);
@@ -350,6 +352,14 @@ public final class ThemeManager {
                 clamp(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
                 clamp(a.getBlue() + (b.getBlue() - a.getBlue()) * t),
                 1.0);
+    }
+
+    /** Picks the text colour (near-white or near-black) with more contrast. */
+    private static Color readableOn(Color background) {
+        double luminance = relativeLuminance(background);
+        double againstWhite = 1.05 / (luminance + 0.05);
+        double againstDark = (luminance + 0.05) / 0.057;
+        return againstWhite >= againstDark ? Color.WHITE : Color.web("#141414");
     }
 
     private static double clamp(double v) {

@@ -15,9 +15,12 @@ public final class  Theme {
         if (scene == null) {
             return;
         }
-        String url = Theme.class.getResource(CSS).toExternalForm();
-        if (!scene.getStylesheets().contains(url)) {
-            scene.getStylesheets().setAll(url);
+        java.net.URL css = Theme.class.getResource(CSS);
+        if (css != null) {
+            String url = css.toExternalForm();
+            if (!scene.getStylesheets().contains(url)) {
+                scene.getStylesheets().setAll(url);
+            }
         }
         PlayerTheme.apply(scene);
     }

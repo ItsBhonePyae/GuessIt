@@ -10,7 +10,7 @@ public final class AuthLogout {
     public static void run() {
         int user = Session.userId();
         if (user > 0) {
-            AuthDao.activity(user, "logout", null);
+            AuthDao.activity(user, "logout");
         }
         AuthDao.revokeRememberToken();
         Session.signOut();

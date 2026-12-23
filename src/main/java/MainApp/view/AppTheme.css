@@ -60,7 +60,7 @@
     -fx-stroke-width: 1.1;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.02, 0, 12);
 }
-.ticket-stub { -fx-fill: -pt-lime; }
+.ticket-stub { -fx-fill: -pt-primary; }
 .ticket-seam-line {
     -fx-stroke: rgba(240, 230, 215, 0.22);
     -fx-stroke-width: 1.2;
@@ -175,7 +175,7 @@
     -fx-cursor: hand;
 }
 .caption { -fx-font-size: 10.5px; -fx-text-fill: -pt-muted; -fx-alignment: center; }
-.legal { -fx-font-family: "Consolas"; -fx-font-size: 7px; -fx-text-fill: rgba(150, 150, 150, 0.55); }
+.legal { -fx-font-family: "Consolas"; -fx-font-size: 9px; -fx-text-fill: rgba(220, 216, 208, 0.72); }
 .divider { -fx-background-color: -pt-border; }
 .social-btn {
     -fx-background-color: -pt-surface-2; -fx-background-radius: 4;
@@ -271,24 +271,19 @@
 .otp-modal-status { -fx-font-size: 12px; -fx-text-fill: -pt-muted; }
 .otp-verify-button {
     -fx-min-height: 50px;
-    -fx-background-color: #f00016;
+    -fx-background-color: #C4121F;
     -fx-background-radius: 8;
     -fx-effect: dropshadow(gaussian, rgba(157, 0, 12, 0.65), 0, 0, 0, 5);
     -fx-font-family: "Arial Narrow";
     -fx-font-size: 15px;
     -fx-font-weight: 900;
-    -fx-text-fill: #F4F1EA;
+    -fx-text-fill: #FFFFFF;
     -fx-cursor: hand;
 }
-.otp-verify-button:hover { -fx-background-color: #ff1025; }
+.otp-verify-button:hover { -fx-background-color: #A50E19; }
 .otp-verify-button:disabled { -fx-opacity: 0.55; }
 /* Black & white light theme: monochrome verify button. */
-.player-light .otp-verify-button {
-    -fx-background-color: #111111;
-    -fx-text-fill: #ffffff;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.38), 0, 0, 0, 5);
-}
-.player-light .otp-verify-button:hover { -fx-background-color: #2E2E2E; }
+.player-light .otp-verify-button, .player-light .otp-verify-button:hover { display: none; }
 .otp-resend-button {
     -fx-min-height: 50px;
     -fx-background-color: -pt-secondary;
@@ -456,6 +451,7 @@
     -fx-font-weight: bold;
 }
 .menu-streak-day-today .menu-streak-day-letter { -fx-text-fill: #B8C8A9; }
+.menu-streak-day-future .menu-streak-day-letter { -fx-opacity: 0.34; }
 .menu-streak-date {
     -fx-min-width: 28px;
     -fx-pref-width: 28px;
@@ -523,18 +519,6 @@
     -fx-text-fill: #33481A;
     -fx-font-size: 9.5px;
     -fx-font-weight: bold;
-}
-.menu-daily-status {
-    -fx-background-color: #10160A;
-    -fx-background-radius: 999;
-    -fx-text-fill: #A3E635;
-    -fx-font-size: 8.5px;
-    -fx-font-weight: bold;
-    -fx-padding: 3 7;
-}
-.menu-daily-card-locked .menu-daily-status {
-    -fx-background-color: #24330D;
-    -fx-text-fill: #ECFCCB;
 }
 
 .streak-page-overlay { -fx-background-color: #0B0E0A; }
@@ -874,12 +858,11 @@
 .mode-popover-item-duel .mode-popover-item-title { -fx-font-size: 14px; }
 .mode-popover-item-duel .mode-popover-item-sub { -fx-font-size: 11px; }
 .mode-popover-duel-icon {
-    -fx-background-color: #2b3038;
-    -fx-background-radius: 10;
-    -fx-border-color: #8f98a8;
-    -fx-border-radius: 10;
-    -fx-border-width: 1.5;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 12, 0.22, 0, 3);
+    /* Bare artwork: the mode icons are transparent PNGs, no tile behind them. */
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-effect: null;
 }
 .menu-footer {
     -fx-background-color: transparent;
@@ -909,17 +892,59 @@
 .menu-community-button .menu-community-icon { -fx-fill: #FFFFFF; }
 
 .account-popover-bg {
-    -fx-background-color: -pt-surface;
-    -fx-background-radius: 8;
-    -fx-border-color: -pt-border;
-    -fx-border-radius: 8;
+    -fx-background-color: #212121;
+    -fx-background-radius: 14;
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 14;
     -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 18, 0.12, 0, 6);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.68), 26, 0.14, 0, 10);
 }
 .account-popover {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
     -fx-border-width: 0;
+}
+
+/* ---------- account hover menu (landing + every player page) ---------- */
+.profile-menu {
+    -fx-padding: 9 8 9 8;
+}
+.profile-menu-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 10 8 10;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.profile-menu-item:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+.profile-menu-signout {
+    -fx-text-fill: #E05B4F;
+}
+.profile-menu-signout:hover {
+    -fx-background-color: rgba(224, 91, 79, 0.14);
+    -fx-text-fill: #F27366;
+}
+.profile-menu-badge {
+    -fx-background-color: #E8324A;
+    -fx-background-radius: 4;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 8px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 5 2 5;
+}
+.profile-menu-icon { -fx-icon-color: -pt-muted; }
+.profile-menu-item:hover .profile-menu-icon { -fx-icon-color: -pt-text; }
+.profile-menu-separator {
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-background-color: rgba(255, 255, 255, 0.10);
 }
 .account-avatar {
     -fx-background-color: -pt-primary;
@@ -1059,6 +1084,22 @@
     -fx-font-family: "Consolas";
     -fx-font-size: 10px;
     -fx-font-weight: bold;
+}
+/* Banner choices in the profile editor; the reward system will own these. */
+.banner-tile {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 8;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 2;
+    -fx-cursor: hand;
+}
+.banner-tile:hover { -fx-border-color: -pt-muted; }
+.banner-tile-selected {
+    -fx-border-color: -pt-primary;
+    -fx-border-width: 2;
+    -fx-padding: 1;
 }
 .profile-field-label { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
 .profile-field {
@@ -1205,6 +1246,29 @@
     -fx-text-fill: -pt-on-primary;
 }
 .settings-toggle:disabled { -fx-opacity: 0.55; }
+/* Segmented volume meter: vertical bars, glowing lime when filled. */
+.volume-bars {
+    -fx-cursor: hand;
+    -fx-padding: 2 0 2 0;
+}
+.volume-segment {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-background-radius: 2;
+}
+.volume-segment-filled {
+    -fx-background-color: -pt-primary;
+    -fx-effect: dropshadow(gaussian, rgba(163, 230, 53, 0.75), 8, 0.35, 0, 0);
+}
+.volume-bars-muted .volume-segment-filled {
+    -fx-background-color: rgba(226, 232, 240, 0.30);
+    -fx-effect: none;
+}
+.settings-volume-value {
+    -fx-text-fill: -pt-muted;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 11px;
+    -fx-alignment: center-right;
+}
 
 .page-title, .page-heading { -fx-font-size: 24px; -fx-font-weight: 600; -fx-text-fill: -pt-text; }
 .page-subtitle { -fx-font-size: 12px; -fx-text-fill: -pt-muted; }
@@ -1232,10 +1296,10 @@
     -fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 12; -fx-cursor: hand;
 }
 .choice-button:hover { -fx-border-color: -pt-border; }
-.choice-button.correct { -fx-background-color: derive(-pt-success, 78%);
-                         -fx-border-color: -pt-success; -fx-text-fill: -pt-success; }
-.choice-button.wrong { -fx-background-color: derive(-pt-error, 78%);
-                       -fx-border-color: -pt-error; -fx-text-fill: -pt-error; }
+.choice-button.correct { -fx-background-color: #E8F5EC;
+                         -fx-border-color: -pt-success; -fx-text-fill: #145C2D; }
+.choice-button.wrong { -fx-background-color: #FCEBEA;
+                       -fx-border-color: -pt-error; -fx-text-fill: #8C1D18; }
 .search-field, .field {
     -fx-background-color: -pt-surface-2; -fx-border-color: -pt-border;
     -fx-background-radius: 6; -fx-border-radius: 6; -fx-padding: 7 10;
@@ -1422,6 +1486,9 @@
     -fx-padding: 16 22;
 }
 .page-loader-spinner { -fx-progress-color: -pt-primary; }
+.page-loader-logo {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.50), 10, 0.2, 0, 2);
+}
 .page-loader-label {
     -fx-font-family: "Segoe UI";
     -fx-font-size: 12px;

@@ -101,9 +101,7 @@ public final class Skeleton {
             @Override
             public void changed(javafx.beans.value.ObservableValue<?> obs, Object oldValue, Object newValue) {
                 if (image.isError() || image.getProgress() >= 1.0 || image.getWidth() > 0) {
-                    image.progressProperty().removeListener(this);
-                    image.errorProperty().removeListener(this);
-                    image.widthProperty().removeListener(this);
+                    detachImageListener(image, this);
                     finishImage(placeholder, imageNode, image, shine);
                 }
             }
@@ -111,7 +109,16 @@ public final class Skeleton {
         image.progressProperty().addListener(listener);
         image.errorProperty().addListener(listener);
         image.widthProperty().addListener(listener);
+        // If the owner disposes the shine before the image finishes, detach
+        // the listeners so the pending Image does not retain the nodes.
+        shine.setOnDispose(() -> detachImageListener(image, listener));
         return shine;
+    }
+
+    private static void detachImageListener(Image image, ChangeListener<Object> listener) {
+        image.progressProperty().removeListener(listener);
+        image.errorProperty().removeListener(listener);
+        image.widthProperty().removeListener(listener);
     }
 
     private static void finishImage(StackPane placeholder, Node imageNode, Image image, Shine shine) {
@@ -132,6 +139,7 @@ public final class Skeleton {
         private final TranslateTransition animation;
         private Region container;
         private final ChangeListener<Number> heightListener;
+        private Runnable onDispose;
         private boolean disposed;
 
         private Shine(Region container) {
@@ -148,8 +156,6 @@ public final class Skeleton {
             sweep.setTranslateY(0);
             if (container instanceof javafx.scene.layout.Pane pane) {
                 pane.getChildren().add(sweep);
-            } else {
-                StackPane wrapper = new StackPane(sweep);
             }
             sweep.resize(SHINE_WIDTH, Math.max(0, container.getHeight()));
             container.heightProperty().addListener(heightListener);
@@ -177,12 +183,26 @@ public final class Skeleton {
             }
         }
 
+        /** Registers one cleanup action run exactly once from {@link #dispose()}. */
+        private void setOnDispose(Runnable action) {
+            if (disposed) {
+                action.run();
+                return;
+            }
+            onDispose = action;
+        }
+
         /** Stops the animation and removes the shine overlay. */
         public void dispose() {
             if (disposed) {
                 return;
             }
             disposed = true;
+            Runnable cleanup = onDispose;
+            onDispose = null;
+            if (cleanup != null) {
+                cleanup.run();
+            }
             animation.stop();
             if (container != null) {
                 container.heightProperty().removeListener(heightListener);

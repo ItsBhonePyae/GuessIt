@@ -1,9 +1,8 @@
-/* Admin console — token-driven theme.
+﻿/* Admin console â€” token-driven theme.
    All colours come from the palette tokens defined by ThemeManager
    (-bg, -surface, -card, -line, -ink, -accent, ...), so switching the
    base colour or accent in Admin settings restyles the whole console. */
 @import "AdminPalette.css";
-@import "Asset_Management.css";
 
 .admin-modal-card {
     -fx-background-color: -surface-alt;
@@ -51,9 +50,9 @@
     -fx-opacity: 0.78;
 }
 .admin-modal-card .admin-profile-logout {
-    -fx-background-color: #d64545;
+    -fx-background-color: #c0392b;
     -fx-background-radius: 6;
-    -fx-border-color: #d64545;
+    -fx-border-color: #c0392b;
     -fx-border-radius: 6;
     -fx-text-fill: #ffffff;
     -fx-font-weight: bold;
@@ -62,12 +61,12 @@
     -fx-cursor: hand;
 }
 .admin-modal-card .admin-profile-logout:hover {
-    -fx-background-color: #c0392b;
-    -fx-border-color: #c0392b;
-}
-.admin-modal-card .admin-profile-logout:pressed {
     -fx-background-color: #a93226;
     -fx-border-color: #a93226;
+}
+.admin-modal-card .admin-profile-logout:pressed {
+    -fx-background-color: #8e281d;
+    -fx-border-color: #8e281d;
 }
 .admin-modal-card .admin-profile-logout .ikonli-font-icon { -fx-icon-color: #ffffff; }
 .admin-modal-card .badge {
@@ -276,7 +275,7 @@
 
 /* Always red with white text and icon. */
 .nav-button-logout {
-    -fx-background-color: #d64545;
+    -fx-background-color: #c0392b;
     -fx-alignment: CENTER_LEFT;
     -fx-padding: 0;
     -fx-min-width: 0;
@@ -289,9 +288,9 @@
     -fx-font-weight: bold;
     -fx-min-width: 0;
 }
-.nav-button-logout:hover { -fx-background-color: #c0392b; }
+.nav-button-logout:hover { -fx-background-color: #a93226; }
 .nav-button-logout:hover .nav-label { -fx-text-fill: #ffffff; }
-.nav-button-logout:pressed { -fx-background-color: #a93226; }
+.nav-button-logout:pressed { -fx-background-color: #8e281d; }
 
 /* ---------- Top bar ---------- */
 .topbar {

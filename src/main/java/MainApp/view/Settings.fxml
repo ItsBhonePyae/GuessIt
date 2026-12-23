@@ -11,7 +11,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <StackPane fx:controller="MainApp.controller.SettingsController"
-           prefHeight="560.0" prefWidth="620.0" styleClass="settings-modal-root"
+           prefHeight="670.0" prefWidth="620.0" styleClass="settings-modal-root"
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
     <children>
         <VBox fx:id="settingsRoot" maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
@@ -45,6 +45,24 @@
                     <children>
                         <Label styleClass="profile-section-title" text="APPEARANCE" />
                         <HBox fx:id="themeChoices" alignment="CENTER_LEFT" spacing="10.0" />
+                    </children>
+                </VBox>
+                <VBox spacing="8.0">
+                    <children>
+                        <Label styleClass="profile-section-title" text="BACKGROUND SOUND" />
+                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                            <children>
+                                <ToggleButton fx:id="soundToggle" mnemonicParsing="false"
+                                              onAction="#onToggleSound"
+                                              styleClass="settings-toggle" text="ON" />
+                                <HBox fx:id="volumeBars" alignment="CENTER_LEFT"
+                                      maxWidth="280.0" minWidth="0.0" prefWidth="280.0"
+                                      spacing="3.0" styleClass="volume-bars" />
+                                <Region HBox.hgrow="ALWAYS" />
+                                <Label fx:id="volumeValue"
+                                       styleClass="settings-volume-value" text="80%" />
+                            </children>
+                        </HBox>
                     </children>
                 </VBox>
                 <VBox spacing="12.0" styleClass="settings-security-card">

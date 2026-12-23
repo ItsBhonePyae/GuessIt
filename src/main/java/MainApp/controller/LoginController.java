@@ -179,7 +179,7 @@ public class LoginController {
                         "If an active account uses that email, a reset code will be sent.");
                 return;
             }
-            AuthDao.activity(account.id(), "password_reset_requested", null);
+            AuthDao.activity(account.id(), "password_reset_requested");
             if (!EmailVerificationController.show(account, "password_reset")) {
                 return;
             }

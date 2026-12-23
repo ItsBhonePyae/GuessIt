@@ -1,0 +1,277 @@
+/* PlayerProfile.css - the profile viewer modal.
+   Banner, avatar border, rank, friends and social accounts are slots for the
+   reward/social systems that come later. */
+
+.profile-view-root {
+    -fx-background-color: rgba(6, 7, 10, 0.62);
+}
+.profile-view-card {
+    -fx-background-color: #212121;
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255, 255, 255, 0.12);
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.66), 30, 0.12, 0, 12);
+}
+
+/* ============================================================== banner */
+
+.profile-banner {
+    -fx-min-height: 340;
+    -fx-background-radius: 16 16 0 0;
+}
+/* Banner artwork comes from ProfileBanners (a programmatic background), so
+   this rule must not set -fx-background-* or the CSS pass clears the image. */
+.profile-banner-fade {
+    -fx-background-color: linear-gradient(to bottom,
+        transparent 0%,
+        rgba(33, 33, 33, 0.10) 30%,
+        rgba(33, 33, 33, 0.55) 55%,
+        rgba(33, 33, 33, 0.90) 78%,
+        #212121 100%);
+}
+.profile-banner-edit {
+    -fx-background-color: rgba(12, 14, 18, 0.66);
+    -fx-background-radius: 7;
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+    -fx-border-radius: 7;
+    -fx-border-width: 1;
+    -fx-text-fill: #F3EFE8;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 7 12;
+    -fx-graphic-text-gap: 6;
+    -fx-cursor: hand;
+}
+.profile-banner-edit:hover {
+    -fx-background-color: rgba(46, 50, 56, 0.92);
+    -fx-border-color: rgba(255, 255, 255, 0.42);
+}
+.profile-banner-edit .ikonli-font-icon { -fx-icon-color: #F3EFE8; }
+.profile-banner-close {
+    -fx-background-color: rgba(12, 14, 18, 0.66);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: #F3EFE8;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-min-width: 29;
+    -fx-min-height: 29;
+    -fx-pref-width: 29;
+    -fx-pref-height: 29;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+.profile-banner-close:hover {
+    -fx-background-color: rgba(70, 40, 40, 0.92);
+    -fx-border-color: rgba(255, 255, 255, 0.42);
+}
+
+/* ===================================================== identity strip */
+
+.profile-strip {
+    -fx-padding: 26 26 18 26;
+}
+.profile-stat {
+    -fx-min-width: 66;
+}
+.profile-stat-caption {
+    -fx-font-family: "Consolas";
+    -fx-font-size: 9px;
+    -fx-font-weight: bold;
+    -fx-text-fill: rgba(226, 232, 240, 0.60);
+}
+.profile-stat-value {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F4F1EA;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0.1, 0, 1);
+}
+.profile-stat-value-dim {
+    -fx-text-fill: rgba(226, 232, 240, 0.48);
+}
+.profile-stat-separator {
+    -fx-min-width: 1;
+    -fx-pref-width: 1;
+    -fx-max-width: 1;
+    -fx-min-height: 30;
+    -fx-pref-height: 30;
+    -fx-max-height: 30;
+    -fx-background-color: rgba(255, 255, 255, 0.18);
+}
+
+.profile-page-avatar {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+}
+.profile-page-avatar-letter {
+    -fx-text-fill: #F4F1EA;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.profile-level-badge {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-background-radius: 5;
+    -fx-border-color: rgba(255, 255, 255, 0.24);
+    -fx-border-radius: 5;
+    -fx-border-width: 1;
+    -fx-text-fill: #F4F1EA;
+    -fx-font-family: "Consolas";
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 7;
+}
+.profile-page-name {
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.60), 10, 0.15, 0, 2);
+}
+
+/* ============================================================= socials */
+
+.profile-social-button {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-padding: 5;
+    -fx-min-width: 27;
+    -fx-min-height: 27;
+    -fx-pref-width: 27;
+    -fx-pref-height: 27;
+    -fx-cursor: hand;
+}
+.profile-social-button:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.22);
+    -fx-border-color: rgba(255, 255, 255, 0.36);
+}
+.profile-social-icon { -fx-fill: #E9E4DA; }
+.profile-social-glyph { -fx-icon-color: #E9E4DA; }
+
+/* ============================================================= rewards */
+
+.profile-rewards {
+    -fx-background-color: #1B1B1B;
+    -fx-background-radius: 0 0 16 16;
+    -fx-border-color: rgba(255, 255, 255, 0.08) transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 16 26 20 26;
+}
+.profile-rewards-title {
+    -fx-font-family: "Arial Narrow";
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F4F1EA;
+}
+.profile-milestones {
+    -fx-padding: 2 10 0 10;
+}
+.profile-milestone-label {
+    -fx-text-fill: rgba(226, 232, 240, 0.60);
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+}
+.profile-milestone-dot {
+    -fx-min-width: 11;
+    -fx-pref-width: 11;
+    -fx-max-width: 11;
+    -fx-min-height: 11;
+    -fx-pref-height: 11;
+    -fx-max-height: 11;
+    -fx-background-color: #2A2F38;
+    -fx-background-radius: 999;
+    -fx-border-color: #4A515C;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+}
+.profile-milestone-dot-reached {
+    -fx-background-color: #C9D6B6;
+    -fx-border-color: #EDE8DD;
+}
+.profile-milestone-line {
+    -fx-min-height: 2;
+    -fx-pref-height: 2;
+    -fx-max-height: 2;
+    -fx-min-width: 20;
+    -fx-background-color: #2A2F38;
+}
+.profile-milestone-line-reached {
+    -fx-background-color: #6C865E;
+}
+.profile-reward-row {
+    -fx-padding: 2 0 2 0;
+}
+.profile-reward-card {
+    -fx-pref-width: 200;
+    -fx-min-height: 96;
+    -fx-background-color: rgba(42, 46, 52, 0.72);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 11;
+    -fx-cursor: hand;
+}
+.profile-reward-card:hover {
+    -fx-background-color: rgba(54, 59, 66, 0.88);
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+}
+.profile-reward-card-unlocked {
+    -fx-background-color: rgba(43, 54, 38, 0.78);
+    -fx-border-color: #6C865E;
+}
+.profile-reward-card-unlocked:hover {
+    -fx-background-color: rgba(55, 68, 48, 0.92);
+    -fx-border-color: #8EA57C;
+}
+.profile-reward-icon {
+    -fx-min-width: 34;
+    -fx-min-height: 34;
+    -fx-pref-width: 34;
+    -fx-pref-height: 34;
+    -fx-max-width: 34;
+    -fx-max-height: 34;
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-background-radius: 9;
+    -fx-alignment: center;
+}
+.profile-reward-icon .ikonli-font-icon { -fx-icon-color: rgba(226, 232, 240, 0.62); }
+.profile-reward-card-unlocked .profile-reward-icon {
+    -fx-background-color: rgba(201, 214, 182, 0.16);
+}
+.profile-reward-card-unlocked .profile-reward-icon .ikonli-font-icon {
+    -fx-icon-color: #C9D6B6;
+}
+.profile-reward-title {
+    -fx-text-fill: #EDE8DD;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+.profile-reward-exp {
+    -fx-text-fill: rgba(226, 232, 240, 0.52);
+    -fx-font-size: 10px;
+}
+.profile-reward-card-unlocked .profile-reward-exp {
+    -fx-text-fill: #A9C094;
+}
+.profile-rewards-note {
+    -fx-text-fill: rgba(226, 232, 240, 0.46);
+    -fx-font-size: 10.5px;
+}
+.profile-claim-button {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 7;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 15;
+    -fx-graphic-text-gap: 7;
+    -fx-cursor: hand;
+}
+.profile-claim-button:hover { -fx-background-color: -pt-primary-hover; }
+.profile-claim-button .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }

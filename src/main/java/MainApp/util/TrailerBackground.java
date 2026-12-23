@@ -52,8 +52,6 @@ import java.util.stream.Stream;
 public final class TrailerBackground {
 
     private static final String RESOURCE_DIR = "/assets/Trailer/";
-    /** 0-100 VLC volume: soft background level, still clearly audible. */
-    private static final int VOLUME = 80;
     /** Small read-ahead so the next trailer opens without a visible pause. */
     private static final String[] NEXT_MEDIA_OPTIONS = {":file-caching=120"};
 
@@ -88,6 +86,23 @@ public final class TrailerBackground {
     private static int videoW;
     private static int videoH;
 
+    // Some trailer files carry baked-in black bars. A few decoded frames are
+    // sampled, then the picture area is cropped so every clip covers the page.
+    private static final int CROP_SAMPLES = 6;
+    private static final int CROP_START_FRAME = 30;
+    private static final int CROP_SAMPLE_EVERY = 24;
+    private static final int CROP_BLACK = 24;
+    private static volatile int cropTop;
+    private static volatile int cropBottom;
+    private static volatile int cropLeft;
+    private static volatile int cropRight;
+    private static int cropFrame;
+    private static int cropSamples;
+    private static int sampleTop = Integer.MAX_VALUE;
+    private static int sampleBottom = Integer.MAX_VALUE;
+    private static int sampleLeft = Integer.MAX_VALUE;
+    private static int sampleRight = Integer.MAX_VALUE;
+
     /**
      * Only one frame update may be queued on the FX thread at a time.
      * VLC calls the render callback on its own thread; queueing every frame
@@ -96,6 +111,8 @@ public final class TrailerBackground {
     private static final AtomicBoolean frameQueued = new AtomicBoolean();
     /** Set on the FX thread: the video is attached to a visible page. */
     private static volatile boolean visible;
+    /** 0-100 VLC volume for the backdrop, from the account's sound settings. */
+    private static volatile int targetVolume = SoundSettings.DEFAULT_VOLUME;
     /** Watches for a stalled player so the playlist always keeps rolling. */
     private static Timeline watchdog;
     /** Re-applies the gentle volume once VLC's audio output actually exists. */
@@ -199,6 +216,21 @@ public final class TrailerBackground {
      */
     public static synchronized void detach(StackPane oldHost) {
         if (oldHost == null || host != oldHost) {
+            return;
+        }
+        visible = false;
+        releaseHost();
+        suspendPlayback();
+    }
+
+    /**
+     * Releases whichever host owns the video and stops playback. Used when
+     * leaving a page that shows the trailer for one that does not; moving
+     * between two trailer pages skips this so the video is re-homed without
+     * restarting.
+     */
+    public static synchronized void detach() {
+        if (host == null) {
             return;
         }
         visible = false;
@@ -363,6 +395,7 @@ public final class TrailerBackground {
         // The next trailer may have a different size; drop the old geometry.
         videoW = 0;
         videoH = 0;
+        resetCrop();
         applyVolume(mp);
         long startMs = resumeMs;
         resumeMs = 0;
@@ -469,12 +502,24 @@ public final class TrailerBackground {
             if (mp.audio().isMute()) {
                 mp.audio().setMute(false);
             }
-            if (mp.audio().volume() != VOLUME) {
-                mp.audio().setVolume(VOLUME);
+            if (mp.audio().volume() != targetVolume) {
+                mp.audio().setVolume(targetVolume);
             }
         } catch (RuntimeException ignored) {
             // Audio output not ready yet; retried on the next tick.
         }
+    }
+
+    /** Re-applies the signed-in account's saved sound settings to the trailer. */
+    public static synchronized void applySettings() {
+        targetVolume = SoundSettings.effectiveVolume(Session.userId());
+        applyVolume(player);
+    }
+
+    /** Previews a volume while the settings dialog is open (not persisted). */
+    public static synchronized void previewVolume(int volume) {
+        targetVolume = Math.max(0, Math.min(100, volume));
+        applyVolume(player);
     }
 
     /** Real video size (VLC's buffer can be padded to macro-block height). */
@@ -488,6 +533,117 @@ public final class TrailerBackground {
         } catch (RuntimeException ignored) {
             // Not reported yet; the padded buffer size is used instead.
         }
+    }
+
+    // ------------------------------------------------------------------
+    //  Black-bar detection for letterboxed trailer files
+    // ------------------------------------------------------------------
+
+    private static void resetCrop() {
+        cropTop = 0;
+        cropBottom = 0;
+        cropLeft = 0;
+        cropRight = 0;
+        cropFrame = 0;
+        cropSamples = 0;
+        sampleTop = Integer.MAX_VALUE;
+        sampleBottom = Integer.MAX_VALUE;
+        sampleLeft = Integer.MAX_VALUE;
+        sampleRight = Integer.MAX_VALUE;
+    }
+
+    /**
+     * Measures baked-in black bars on the decoded frame (VLC callback thread).
+     * The smallest bar per side across the samples wins, so a dark scene can
+     * never crop real picture.
+     */
+    private static void sampleBlackBars(ByteBuffer buffer, BufferFormat format) {
+        if (buffer == null || format == null || shuttingDown) {
+            return;
+        }
+        int width = format.getWidth();
+        int height = format.getHeight();
+        int[] pitches = format.getPitches();
+        int stride = pitches == null || pitches.length == 0 ? width * 4 : pitches[0];
+        if (width <= 0 || height <= 0 || stride < width * 4) {
+            return;
+        }
+        int frame = ++cropFrame;
+        if (frame < CROP_START_FRAME || cropSamples >= CROP_SAMPLES
+                || (frame - CROP_START_FRAME) % CROP_SAMPLE_EVERY != 0) {
+            return;
+        }
+        int stepX = Math.max(1, width / 160);
+        int stepY = Math.max(1, height / 160);
+        int top = 0;
+        while (top < height && rowIsBlack(buffer, top, width, stepX, stride)) {
+            top++;
+        }
+        int bottom = 0;
+        while (bottom < height - top
+                && rowIsBlack(buffer, height - 1 - bottom, width, stepX, stride)) {
+            bottom++;
+        }
+        int left = 0;
+        while (left < width && columnIsBlack(buffer, left, height, stepY, stride)) {
+            left++;
+        }
+        int right = 0;
+        while (right < width - left
+                && columnIsBlack(buffer, width - 1 - right, height, stepY, stride)) {
+            right++;
+        }
+        int activeW = width - left - right;
+        int activeH = height - top - bottom;
+        if (activeW <= width / 10 || activeH <= height / 10) {
+            return; // A black/fade frame tells us nothing.
+        }
+        sampleTop = Math.min(sampleTop, top);
+        sampleBottom = Math.min(sampleBottom, bottom);
+        sampleLeft = Math.min(sampleLeft, left);
+        sampleRight = Math.min(sampleRight, right);
+        cropSamples++;
+        if (cropSamples >= CROP_SAMPLES) {
+            int t = sampleTop;
+            int b = sampleBottom;
+            int l = sampleLeft;
+            int r = sampleRight;
+            Platform.runLater(() -> {
+                cropTop = t;
+                cropBottom = b;
+                cropLeft = l;
+                cropRight = r;
+                updateFit();
+            });
+        }
+    }
+
+    private static boolean rowIsBlack(ByteBuffer buffer, int y, int width,
+                                      int stepX, int stride) {
+        int row = y * stride;
+        for (int x = 0; x < width; x += stepX) {
+            int i = row + x * 4;
+            if ((buffer.get(i) & 0xFF) > CROP_BLACK
+                    || (buffer.get(i + 1) & 0xFF) > CROP_BLACK
+                    || (buffer.get(i + 2) & 0xFF) > CROP_BLACK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean columnIsBlack(ByteBuffer buffer, int x, int height,
+                                         int stepY, int stride) {
+        int col = x * 4;
+        for (int y = 0; y < height; y += stepY) {
+            int i = y * stride + col;
+            if ((buffer.get(i) & 0xFF) > CROP_BLACK
+                    || (buffer.get(i + 1) & 0xFF) > CROP_BLACK
+                    || (buffer.get(i + 2) & 0xFF) > CROP_BLACK) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void releaseHost() {
@@ -526,9 +682,15 @@ public final class TrailerBackground {
         // not a zoom, it just removes the extra black lines from the buffer.
         double frameW = image.getWidth();
         double frameH = image.getHeight();
-        double contentW = videoW > 0 ? Math.min(videoW, frameW) : frameW;
-        double contentH = videoH > 0 ? Math.min(videoH, frameH) : frameH;
-        Rectangle2D viewport = new Rectangle2D(0, 0, contentW, contentH);
+        double contentW = Math.max(2, frameW - cropLeft - cropRight);
+        double contentH = Math.max(2, frameH - cropTop - cropBottom);
+        if (videoW > 0) {
+            contentW = Math.min(contentW, videoW);
+        }
+        if (videoH > 0) {
+            contentH = Math.min(contentH, videoH);
+        }
+        Rectangle2D viewport = new Rectangle2D(cropLeft, cropTop, contentW, contentH);
         if (!viewport.equals(VIEW.getViewport())) {
             VIEW.setViewport(viewport);
         }
@@ -591,6 +753,9 @@ public final class TrailerBackground {
                             BufferFormat bufferFormat) {
             if (pixelBuffer == null || shuttingDown || !visible) {
                 return;
+            }
+            if (nativeBuffers != null && nativeBuffers.length > 0) {
+                sampleBlackBars(nativeBuffers[0], bufferFormat);
             }
             // Coalesce: one queued FX update at a time. Without this the FX
             // queue grows faster than it drains and the whole page stutters.

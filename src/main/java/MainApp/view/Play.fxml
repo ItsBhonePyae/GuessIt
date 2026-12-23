@@ -248,7 +248,7 @@
                         </StackPane>
 
                         <Pane fx:id="confettiLayer" mouseTransparent="true" />
-                        <Label fx:id="lblPerfect" mouseTransparent="true" styleClass="perfect-banner round-perfect" text="PERFECT!" visible="false" StackPane.alignment="TOP_CENTER">
+                        <Label fx:id="lblPerfect" mouseTransparent="true" styleClass="perfect-banner, round-perfect" text="PERFECT!" visible="false" StackPane.alignment="TOP_CENTER">
                            <StackPane.margin>
                               <Insets top="2.0" />
                            </StackPane.margin>

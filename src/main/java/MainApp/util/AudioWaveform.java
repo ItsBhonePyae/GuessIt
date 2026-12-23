@@ -105,33 +105,44 @@ public final class AudioWaveform {
      */
     private static Path transcodeWithVlc(File file) throws Exception {
         Path output = Files.createTempFile("guessit-wave", ".wav");
-        CountDownLatch done = new CountDownLatch(1);
-        MediaPlayerFactory factory = new MediaPlayerFactory();
+        boolean ok = false;
         try {
-            MediaPlayer player = factory.mediaPlayers().newMediaPlayer();
+            CountDownLatch done = new CountDownLatch(1);
+            MediaPlayerFactory factory = new MediaPlayerFactory();
             try {
-                player.events().addMediaPlayerEventListener(new MediaPlayerEventAdapter() {
-                    @Override public void finished(MediaPlayer mp) { done.countDown(); }
-                    @Override public void error(MediaPlayer mp) { done.countDown(); }
-                });
-                String destination = output.toAbsolutePath().toString().replace('\\', '/');
-                player.media().play(file.getAbsolutePath(),
-                        ":sout=#transcode{acodec=s16l,channels=1,samplerate=11025}"
-                                + ":std{access=file,mux=wav,dst=" + destination + "}",
-                        ":no-sout-video");
-                if (!done.await(60, TimeUnit.SECONDS)) {
-                    throw new IOException("Audio decoding timed out.");
+                MediaPlayer player = factory.mediaPlayers().newMediaPlayer();
+                try {
+                    player.events().addMediaPlayerEventListener(new MediaPlayerEventAdapter() {
+                        @Override public void finished(MediaPlayer mp) { done.countDown(); }
+                        @Override public void error(MediaPlayer mp) { done.countDown(); }
+                    });
+                    String destination = output.toAbsolutePath().toString().replace('\\', '/');
+                    player.media().play(file.getAbsolutePath(),
+                            ":sout=#transcode{acodec=s16l,channels=1,samplerate=11025}"
+                                    + ":std{access=file,mux=wav,dst=" + destination + "}",
+                            ":no-sout-video");
+                    if (!done.await(60, TimeUnit.SECONDS)) {
+                        throw new IOException("Audio decoding timed out.");
+                    }
+                } finally {
+                    player.release();
                 }
             } finally {
-                player.release();
+                factory.release();
             }
+            if (Files.size(output) <= 44) {
+                throw new IOException("VLC could not decode this audio file.");
+            }
+            ok = true;
+            return output;
         } finally {
-            factory.release();
+            if (!ok) {
+                try {
+                    Files.deleteIfExists(output);
+                } catch (IOException ignored) {
+                }
+            }
         }
-        if (Files.size(output) <= 44) {
-            throw new IOException("VLC could not decode this audio file.");
-        }
-        return output;
     }
 
     /** Last resort when neither the JDK nor VLC can decode the file. */

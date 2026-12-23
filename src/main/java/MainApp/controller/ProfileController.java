@@ -7,15 +7,20 @@ import MainApp.model.User;
 import MainApp.util.AuthLogout;
 import MainApp.util.Icons;
 import MainApp.util.Navigator;
+import MainApp.util.ProfileBanners;
 import MainApp.util.Session;
 import MainApp.util.Toast;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 import org.kordamp.ikonli.feather.Feather;
 
@@ -28,6 +33,7 @@ public class ProfileController {
     @FXML private Label avatarLetter;
     @FXML private StackPane avatarPreview;
     @FXML private VBox avatarHost;
+    @FXML private FlowPane bannerHost;
     @FXML private Label errorLabel;
     @FXML private TextField usernameField;
     @FXML private TextField emailField;
@@ -36,6 +42,7 @@ public class ProfileController {
     private Stage stage;
     private AvatarPicker avatarPicker;
     private int selectedAvatarId;
+    private String selectedBannerId;
 
     @FXML
     void initialize() {
@@ -51,6 +58,7 @@ public class ProfileController {
         usernameField.setText(user.username());
         emailField.setText(user.email());
         setUpAvatars(user.id());
+        setUpBanners(user.id());
     }
 
     private void setUpAvatars(int userId) {
@@ -89,6 +97,42 @@ public class ProfileController {
         avatarPreview.getChildren().add(0, view);
     }
 
+    /** Banner choices; the real banner catalogue will come from the reward system. */
+    private void setUpBanners(int userId) {
+        selectedBannerId = ProfileBanners.current(userId).id();
+        bannerHost.getChildren().clear();
+        for (ProfileBanners.Option option : ProfileBanners.options()) {
+            Image image = ProfileBanners.image(option, 216);
+            ImageView view = new ImageView(image);
+            view.setFitWidth(108);
+            view.setFitHeight(48);
+            view.setPreserveRatio(false);
+            view.setSmooth(true);
+            Rectangle clip = new Rectangle(108, 48);
+            clip.setArcWidth(10);
+            clip.setArcHeight(10);
+            view.setClip(clip);
+            StackPane tile = new StackPane(view);
+            tile.getStyleClass().add("banner-tile");
+            tile.setUserData(option.id());
+            tile.setOnMouseClicked(event -> {
+                selectedBannerId = option.id();
+                paintBannerSelection();
+            });
+            bannerHost.getChildren().add(tile);
+        }
+        paintBannerSelection();
+    }
+
+    private void paintBannerSelection() {
+        for (Node node : bannerHost.getChildren()) {
+            node.getStyleClass().remove("banner-tile-selected");
+            if (selectedBannerId != null && selectedBannerId.equals(node.getUserData())) {
+                node.getStyleClass().add("banner-tile-selected");
+            }
+        }
+    }
+
     void setStage(Stage value) {
         stage = value;
     }
@@ -118,6 +162,9 @@ public class ProfileController {
             }
             if (selectedAvatarId > 0) {
                 AvatarDao.setUserAvatar(user.id(), selectedAvatarId);
+            }
+            if (selectedBannerId != null) {
+                ProfileBanners.select(user.id(), selectedBannerId);
             }
 
             Session.signIn(new User(user.id(), username, user.email(), user.status(), user.role(),

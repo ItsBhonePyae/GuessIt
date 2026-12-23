@@ -36,7 +36,7 @@
 .nav-button,
 .logout-button {
     -fx-background-color: -card;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: -ink;
     -fx-font-size: 13px;
     -fx-font-weight: bold;
     -fx-background-radius: 8;
@@ -48,31 +48,31 @@
 .nav-button:hover,
 .logout-button:hover {
     -fx-background-color: -accent;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: -on-accent;
 }
 
 .button:pressed,
 .nav-button:pressed,
 .logout-button:pressed {
     -fx-background-color: -accent-pressed;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: -on-accent;
 }
 
 .nav-button-active {
     -fx-background-color: -accent;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: -on-accent;
 }
 
 .logout-button {
-    -fx-background-color: #d64545;
-    -fx-text-fill: #ffffff;
-}
-.logout-button:hover {
     -fx-background-color: #c0392b;
     -fx-text-fill: #ffffff;
 }
-.logout-button:pressed {
+.logout-button:hover {
     -fx-background-color: #a93226;
+    -fx-text-fill: #ffffff;
+}
+.logout-button:pressed {
+    -fx-background-color: #8e281d;
     -fx-text-fill: #ffffff;
 }
 

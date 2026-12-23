@@ -12,43 +12,116 @@
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
 <?import javafx.scene.shape.SVGPath?>
 
-<BorderPane fx:id="menuRoot" prefHeight="860.0" prefWidth="1320.0"
-            styleClass="page, menu-page" stylesheets="@MenuCards.css"
-            xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="MainApp.controller.MenuCardsController">
+<StackPane fx:id="menuRoot" prefHeight="860.0" prefWidth="1320.0"
+           styleClass="page, menu-page" stylesheets="@MenuCards.css"
+           xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="MainApp.controller.MenuCardsController">
+    <children>
+        <StackPane fx:id="posterStage" maxHeight="1.7976931348623157E308"
+                   maxWidth="1.7976931348623157E308" minHeight="0.0" minWidth="0.0"
+                   styleClass="menu-poster-stage" />
+        <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+                styleClass="menu-photo-shade" />
+        <BorderPane>
 
-    <top>
-        <HBox alignment="CENTER_LEFT" spacing="14.0" styleClass="header-bar">
-            <children>
-                <HBox alignment="CENTER_LEFT" spacing="10.0">
+            <top>
+                <HBox alignment="CENTER_LEFT" prefHeight="64.0" spacing="14.0" styleClass="menu-header">
+                    <padding>
+                        <Insets left="32.0" right="32.0" />
+                    </padding>
                     <children>
-                        <ImageView fx:id="brandLogo" fitWidth="32.0" fitHeight="32.0"
-                                   preserveRatio="true" smooth="true" styleClass="header-brand-logo" />
-                        <VBox alignment="CENTER_LEFT" spacing="0.0">
+                        <HBox alignment="CENTER_LEFT" spacing="8.0">
                             <children>
-                                <Label styleClass="header-brand" text="GuessIt" />
+                                <ImageView fx:id="brandLogo" fitWidth="34.0" fitHeight="34.0"
+                                           preserveRatio="true" smooth="true" styleClass="menu-brand-logo" />
+                                <Label styleClass="menu-brand" text="GuessIt" />
                             </children>
-                        </VBox>
+                        </HBox>
+                        <Label styleClass="menu-header-slash" text="/" />
+                        <HBox alignment="CENTER_LEFT" spacing="4.0" styleClass="menu-nav">
+                            <HBox.margin>
+                                <Insets left="10.0" />
+                            </HBox.margin>
+                            <children>
+                                <Button fx:id="navSingleplayer" mnemonicParsing="false"
+                                        styleClass="menu-nav-button" text="Singleplayer" />
+                                <Button fx:id="navMultiplayer" mnemonicParsing="false"
+                                        styleClass="menu-nav-button, menu-nav-locked" text="Multiplayer" />
+                                <Button fx:id="navParty" mnemonicParsing="false"
+                                        styleClass="menu-nav-button, menu-nav-locked" text="Party" />
+                            </children>
+                        </HBox>
+                        <Region HBox.hgrow="ALWAYS" />
+                        <HBox fx:id="headerActions" alignment="CENTER" spacing="8.0">
+                            <children>
+                                <Button fx:id="btnAccount" contentDisplay="GRAPHIC_ONLY"
+                                        mnemonicParsing="false" styleClass="menu-account-button">
+                                    <graphic>
+                                        <HBox alignment="CENTER_LEFT" spacing="9.0"
+                                              styleClass="menu-account-chip">
+                                            <children>
+                                                <StackPane fx:id="accountAvatar" maxHeight="38.0"
+                                                           maxWidth="38.0" minHeight="38.0"
+                                                           minWidth="38.0" prefHeight="38.0"
+                                                           prefWidth="38.0"
+                                                           styleClass="menu-account-avatar" />
+                                                <VBox alignment="CENTER_LEFT" spacing="0.0">
+                                                    <children>
+                                                        <Label fx:id="lblAccountName"
+                                                               styleClass="menu-account-name"
+                                                               text="Account" />
+                                                        <Label fx:id="lblAccountLevel"
+                                                               styleClass="menu-account-level"
+                                                               text="Level 1" />
+                                                    </children>
+                                                </VBox>
+                                            </children>
+                                        </HBox>
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="btnNotifications" contentDisplay="GRAPHIC_ONLY"
+                                        mnemonicParsing="false"
+                                        styleClass="menu-icon-button, menu-bell">
+                                    <graphic>
+                                        <StackPane>
+                                            <children>
+                                                <SVGPath content="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0"
+                                                         styleClass="menu-top-icon" />
+                                                <Circle fx:id="notificationDot" radius="4.0"
+                                                        StackPane.alignment="TOP_RIGHT"
+                                                        styleClass="notification-dot" visible="false" />
+                                            </children>
+                                        </StackPane>
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="btnSetting" contentDisplay="GRAPHIC_ONLY"
+                                        mnemonicParsing="false"
+                                        styleClass="menu-icon-button">
+                                    <graphic>
+                                        <SVGPath content="M19.4 13a7.8 7.8 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3h-4l-.4 3a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.8 7.8 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 3h4l.4-3a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"
+                                                 styleClass="menu-top-icon" />
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="homeButton" accessibleText="Back to landing page"
+                                        contentDisplay="GRAPHIC_ONLY" mnemonicParsing="false"
+                                        styleClass="menu-icon-button">
+                                    <graphic>
+                                        <SVGPath content="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M9 22V12h6v10"
+                                                 styleClass="menu-top-icon" />
+                                    </graphic>
+                                </Button>
+                            </children>
+                        </HBox>
                     </children>
                 </HBox>
-                <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="mainMenuButton" mnemonicParsing="false" onAction="#handleMainMenu" styleClass="ghost-btn" text="Main menu" />
-                <Button fx:id="logoutButton" mnemonicParsing="false" onAction="#handleLogout" styleClass="ghost-btn" text="Log out" />
-            </children>
-        </HBox>
-    </top>
+            </top>
 
     <center>
         <StackPane>
             <children>
-                <Pane fx:id="topPosterBand" maxHeight="154.0" maxWidth="Infinity" minHeight="154.0"
-                      mouseTransparent="true" prefHeight="154.0" styleClass="poster-band"
-                      StackPane.alignment="TOP_CENTER" />
-                <Pane fx:id="bottomPosterBand" maxHeight="172.0" maxWidth="Infinity" minHeight="172.0"
-                      mouseTransparent="true" prefHeight="172.0" styleClass="poster-band"
-                      StackPane.alignment="BOTTOM_CENTER" />
                 <VBox>
                     <children>
                         <ScrollPane fx:id="menuScroll" fitToHeight="true" hbarPolicy="NEVER" pannable="true" styleClass="menu-scroll" vbarPolicy="NEVER" VBox.vgrow="ALWAYS">
@@ -65,7 +138,7 @@
                                                         <Insets bottom="34.0" left="38.0" right="38.0" top="34.0" />
                                                     </padding>
                                                     <children>
-                                                        <Label maxWidth="-Infinity" styleClass="menu-availability menu-availability-live" text="Available now" />
+                                                        <Label maxWidth="-Infinity" styleClass="menu-availability, menu-availability-live" text="Available now" />
                                                         <Region VBox.vgrow="ALWAYS" />
                                                         <StackPane maxHeight="48.0" maxWidth="48.0" minHeight="48.0" minWidth="48.0" prefHeight="48.0" prefWidth="48.0" styleClass="icon-box">
                                                             <children>
@@ -91,7 +164,7 @@
                                                         <Insets bottom="34.0" left="38.0" right="38.0" top="34.0" />
                                                     </padding>
                                                     <children>
-                                                        <Label maxWidth="-Infinity" styleClass="menu-availability menu-availability-live" text="Available now" />
+                                                        <Label maxWidth="-Infinity" styleClass="menu-availability, menu-availability-live" text="Available now" />
                                                         <Region VBox.vgrow="ALWAYS" />
                                                         <StackPane maxHeight="48.0" maxWidth="48.0" minHeight="48.0" minWidth="48.0" prefHeight="48.0" prefWidth="48.0" styleClass="icon-box">
                                                             <children>
@@ -109,7 +182,7 @@
                                         </StackPane>
 
                                         <!-- ====================== celebrity card (locked) ====================== -->
-                                        <StackPane fx:id="celebrityCard" accessibleRole="BUTTON" accessibleText="Celebrity mode — coming soon" maxHeight="540.0" maxWidth="1000.0" onMouseClicked="#openCelebrity" prefHeight="540.0" prefWidth="1000.0" styleClass="game-card-celebrity game-card-locked">
+                                        <StackPane fx:id="celebrityCard" accessibleRole="BUTTON" accessibleText="Celebrity mode — coming soon" maxHeight="540.0" maxWidth="1000.0" onMouseClicked="#openCelebrity" prefHeight="540.0" prefWidth="1000.0" styleClass="game-card-celebrity, game-card-locked">
                                             <children>
                                                 <Region maxHeight="540.0" maxWidth="1000.0" styleClass="card-fade-celebrity" />
                                                 <Region maxHeight="540.0" maxWidth="1000.0" styleClass="lock-scrim" />
@@ -153,4 +226,6 @@
             </children>
         </HBox>
     </bottom>
-</BorderPane>
+        </BorderPane>
+    </children>
+</StackPane>
