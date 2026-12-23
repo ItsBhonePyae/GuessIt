@@ -4,6 +4,7 @@ import MainApp.admin.dao.DashboardDao;
 import MainApp.admin.model.DashboardStats;
 import MainApp.admin.util.AdminSession;
 import MainApp.util.Icons;
+import MainApp.util.Skeleton;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -12,6 +13,8 @@ import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.feather.Feather;
 
@@ -40,6 +43,8 @@ public class DashboardController implements Initializable, AdminPage {
     @FXML private LineChart<String, Number> userActivityChart;
     @FXML private NumberAxis activeUsersAxis;
     @FXML private VBox topCategories;
+    private Skeleton.Shine categoriesShine;
+    private Skeleton.Shine statusShine;
     private boolean disposed;
 
     @Override
@@ -60,6 +65,7 @@ public class DashboardController implements Initializable, AdminPage {
         if (topCategories != null) {
             topCategories.getChildren().clear();
         }
+        clearLoadingSkeletons();
     }
 
     @Override
@@ -76,6 +82,7 @@ public class DashboardController implements Initializable, AdminPage {
         if (disposed) {
             return;
         }
+        showLoadingSkeletons();
         try {
             DashboardStats stats = DashboardDao.stats();
             Map<LocalDate, Integer> dailyUsers =
@@ -86,16 +93,60 @@ public class DashboardController implements Initializable, AdminPage {
             statTotalAssets.setText(String.valueOf(stats.assets()));
             statActiveAssets.setText(String.valueOf(stats.activeAssets()));
             statPendingReports.setText(String.valueOf(stats.pendingReports()));
+            clearLoadingSkeletons();
             updateActivityChart(dailyUsers);
             updateCategories(DashboardDao.topCategories(4));
             welcomeLabel.setText("Welcome back, " + AdminSession.name() + "!");
             statusLabel.setText("Live database data · Daily active players over the last "
                     + CHART_DAYS + " days");
         } catch (java.sql.SQLException e) {
+            clearLoadingSkeletons();
             statusLabel.setText("Database error: " + e.getMessage());
         }
     }
 
+    private void showLoadingSkeletons() {
+        if (topCategories != null) {
+            clearCategoriesShine();
+            topCategories.getChildren().clear();
+            for (int i = 0; i < 4; i++) {
+                Region bar = Skeleton.block(150 + (i % 2) * 34, 14, 7);
+                bar.setMaxWidth(Region.USE_PREF_SIZE);
+                topCategories.getChildren().add(bar);
+            }
+            categoriesShine = Skeleton.shine(topCategories);
+        }
+        if (statusLabel != null) {
+            if (statusShine != null) {
+                statusShine.dispose();
+            }
+            StackPane holder = new StackPane(Skeleton.fill());
+            holder.setMinSize(210, 11);
+            holder.setPrefSize(210, 11);
+            holder.setMaxSize(210, 11);
+            statusLabel.setText("");
+            statusLabel.setGraphic(holder);
+            statusShine = Skeleton.shine(holder);
+        }
+    }
+
+    private void clearLoadingSkeletons() {
+        clearCategoriesShine();
+        if (statusShine != null) {
+            statusShine.dispose();
+            statusShine = null;
+        }
+        if (statusLabel != null) {
+            statusLabel.setGraphic(null);
+        }
+    }
+
+    private void clearCategoriesShine() {
+        if (categoriesShine != null) {
+            categoriesShine.dispose();
+            categoriesShine = null;
+        }
+    }
     private void updateActivityChart(Map<LocalDate, Integer> dailyUsers) {
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Daily active players");

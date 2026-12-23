@@ -376,6 +376,51 @@ public final class AuthDao {
         }
     }
 
+    /**
+     * Changes the signed-in player's password after verifying the current one.
+     * Returns false when the current password does not match.
+     */
+    public static boolean changePassword(int userId, String currentPlain, String newPlain)
+            throws SQLException {
+        if (currentPlain == null || currentPlain.isEmpty()) {
+            throw new IllegalArgumentException("Enter your current password.");
+        }
+        if (newPlain == null || !PasswordPolicy.isValid(newPlain)) {
+            throw new IllegalArgumentException(PasswordPolicy.requirements());
+        }
+        try (Connection c = Db.open()) {
+            String stored = null;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT password_hash FROM user_tbl "
+                            + "WHERE user_id = ? AND user_status = 'active'")) {
+                ps.setInt(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        stored = rs.getString(1);
+                    }
+                }
+            }
+            if (stored == null || !BCrypt.checkpw(currentPlain, stored)) {
+                return false;
+            }
+            if (BCrypt.checkpw(newPlain, stored)) {
+                throw new IllegalArgumentException(
+                        "Choose a new password that is different from your current one.");
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE user_tbl SET password_hash = ?, password_changed_at = NOW(), "
+                            + "updated_at = NOW() WHERE user_id = ?")) {
+                ps.setString(1, BCrypt.hashpw(newPlain, BCrypt.gensalt(12)));
+                ps.setInt(2, userId);
+                boolean changed = ps.executeUpdate() > 0;
+                if (changed) {
+                    activity(userId, "password_changed", null);
+                }
+                return changed;
+            }
+        }
+    }
+
     /** Called only after a password-reset OTP has been successfully consumed. */
     public static boolean resetPassword(int userId, String plain) throws SQLException {
         if (!PasswordPolicy.isValid(plain)) {

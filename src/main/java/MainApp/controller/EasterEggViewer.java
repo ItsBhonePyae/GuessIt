@@ -5,6 +5,7 @@ import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
 import MainApp.util.Theme;
 import MainApp.util.Toast;
+import MainApp.util.TrailerBackground;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -71,6 +72,8 @@ public final class EasterEggViewer {
 
             controller.init(egg, dialog);
             openStage = dialog;
+            // Free the audio output for the clip; the backdrop resumes after.
+            TrailerBackground.suspend();
             dialog.showAndWait();
         } catch (Exception e) {
             if (owner != null) {
@@ -78,6 +81,7 @@ public final class EasterEggViewer {
             }
             e.printStackTrace();
         } finally {
+            TrailerBackground.restore();
             openStage = null;
         }
     }

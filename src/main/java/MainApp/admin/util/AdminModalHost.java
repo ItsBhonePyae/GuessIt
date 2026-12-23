@@ -1,5 +1,6 @@
 package MainApp.admin.util;
 
+import MainApp.util.Anim;
 import javafx.geometry.Insets;
 import javafx.scene.CacheHint;
 import javafx.scene.Parent;
@@ -85,6 +86,7 @@ public final class AdminModalHost {
             // fade invisible, so the window no longer gets a bright rim.
             // (The backdrop gradient darkens the edges a little more.)
         } else {
+            Anim.cancelSlideIn(currentModal);
             previousModals.push(currentModal);
         }
 
@@ -96,6 +98,7 @@ public final class AdminModalHost {
         overlay.getChildren().setAll(backdrop, modal);
         overlay.setVisible(true);
         modal.requestFocus();
+        Anim.slideIn(modal, 26);
     }
 
     public static void hide() {
@@ -103,12 +106,15 @@ public final class AdminModalHost {
             return;
         }
         if (!previousModals.isEmpty()) {
+            Anim.cancelSlideIn(currentModal);
             currentModal = previousModals.pop();
             overlay.getChildren().setAll(backdrop, currentModal);
             currentModal.requestFocus();
+            Anim.slideIn(currentModal, 0);
             return;
         }
 
+        Anim.cancelSlideIn(currentModal);
         currentModal = null;
         overlay.getChildren().clear();
         overlay.setVisible(false);
@@ -117,6 +123,10 @@ public final class AdminModalHost {
 
     /** Closes every stacked dialog and clears callbacks held by open modals. */
     public static void hideAll() {
+        Anim.cancelSlideIn(currentModal);
+        for (Parent modal : previousModals) {
+            Anim.cancelSlideIn(modal);
+        }
         previousModals.clear();
         currentModal = null;
         if (overlay != null) {

@@ -4,6 +4,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 /** Validates the email supplied for password recovery. */
 public class ForgotPasswordEmailController {
@@ -16,7 +17,7 @@ public class ForgotPasswordEmailController {
 
     void init(Stage owner) {
         stage = owner;
-        stage.setOnShown(event -> emailField.requestFocus());
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> emailField.requestFocus());
     }
 
     String getEmail() {

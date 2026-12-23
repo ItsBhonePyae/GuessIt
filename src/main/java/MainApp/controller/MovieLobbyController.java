@@ -10,6 +10,7 @@ import MainApp.util.ModalPositioning;
 import MainApp.util.NotificationPopover;
 import MainApp.util.Navigator;
 import MainApp.util.PageLifecycle;
+import MainApp.util.Skeleton;
 import MainApp.util.PlayerNotifications;
 import MainApp.util.Session;
 import javafx.animation.Animation;
@@ -131,6 +132,8 @@ public class MovieLobbyController implements PageLifecycle {
     private final List<Animation> introAnimations = new ArrayList<>();
     private final List<Timeline> rowDrifts = new ArrayList<>();
     private final Map<String, Image> imageCache = new HashMap<>();
+    private final List<Skeleton.Shine> posterShines = new ArrayList<>();
+    private Skeleton.Shine libraryNoteShine;
     private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
 
     private boolean introPlayed;
@@ -192,6 +195,11 @@ public class MovieLobbyController implements PageLifecycle {
         posterWall.getChildren().clear();
         posters.clear();
         imageCache.clear();
+        for (Skeleton.Shine shine : posterShines) {
+            shine.dispose();
+        }
+        posterShines.clear();
+        disposeLibraryNoteShine();
         setHistoryOpen(false);
         if (historyView != null) {
             historyView.onPageHidden();
@@ -281,6 +289,7 @@ public class MovieLobbyController implements PageLifecycle {
 
     private void loadLibrary() {
         final int token = ++libraryToken;
+        showLibraryNoteSkeleton();
         if (libraryTask != null) {
             libraryTask.cancel();
         }
@@ -298,7 +307,7 @@ public class MovieLobbyController implements PageLifecycle {
             libraryTask = null;
             List<Movie> movies = task.getValue() == null ? List.of() : task.getValue();
             int count = movies.size();
-            libraryNote.setText(count == 0
+            clearLibraryNoteSkeleton(count == 0
                     ? "The library is empty — add scenes in the admin console to play."
                     : count + (count == 1 ? " playable movie" : " playable movies")
                             + "  ·  5 rounds  ·  60 seconds per round");
@@ -311,11 +320,40 @@ public class MovieLobbyController implements PageLifecycle {
             }
             libraryTask = null;
             statusLabel.setText("Could not reach the library — showing the lobby preview.");
-            libraryNote.setText("5 rounds  ·  60 seconds per round");
+            clearLibraryNoteSkeleton("5 rounds  ·  60 seconds per round");
         });
         Thread worker = new Thread(task, "guessit-movie-lobby");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    private void showLibraryNoteSkeleton() {
+        if (libraryNote == null) {
+            return;
+        }
+        disposeLibraryNoteShine();
+        StackPane holder = new StackPane(Skeleton.fill());
+        holder.setMinSize(250, 14);
+        holder.setPrefSize(250, 14);
+        holder.setMaxSize(250, 14);
+        libraryNote.setText("");
+        libraryNote.setGraphic(holder);
+        libraryNoteShine = Skeleton.shine(holder);
+    }
+
+    private void clearLibraryNoteSkeleton(String text) {
+        disposeLibraryNoteShine();
+        if (libraryNote != null) {
+            libraryNote.setGraphic(null);
+            libraryNote.setText(text);
+        }
+    }
+
+    private void disposeLibraryNoteShine() {
+        if (libraryNoteShine != null) {
+            libraryNoteShine.dispose();
+            libraryNoteShine = null;
+        }
     }
 
     /* ========================================================= poster wall */
@@ -427,11 +465,10 @@ public class MovieLobbyController implements PageLifecycle {
         meta.setMouseTransparent(true);
         StackPane.setAlignment(meta, Pos.BOTTOM_LEFT);
 
-        card.getChildren().add(scrim);
         if (image != null) {
-            card.getChildren().add(0, image);
+            posterShines.add(Skeleton.attachImage(card, image, image.getImage()));
         }
-        card.getChildren().addAll(number, meta);
+        card.getChildren().addAll(scrim, number, meta);
         installHover(card, row);
         posters.add(card);
         return card;

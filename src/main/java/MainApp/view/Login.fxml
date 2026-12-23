@@ -18,16 +18,21 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Line?>
 <?import javafx.scene.shape.SVGPath?>
+<?import javafx.scene.transform.Scale?>
 
-<StackPane prefHeight="860.0" prefWidth="1320.0" styleClass="page" stylesheets="@AppTheme.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.LoginController">
+<StackPane minHeight="0.0" minWidth="0.0" prefHeight="860.0" prefWidth="1320.0" styleClass="page" stylesheets="@AppTheme.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.LoginController">
     <children>
         <StackPane fx:id="posterStage" maxHeight="1.7976931348623157E308"
-                   maxWidth="1.7976931348623157E308" styleClass="login-poster-stage" />
+                   maxWidth="1.7976931348623157E308" minHeight="0.0" minWidth="0.0"
+                   styleClass="login-poster-stage" />
         <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
                 styleClass="auth-scrim" />
 
-        <!-- ====================== retro ticket card (976 x 636) ====================== -->
+        <!-- ====================== retro ticket card (scaled to 86%) ====================== -->
         <StackPane maxHeight="636.0" maxWidth="976.0" prefHeight="636.0" prefWidth="976.0">
+            <transforms>
+                <Scale x="0.86" y="0.86" pivotX="488.0" pivotY="318.0" />
+            </transforms>
             <children>
                 <Pane maxHeight="636.0" maxWidth="976.0" mouseTransparent="true" prefHeight="636.0" prefWidth="976.0">
                     <children>
@@ -65,37 +70,6 @@
                                 <Label maxWidth="300.0" styleClass="stub-copy" text="Guess iconic movie scenes, legendary quotes and cinematic masterpieces against cinephiles worldwide in real-time battles." textAlignment="LEFT" wrapText="true" />
 
                                 <Region VBox.vgrow="ALWAYS" />
-
-                                <HBox alignment="CENTER_LEFT" spacing="14.0">
-                                    <children>
-                                        <Label opacity="0.55" styleClass="barcode" text="▌▎▌▌▎▌▐▌▎▌▌▎▌▐▌▌▎▌" />
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <VBox opacity="0.62" spacing="3.0">
-                                            <children>
-                                                <Label styleClass="stub-code" text="ROW 07 · SEAT 12" />
-                                                <Label styleClass="stub-code" text="SCREEN 03 · 21:30" />
-                                            </children>
-                                        </VBox>
-                                    </children>
-                                    <VBox.margin>
-                                        <Insets bottom="16.0" />
-                                    </VBox.margin>
-                                </HBox>
-
-                                <Region maxHeight="1.0" minHeight="1.0" prefHeight="1.0" styleClass="stub-rule">
-                                    <VBox.margin>
-                                        <Insets bottom="14.0" />
-                                    </VBox.margin>
-                                </Region>
-
-                                <HBox alignment="CENTER_LEFT" spacing="12.0">
-                                    <children>
-                                        <Label opacity="0.72" styleClass="stub-foot" text="VIP CINEMA PASS" />
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <Label opacity="0.42" styleClass="stub-foot-soft" text="NON-TRANSFERABLE" />
-                                        <Label opacity="0.72" styleClass="stub-foot" text="EST. 2026" />
-                                    </children>
-                                </HBox>
                             </children>
                         </VBox>
 
@@ -237,8 +211,6 @@
                                 </VBox>
 
                                 <Region VBox.vgrow="ALWAYS" />
-
-                                <Label alignment="CENTER_RIGHT" maxWidth="Infinity" opacity="0.55" styleClass="legal" text="BOX OFFICE · GUESSIT · EST. 2026" />
                             </children>
                         </VBox>
                     </children>

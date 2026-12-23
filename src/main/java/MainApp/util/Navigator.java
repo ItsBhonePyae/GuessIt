@@ -270,6 +270,8 @@ public final class Navigator {
             return;
         }
         swap(authHost.root, key);
+        // The trailer keeps playing across logout -> sign-in; re-home it.
+        TrailerBackground.attach(authHost.authBackdrop);
     }
 
     private static void detachFromPreviousWrapper(Parent page) {
@@ -377,6 +379,7 @@ public final class Navigator {
         private final StackPane formHost = new StackPane();
         private final Node loginForm;
         private final Node registerForm;
+        private final StackPane authBackdrop;
         private final Label signInTab;
         private final Label registerTab;
         private final DoubleProperty tabPosition = new SimpleDoubleProperty();
@@ -387,6 +390,7 @@ public final class Navigator {
         private AuthHost(FXMLLoader loginLoader, FXMLLoader registerLoader,
                          Parent loginRoot) {
             root = loginRoot;
+            authBackdrop = node(loginLoader, "posterStage", StackPane.class);
             VBox loginPanel = node(loginLoader, "authPanel", VBox.class);
             VBox registerPanel = node(registerLoader, "authPanel", VBox.class);
             GridPane tabs = node(loginLoader, "authTabs", GridPane.class);

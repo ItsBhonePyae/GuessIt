@@ -87,19 +87,27 @@ public final class MediaMetadataUtil {
         if (factory == null && !unavailable) {
             try {
                 factory = new MediaPlayerFactory("--quiet");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    MediaPlayerFactory current = factory;
-                    factory = null;
-                    if (current != null) {
-                        current.release();
-                    }
-                }, "vlcj-metadata-shutdown"));
+                Runtime.getRuntime().addShutdownHook(new Thread(
+                        MediaMetadataUtil::shutdown, "vlcj-metadata-shutdown"));
             } catch (Throwable ex) {
                 unavailable = true;
                 factory = null;
             }
         }
         return factory;
+    }
+
+    /** Releases the shared VLC instance; called when the application exits. */
+    public static synchronized void shutdown() {
+        MediaPlayerFactory current = factory;
+        factory = null;
+        unavailable = true;
+        if (current != null) {
+            try {
+                current.release();
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static String clean(String value) {

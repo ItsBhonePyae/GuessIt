@@ -4,6 +4,7 @@ import MainApp.util.AuthLogout;
 import MainApp.util.Branding;
 import MainApp.util.Icons;
 import MainApp.util.Navigator;
+import MainApp.util.Skeleton;
 import MainApp.util.PageLifecycle;
 import MainApp.util.Session;
 import javafx.animation.AnimationTimer;
@@ -82,6 +83,7 @@ public class MenuCardsController implements PageLifecycle {
                                 ChangeListener<Scene> sceneListener) {
     }
     private final List<MarqueeDrift> marqueeDrifts = new ArrayList<>();
+    private final List<Skeleton.Shine> posterShines = new ArrayList<>();
 
     private static final double CARD_RADIUS = 18;
     private static final double MAX_CARD_WIDTH = 1000;
@@ -295,6 +297,10 @@ public class MenuCardsController implements PageLifecycle {
         stopNotice();
         stopDotTimelines();
         clearMarquees();
+        for (Skeleton.Shine shine : posterShines) {
+            shine.dispose();
+        }
+        posterShines.clear();
         if (cards != null) {
             for (StackPane card : cards) {
                 card.setCache(false);
@@ -581,7 +587,7 @@ public class MenuCardsController implements PageLifecycle {
         card.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
         image.widthProperty().addListener((observable, oldWidth, newWidth) -> fit.run());
         image.heightProperty().addListener((observable, oldHeight, newHeight) -> fit.run());
-        card.getChildren().add(0, view);
+        posterShines.add(Skeleton.attachImage(card, view, image));
         fit.run();
     }
 

@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.dao.MatchHistoryDao;
+import MainApp.util.Skeleton;
 import MainApp.tmdb.PosterStore;
 import MainApp.util.Session;
 import javafx.animation.AnimationTimer;
@@ -78,6 +79,8 @@ final class LobbyHistory {
 
     /** One decoded image per poster file, shared by the cards and the modal. */
     private final Map<String, Image> posterCache = new HashMap<>();
+    private final List<Skeleton.Shine> posterShines = new ArrayList<>();
+    private final List<Skeleton.Shine> loadingShines = new ArrayList<>();
     private List<MatchHistoryDao.MatchRow> matches = List.of();
     private boolean loading;
     private Task<List<MatchHistoryDao.MatchRow>> loadTask;
@@ -163,8 +166,20 @@ final class LobbyHistory {
         closeDetail();
         detailRounds.getChildren().clear();
         cards.getChildren().clear();
+        stopSkeletons();
         matches = List.of();
         posterCache.clear();
+    }
+
+    private void stopSkeletons() {
+        for (Skeleton.Shine shine : loadingShines) {
+            shine.dispose();
+        }
+        loadingShines.clear();
+        for (Skeleton.Shine shine : posterShines) {
+            shine.dispose();
+        }
+        posterShines.clear();
     }
 
     void dispose() {
@@ -189,7 +204,7 @@ final class LobbyHistory {
             return;
         }
         loading = true;
-        setEmpty("Loading matches…");
+        showLoadingSkeletons();
         int userId = Session.userId();
         final int token = ++loadToken;
         Task<List<MatchHistoryDao.MatchRow>> task = new Task<>() {
@@ -214,6 +229,11 @@ final class LobbyHistory {
             }
             loading = false;
             loadTask = null;
+            cards.getChildren().clear();
+            for (Skeleton.Shine shine : loadingShines) {
+                shine.dispose();
+            }
+            loadingShines.clear();
             Throwable error = task.getException();
             setEmpty("Could not load your matches"
                     + (error != null && error.getMessage() != null
@@ -230,6 +250,10 @@ final class LobbyHistory {
 
     private void renderCards() {
         cards.getChildren().clear();
+        for (Skeleton.Shine shine : loadingShines) {
+            shine.dispose();
+        }
+        loadingShines.clear();
         if (matches.isEmpty()) {
             setEmpty("No matches played yet - finish a game and it will show up here.");
             return;
@@ -245,6 +269,30 @@ final class LobbyHistory {
         pull = 0;
         cards.setTranslateX(0);
         scroll.setHvalue(0);
+    }
+
+    /** Skeleton cards shown while the match history query is running. */
+    private void showLoadingSkeletons() {
+        cards.getChildren().clear();
+        stopSkeletons();
+        hideEmpty();
+        for (int i = 0; i < 4; i++) {
+            VBox card = new VBox(10);
+            card.getStyleClass().add("history-card");
+            card.setMinWidth(CARD_WIDTH);
+            card.setPrefWidth(CARD_WIDTH);
+            card.setMaxWidth(CARD_WIDTH);
+            card.setOpacity(1);
+            card.setTranslateY(0);
+            Region header = Skeleton.line(150);
+            Region fan = Skeleton.block(CARD_WIDTH - 48, FAN_HEIGHT - 84, 12);
+            HBox stats = new HBox(8, Skeleton.line(86), new Region(), Skeleton.line(96));
+            HBox.setHgrow(stats.getChildren().get(1), Priority.ALWAYS);
+            stats.setAlignment(Pos.CENTER_LEFT);
+            card.getChildren().addAll(header, fan, stats);
+            loadingShines.add(Skeleton.shine(card));
+            cards.getChildren().add(card);
+        }
     }
 
     /** Cards rise from the bottom, one after another from left to right. */
@@ -409,7 +457,7 @@ final class LobbyHistory {
             view.setFitWidth(width);
             view.setPreserveRatio(true);
             view.setSmooth(true);
-            holder.getChildren().add(view);
+            posterShines.add(Skeleton.attachImage(holder, view, image));
         } else {
             Label fallback = new Label(initials(title));
             fallback.getStyleClass().add("history-poster-letter");

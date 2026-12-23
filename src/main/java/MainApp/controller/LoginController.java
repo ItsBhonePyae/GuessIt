@@ -5,11 +5,12 @@ import MainApp.model.User;
 import MainApp.util.Anim;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
+import MainApp.util.FallingStars;
 import MainApp.util.GoogleAuthService;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordVisibility;
-import MainApp.util.PosterSlideshow;
 import MainApp.util.Session;
+import MainApp.util.TrailerBackground;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.concurrent.Task;
@@ -44,7 +45,12 @@ public class LoginController {
     public void initialize() {
         Branding.install(brandLogo);
         PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
-        new PosterSlideshow(posterStage, "/assets/menu posters").start();
+        // Shared trailer backdrop: keeps running when the landing page takes over.
+        TrailerBackground.attach(posterStage);
+        // Golden stars fall behind the ticket card, above the dark scrim.
+        if (posterStage.getParent() instanceof StackPane page) {
+            FallingStars.install(page, 2);
+        }
     }
 
     @FXML

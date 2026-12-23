@@ -58,7 +58,7 @@ public class SettingsController {
         stage = value;
     }
 
-    /** Four compact colour boxes; picking one repaints every open player window. */
+    /** Compact colour box; picking it previews the theme live. */
     private void buildThemes() {
         if (themeChoices == null) {
             return;

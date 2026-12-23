@@ -1,7 +1,9 @@
 package MainApp.controller;
 
 import MainApp.admin.util.ThemeManager;
+import MainApp.util.Anim;
 import MainApp.util.AvatarImages;
+import MainApp.util.ModalPositioning;
 import MainApp.util.Theme;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -24,6 +26,7 @@ import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -217,6 +220,11 @@ public final class AvatarCropDialog {
             stage.initOwner(owner);
         }
         stage.initModality(Modality.APPLICATION_MODAL);
+        stage.setOnShown(event -> {
+            ModalPositioning.centerOnOwner(stage, owner);
+            Anim.slideIn(root, 26);
+        });
+        stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(root));
         stage.showAndWait();
         return result[0];
     }

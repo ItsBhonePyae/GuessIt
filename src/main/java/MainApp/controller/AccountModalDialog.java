@@ -10,6 +10,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
 
 import java.util.function.BiConsumer;
 
@@ -21,12 +22,17 @@ final class AccountModalDialog {
 
     static FXMLLoader show(String fxml, String title, double width, double height,
                            BiConsumer<FXMLLoader, Stage> configureController) {
+        return show(fxml, title, width, height, Navigator.stage(), configureController);
+    }
+
+    static FXMLLoader show(String fxml, String title, double width, double height,
+                           Window owner,
+                           BiConsumer<FXMLLoader, Stage> configureController) {
         try {
             FXMLLoader loader = new FXMLLoader(
                     AccountModalDialog.class.getResource("/fxml/MainApp/" + fxml));
             Parent root = loader.load();
 
-            Stage owner = Navigator.stage();
             Stage dialog = new Stage(StageStyle.TRANSPARENT);
             dialog.initOwner(owner);
             dialog.initModality(Modality.APPLICATION_MODAL);

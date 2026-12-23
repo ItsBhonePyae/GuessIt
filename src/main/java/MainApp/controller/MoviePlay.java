@@ -4,6 +4,7 @@ import atlantafx.base.controls.Popover;
 import MainApp.util.AudioWaveform;
 import MainApp.util.PageLifecycle;
 import MainApp.util.PlayerTheme;
+import MainApp.util.Skeleton;
 import javafx.animation.*;
 import javafx.application.Platform;
 import javafx.beans.property.IntegerProperty;
@@ -172,9 +173,7 @@ public class MoviePlay implements PageLifecycle {
     @FXML private ListView<String> suggestionList;
     @FXML private ImageView videoView;
     @FXML private StackPane countdownOverlay;
-    @FXML private Label countdownLabel;
-    @FXML private Circle loadingRing;
-    @FXML private Slider volumeSlider;
+    @FXML private Label countdownLabel;    @FXML private Slider volumeSlider;
     @FXML private ToggleButton loopToggle;
     @FXML private ToggleGroup speedGroup, qualityGroup;
 
@@ -198,6 +197,7 @@ public class MoviePlay implements PageLifecycle {
     private HBox songStage;
     private ImageView albumView;
     private RotateTransition vinylSpin;
+    private Skeleton.Shine videoShine;
     private Circle songThumb;
     private double[] wavePeaks;
     private long waveToken;
@@ -234,7 +234,6 @@ public class MoviePlay implements PageLifecycle {
 
     private final IntegerProperty displayedPoints = new SimpleIntegerProperty(BASE_POINTS);
     private Timeline roundTimer, pointsTween;
-    private RotateTransition ringSpin;
     private ParallelTransition toastAnim;
     private Popover settingsPopover;
 
@@ -332,11 +331,11 @@ public class MoviePlay implements PageLifecycle {
         videoView.fitHeightProperty().bind(mediaStack.heightProperty().subtract(20));
         videoView.setOpacity(0);
 
-        ringSpin = new RotateTransition(Duration.seconds(2.4), loadingRing);
-        ringSpin.setByAngle(360);
-        ringSpin.setInterpolator(Interpolator.LINEAR);
-        ringSpin.setCycleCount(Animation.INDEFINITE);
-        ringSpin.play();
+        StackPane loadingFill = new StackPane(Skeleton.fill());
+        loadingFill.setMouseTransparent(true);
+        loadingFill.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        loadingBox.getChildren().setAll(loadingFill);
+        videoShine = Skeleton.shine(loadingFill);
 
         lblLimitHint.setOpacity(0);
         setPlayIcon(false);
@@ -509,9 +508,9 @@ public class MoviePlay implements PageLifecycle {
         double track = trackWidth();
         double centerY = 21;
         double unlockedX = durationMs > 0 ? xAt(allowedMs()) : left;
-        boolean light = "light".equals(PlayerTheme.current().id());
-        Color bright = light ? Color.web("#111111", 0.85) : Color.web("#e0bb72", 0.85);
-        Color dim = light ? Color.web("#c7c7c7", 0.55) : Color.web("#6f6042", 0.3);
+        // Dark palette only; the old black & white theme was retired.
+        Color bright = Color.web("#e0bb72", 0.85);
+        Color dim = Color.web("#6f6042", 0.3);
         // Unlocked part of the line is bright, the rest stays dim.
         g.setLineWidth(2);
         g.setStroke(bright);
@@ -810,7 +809,7 @@ public class MoviePlay implements PageLifecycle {
         if (countdownTimeline != null) countdownTimeline.stop();
         if (pointsTween != null) pointsTween.stop();
         if (vinylSpin != null) vinylSpin.stop();
-        if (ringSpin != null) ringSpin.stop();
+        if (videoShine != null) videoShine.dispose();
         if (toastAnim != null) toastAnim.stop();
         tmdbSearchDebounce.stop();
         for (Animation animation : transientAnimations) {
@@ -1917,10 +1916,13 @@ public class MoviePlay implements PageLifecycle {
     private void showLoading(boolean show) {
         if (show) {
             loadingBox.setVisible(true);
-            ringSpin.play();
+            if (videoShine != null) videoShine.play();
             fadeTo(loadingBox, 1, 150, null);
         } else if (loadingBox.isVisible()) {
-            fadeTo(loadingBox, 0, 250, () -> { loadingBox.setVisible(false); ringSpin.pause(); });
+            fadeTo(loadingBox, 0, 250, () -> {
+                loadingBox.setVisible(false);
+                if (videoShine != null) videoShine.pause();
+            });
         }
     }
 

@@ -4,13 +4,17 @@ import MainApp.dao.EasterEggDao;
 import MainApp.util.Icons;
 import MainApp.util.MediaPath;
 import MainApp.util.ModalPositioning;
+import MainApp.util.Skeleton;
 import MainApp.util.Theme;
 import javafx.animation.Animation;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -79,6 +83,11 @@ public final class EasterEggViewerController {
     private Rectangle videoClip;
     private int bufferWidth;
     private int bufferHeight;
+    private int videoPixelWidth;
+    private int videoPixelHeight;
+    private final SimpleDoubleProperty videoAspect = new SimpleDoubleProperty(16.0 / 9.0);
+    private StackPane videoSkeleton;
+    private Skeleton.Shine videoShine;
     private Timeline statusPoll;
 
     private volatile boolean disposed;
@@ -117,8 +126,78 @@ public final class EasterEggViewerController {
         clip.setArcHeight(32);
         videoClip = clip;
         videoFrame.setClip(clip);
-        videoView.fitWidthProperty().bind(videoFrame.widthProperty());
-        videoView.fitHeightProperty().bind(videoFrame.heightProperty());
+
+        // Explicit aspect-fit: VLC's callback buffer can be padded to macroblock
+        // boundaries (e.g. 1920x1090 for a 1920x1080 clip), so the viewport is
+        // cropped to the real video size and the ImageView is letterboxed here.
+        videoView.setPreserveRatio(false);
+        videoView.fitWidthProperty().bind(Bindings.createDoubleBinding(() -> {
+            double w = videoFrame.getWidth();
+            double h = videoFrame.getHeight();
+            double aspect = videoAspect.get();
+            if (w <= 0 || h <= 0 || aspect <= 0) {
+                return 0.0;
+            }
+            return Math.min(w, h * aspect);
+        }, videoFrame.widthProperty(), videoFrame.heightProperty(), videoAspect));
+        videoView.fitHeightProperty().bind(Bindings.createDoubleBinding(() -> {
+            double w = videoFrame.getWidth();
+            double h = videoFrame.getHeight();
+            double aspect = videoAspect.get();
+            if (w <= 0 || h <= 0 || aspect <= 0) {
+                return 0.0;
+            }
+            return Math.min(h, w / aspect);
+        }, videoFrame.widthProperty(), videoFrame.heightProperty(), videoAspect));
+
+        videoSkeleton = new StackPane(Skeleton.fill());
+        videoSkeleton.setMouseTransparent(true);
+        videoSkeleton.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        videoFrame.getChildren().add(1, videoSkeleton);
+        videoShine = Skeleton.shine(videoSkeleton);
+
+        videoStatus.setVisible(false);
+        videoStatus.setText("");
+    }
+
+    private void updateVideoGeometry() {
+        if (mediaPlayer == null || disposed) {
+            return;
+        }
+        try {
+            java.awt.Dimension dim = mediaPlayer.video().videoDimension();
+            if (dim != null && dim.width > 0 && dim.height > 0) {
+                videoPixelWidth = dim.width;
+                videoPixelHeight = dim.height;
+                videoAspect.set((double) dim.width / dim.height);
+            }
+        } catch (RuntimeException ignored) {
+            // VLC may not report a dimension until the first frame is decoded.
+        }
+        applyViewport();
+    }
+
+    private void applyViewport() {
+        if (videoView == null || frameImage == null) {
+            return;
+        }
+        if (videoPixelWidth > 0 && videoPixelHeight > 0) {
+            double w = Math.min(videoPixelWidth, frameImage.getWidth());
+            double h = Math.min(videoPixelHeight, frameImage.getHeight());
+            videoView.setViewport(new Rectangle2D(0, 0, w, h));
+        } else {
+            videoView.setViewport(null);
+        }
+    }
+
+    private void hideLoadingSkeleton() {
+        if (videoShine != null) {
+            videoShine.dispose();
+        }
+        if (videoSkeleton != null) {
+            videoSkeleton.setVisible(false);
+            videoSkeleton.setManaged(false);
+        }
     }
 
     void init(EasterEggDao.EasterEgg egg, Stage stage) {
@@ -148,12 +227,25 @@ public final class EasterEggViewerController {
         try {
             factory = new MediaPlayerFactory("--no-video-title-show");
             mediaPlayer = factory.mediaPlayers().newEmbeddedMediaPlayer();
+            // The clip always has its own sound: unmuted, comfortable volume.
+            try {
+                mediaPlayer.audio().setMute(false);
+                mediaPlayer.audio().setVolume(100);
+            } catch (RuntimeException ignored) {
+                // Audio is not ready yet; re-asserted when playback starts.
+            }
             mediaPlayer.videoSurface().set(new CallbackVideoSurface(
                     new FxBufferFormat(), new FxRender(), true,
                     VideoSurfaceAdapters.getVideoSurfaceAdapter()));
             mediaPlayer.events().addMediaPlayerEventListener(new MediaPlayerEventAdapter() {
                 @Override
                 public void playing(MediaPlayer mp) {
+                    try {
+                        mp.audio().setMute(false);
+                        mp.audio().setVolume(100);
+                    } catch (RuntimeException ignored) {
+                        // Keep whatever VLC negotiated.
+                    }
                     Platform.runLater(() -> setPlayingState(true));
                 }
 
@@ -178,8 +270,14 @@ public final class EasterEggViewerController {
                 }
             });
             hasMedia = true;
-            videoStatus.setText("Loading video\u2026");
-            videoStatus.setVisible(true);
+            videoStatus.setVisible(false);
+            if (videoSkeleton != null) {
+                videoSkeleton.setVisible(true);
+                videoSkeleton.setManaged(true);
+            }
+            if (videoShine != null) {
+                videoShine.play();
+            }
             mediaPlayer.media().play(video.toAbsolutePath().toString());
             statusPoll = new Timeline(new KeyFrame(Duration.millis(100), e -> pollStatus()));
             statusPoll.setCycleCount(Animation.INDEFINITE);
@@ -192,6 +290,7 @@ public final class EasterEggViewerController {
 
     private void playbackError(String message) {
         hasMedia = false;
+        hideLoadingSkeleton();
         videoStatus.setText(message);
         videoStatus.setVisible(true);
         if (statusPoll != null) {
@@ -209,6 +308,8 @@ public final class EasterEggViewerController {
             icon.setIconCode(playing ? Feather.PAUSE : Feather.PLAY);
         }
         if (playing) {
+            updateVideoGeometry();
+            hideLoadingSkeleton();
             videoStatus.setVisible(false);
         }
     }
@@ -243,6 +344,9 @@ public final class EasterEggViewerController {
             long len = mediaPlayer.status().length();
             if (len > 0) {
                 updateDuration(len);
+            }
+            if (videoPixelWidth <= 0) {
+                updateVideoGeometry();
             }
             long time = mediaPlayer.status().time();
             if (time < 0) {
@@ -467,6 +571,10 @@ public final class EasterEggViewerController {
         if (statusPoll != null) {
             statusPoll.stop();
         }
+        hideLoadingSkeleton();
+        if (videoShine != null) {
+            videoShine.dispose();
+        }
         pixelBuffer = null;
         frameImage = null;
         disposeVlc();
@@ -495,7 +603,9 @@ public final class EasterEggViewerController {
                 }
             } catch (Throwable ignored) {
             }
-        }, "easter-egg-vlc-release").start();
+        }, "easter-egg-vlc-release") {{
+            setDaemon(true);
+        }}.start();
     }
 
     /** Buffer format matching the CPU-rendered JavaFX ImageView. */
@@ -516,6 +626,8 @@ public final class EasterEggViewerController {
             Platform.runLater(() -> {
                 if (videoView != null && !disposed) {
                     videoView.setImage(image);
+                    updateVideoGeometry();
+                    applyViewport();
                 }
             });
         }
@@ -533,3 +645,4 @@ public final class EasterEggViewerController {
         }
     }
 }
+

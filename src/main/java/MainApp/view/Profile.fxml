@@ -7,8 +7,6 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
@@ -32,11 +30,9 @@
                                        text="G" />
                             </children>
                         </StackPane>
-                        <VBox spacing="4.0">
+                        <VBox spacing="2.0">
                             <children>
                                 <Label styleClass="profile-title" text="Your profile" />
-                                <Label styleClass="profile-subtitle"
-                                       text="Manage your GuessIt account details." />
                             </children>
                         </VBox>
                         <Region HBox.hgrow="ALWAYS" />
@@ -56,9 +52,6 @@
                                     <children>
                                         <Label styleClass="profile-section-title" text="AVATAR" />
                                         <VBox fx:id="avatarHost" />
-                                        <Label styleClass="profile-help"
-                                               text="Pick one of the animal avatars or upload your own picture."
-                                               wrapText="true" />
                                     </children>
                                 </VBox>
 
@@ -73,39 +66,16 @@
                                                    focusTraversable="false"
                                                    styleClass="profile-field, profile-field-readonly"
                                                    promptText="name@example.com" />
-                                        <Label styleClass="profile-help"
-                                               text="E-mail addresses are fixed to your account and cannot be changed."
-                                               wrapText="true" />
                                     </children>
                                 </VBox>
 
-                                <VBox spacing="10.0">
+                                <VBox spacing="8.0">
                                     <children>
-                                        <Label styleClass="profile-section-title" text="ACCOUNT INFORMATION" />
-                                        <GridPane hgap="12.0" vgap="10.0" styleClass="profile-info-grid">
-                                            <columnConstraints>
-                                                <ColumnConstraints hgrow="ALWAYS" />
-                                                <ColumnConstraints halignment="RIGHT" hgrow="ALWAYS" />
-                                            </columnConstraints>
-                                            <children>
-                                                <Label styleClass="profile-info-key" text="Status"
-                                                       GridPane.columnIndex="0" GridPane.rowIndex="0" />
-                                                <Label fx:id="statusLabel" styleClass="profile-info-value"
-                                                       text="Active" GridPane.columnIndex="1" GridPane.rowIndex="0" />
-                                                <Label styleClass="profile-info-key" text="Role"
-                                                       GridPane.columnIndex="0" GridPane.rowIndex="1" />
-                                                <Label fx:id="roleLabel" styleClass="profile-info-value"
-                                                       text="Player" GridPane.columnIndex="1" GridPane.rowIndex="1" />
-                                                <Label styleClass="profile-info-key" text="Level"
-                                                       GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                                                <Label fx:id="levelLabel" styleClass="profile-info-value"
-                                                       text="1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                                <Label styleClass="profile-info-key" text="Total EXP"
-                                                       GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                                                <Label fx:id="expLabel" styleClass="profile-info-value"
-                                                       text="0" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                            </children>
-                                        </GridPane>
+                                        <Label styleClass="profile-section-title" text="PASSWORD" />
+                                        <Button maxWidth="Infinity" mnemonicParsing="false"
+                                                onAction="#onChangePassword"
+                                                styleClass="profile-change-password-button"
+                                                text="Change password" />
                                     </children>
                                 </VBox>
                             </children>

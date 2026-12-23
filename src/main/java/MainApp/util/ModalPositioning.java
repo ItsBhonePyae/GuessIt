@@ -2,6 +2,7 @@ package MainApp.util;
 
 import javafx.geometry.Pos;
 import javafx.scene.CacheHint;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -18,6 +19,7 @@ import javafx.scene.paint.Paint;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -79,13 +81,32 @@ public final class ModalPositioning {
         });
     }
 
+    /**
+     * Transparent modal stages wrap their card in a root container; slide the
+     * inner card so stage clipping never cuts it off during the animation.
+     */
+    public static Node slideTarget(Parent root) {
+        if (root instanceof StackPane pane && pane.getChildren().size() == 1) {
+            Node child = pane.getChildren().get(0);
+            if (child instanceof Region) {
+                return child;
+            }
+        }
+        return root;
+    }
+
     /** Applies the transparent centered card and blurred-owner behavior to a modal stage. */
     public static void configureModal(Stage dialog, Scene scene, Window owner) {
         scene.setFill(Color.TRANSPARENT);
         dialog.setScene(scene);
         dialog.setResizable(false);
         blurOwnerUntilHidden(dialog, owner);
-        dialog.setOnShown(event -> centerOnOwner(dialog, owner));
+        Node target = slideTarget(scene.getRoot());
+        dialog.setOnShown(event -> {
+            centerOnOwner(dialog, owner);
+            Anim.slideIn(target, 26);
+        });
+        dialog.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(target));
     }
 
     /** Applies the shared dark, rounded style and backdrop behavior to a JavaFX dialog. */
@@ -116,10 +137,18 @@ public final class ModalPositioning {
                 if (!adminOwner && pane.getScene() != null) {
                     PlayerTheme.apply(pane.getScene());
                 }
+                // PlayerTheme may paint an opaque background for normal
+                // windows; this stage is transparent, so keep the fill clear
+                // or the square window shows behind the rounded card.
+                if (pane.getScene() != null) {
+                    pane.getScene().setFill(Color.TRANSPARENT);
+                }
                 blurOwnerUntilHidden(stage, owner);
                 centerOnOwner(stage, owner);
+                Anim.slideIn(pane, 26);
             }
         });
+        dialog.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(pane));
     }
 
     /** Replaces the stock Modena alert icon and unstyled content with a themed message row. */

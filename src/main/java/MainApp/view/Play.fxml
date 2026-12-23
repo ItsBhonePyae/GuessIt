@@ -185,11 +185,7 @@
                      <children>
                         <ImageView fx:id="videoView" pickOnBounds="true" preserveRatio="true" smooth="true" />
 
-                        <StackPane fx:id="loadingBox" maxHeight="28.0" maxWidth="28.0" minHeight="28.0" minWidth="28.0" mouseTransparent="true" prefHeight="28.0" prefWidth="28.0">
-                           <children>
-                              <Circle fx:id="loadingRing" radius="13.0" styleClass="loading-ring" />
-                           </children>
-                        </StackPane>
+                        <StackPane fx:id="loadingBox" mouseTransparent="true" styleClass="video-skeleton" />
 
                         <Label fx:id="lblSceneCount" styleClass="scene-badge" text="SCENE 1 OF 3" StackPane.alignment="TOP_LEFT" />
                         <Label fx:id="lblPreviewNote" styleClass="preview-note" text="The video clips are being cut by the group members" StackPane.alignment="BOTTOM_RIGHT" />

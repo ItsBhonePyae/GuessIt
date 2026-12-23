@@ -49,7 +49,9 @@ public final class NotificationPopover {
             if (bounds == null) {
                 return null;
             }
-            popup.show(anchor, bounds.getMaxX() - WIDTH, bounds.getMaxY() + 8);
+            // The stack pane has 12px padding so the drop shadow around the
+            // background layer is not clipped by the popup window.
+            popup.show(anchor, bounds.getMaxX() - WIDTH - 12, bounds.getMaxY() + 8 - 12);
             if (root.getScene() != null) {
                 root.getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
                 Node popupRoot = root.getScene().getRoot();

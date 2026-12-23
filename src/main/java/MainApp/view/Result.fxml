@@ -25,7 +25,7 @@
                <children>
                   <VBox spacing="4.0">
                      <children>
-                        <Label styleClass="result-title" text="Match complete" />
+                        <Label fx:id="lblResultTitle" styleClass="result-title" text="Match complete" />
                      </children>
                   </VBox>
                   <Region HBox.hgrow="ALWAYS" />
@@ -69,7 +69,7 @@
                <children>
                   <Button mnemonicParsing="false" onAction="#onReport" styleClass="rect-button" text="Report a problem" />
                   <Region HBox.hgrow="ALWAYS" />
-                  <Button mnemonicParsing="false" onAction="#onPlayAgain" styleClass="accent-button" text="Play again" />
+                  <Button fx:id="btnPlayAgain" mnemonicParsing="false" onAction="#onPlayAgain" styleClass="accent-button" text="Play again" />
                </children>
             </HBox>
          </children>

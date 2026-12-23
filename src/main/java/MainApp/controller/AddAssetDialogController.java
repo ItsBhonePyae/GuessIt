@@ -18,6 +18,7 @@ import MainApp.tmdb.TmdbClient;
 import MainApp.tmdb.TmdbConfig;
 import MainApp.tmdb.TmdbImages;
 import MainApp.tmdb.TmdbMovie;
+import MainApp.util.Anim;
 import MainApp.util.ModalPositioning;
 import org.kordamp.ikonli.feather.Feather;
 import javafx.concurrent.Task;
@@ -486,12 +487,18 @@ public class AddAssetDialogController {
         ModalPositioning.blurOwnerUntilHidden(stage, owner);
         stage.setOnShown(event -> {
             centerOnOwner();
+            Anim.slideIn(root, 26);
             // Keep the form at the top instead of scrolling to the focused field.
             if (formScroll != null) {
                 formScroll.setVvalue(0);
                 Platform.runLater(() -> formScroll.setVvalue(0));
             }
         });
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_HIDDEN,
+                event -> {
+                    Anim.cancelSlideIn(root);
+                    stopTmdbLoading();
+                });
         stage.setOnCloseRequest(event -> {
             if (saving) {
                 event.consume();

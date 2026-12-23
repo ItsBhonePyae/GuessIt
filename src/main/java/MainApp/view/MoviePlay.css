@@ -1120,3 +1120,37 @@
     -fx-background-color: -pt-border;
     -fx-text-fill: -pt-text;
 }
+
+/* ===================== white button labels on the movie play page ===================== */
+.player-dark .skip-icon,
+.player-dark .skip-button:hover .skip-icon { -fx-fill: #FFFFFF; }
+.player-dark .play-icon { -fx-fill: #FFFFFF; }
+
+.player-dark .settings-icon,
+.player-dark .settings-button:hover .settings-icon { -fx-fill: #FFFFFF; }
+
+.player-dark .skip-text-button,
+.player-dark .skip-text-button:hover { -fx-text-fill: #FFFFFF; }
+.player-dark .skip-text-icon,
+.player-dark .skip-text-button:hover .skip-text-icon { -fx-fill: #FFFFFF; }
+
+.player-dark .rect-button,
+.player-dark .rect-button:hover { -fx-text-fill: #FFFFFF; }
+
+.player-dark .accent-button,
+.player-dark .accent-button:hover,
+.player-dark .accent-button:pressed { -fx-text-fill: #FFFFFF; }
+
+.player-dark .chip,
+.player-dark .chip:hover,
+.player-dark .chip:selected,
+.player-dark .mode-toggle,
+.player-dark .mode-toggle:hover,
+.player-dark .mode-toggle:selected { -fx-text-fill: #FFFFFF; }
+
+.player-dark .tutorial-next,
+.player-dark .tutorial-back,
+.player-dark .tutorial-skip { -fx-text-fill: #FFFFFF; }
+
+.player-dark .answer-close,
+.player-dark .answer-close:hover { -fx-text-fill: #FFFFFF; }

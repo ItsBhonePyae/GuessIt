@@ -1,6 +1,8 @@
 package MainApp.controller;
 
+import MainApp.dao.DailyChallengeDao;
 import MainApp.dao.GameDao;
+import MainApp.dao.StreakDao;
 import MainApp.model.MatchConfig;
 import MainApp.model.User;
 import MainApp.tmdb.TmdbClient;
@@ -18,13 +20,19 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
 import java.io.IOException;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Orchestrates a match: setup â†’ rounds â†’ result. Ports MovieMatchApp's flow. */
 public final class GameHost {
@@ -37,7 +45,9 @@ public final class GameHost {
     private int secondsPerRound;
     private String mode = GameDao.MODE_CHOICE;
     private List<GameDao.MovieInfo> deck = new ArrayList<>();
-    private List<String> choiceTitles = new ArrayList<>();
+    /** Content type of each deck entry; regular matches use one type throughout. */
+    private final List<String> roundTypes = new ArrayList<>();
+    private final Map<String, List<String>> choiceTitlesByType = new HashMap<>();
     private final Map<String, List<String>> genreTitles = new ConcurrentHashMap<>();
     private final Set<String> prefetchedGenres = ConcurrentHashMap.newKeySet();
     private final List<GameRoundResult> results = new ArrayList<>();
@@ -52,6 +62,8 @@ public final class GameHost {
     private int bestStreak;
     private MoviePlay currentRound;
     private String contentType = "movie";
+    private boolean dailyChallenge;
+    private LocalDate challengeDay;
 
     public static void openSetup() {
         openSetup("movie");
@@ -106,8 +118,13 @@ public final class GameHost {
             mode = GameDao.MODE_SEARCH.equals(selectedMode)
                     ? GameDao.MODE_SEARCH : GameDao.MODE_CHOICE;
             deck = buildDeck(movies, totalRounds);
-            choiceTitles = GameDao.loadChoiceTitles(contentType, 14);
-            buildGenrePools(movies);
+            roundTypes.clear();
+            for (int i = 0; i < deck.size(); i++) {
+                roundTypes.add(contentType);
+            }
+            choiceTitlesByType.clear();
+            choiceTitlesByType.put(contentType, GameDao.loadChoiceTitles(contentType, 14));
+            buildGenrePools(deck);
             userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
             matchId = GameDao.startMatch(userId, mode, totalRounds, contentType);
             results.clear();
@@ -123,6 +140,75 @@ public final class GameHost {
         } catch (Exception e) {
             throw new IllegalStateException("Could not start match", e);
         }
+    }
+
+    /**
+     * Starts today's Daily Challenge: a single mixed match with one movie
+     * round and one song round. A celebrity round is added silently when the
+     * catalogue has playable celebrity content; the player is not told about
+     * it ahead of time.
+     */
+    public static void startDailyChallenge() {
+        GameHost host = new GameHost();
+        host.contentType = "movie";
+        host.dailyChallenge = true;
+        host.startChallengeMatch();
+    }
+
+    private void startChallengeMatch() {
+        try {
+            List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies("movie");
+            List<GameDao.MovieInfo> songs = GameDao.loadPlayableMovies("song");
+            if (movies.isEmpty() || songs.isEmpty()) {
+                throw new IllegalStateException("Daily Challenge is not ready yet.");
+            }
+            List<GameDao.MovieInfo> challengeDeck = new ArrayList<>();
+            List<String> challengeTypes = new ArrayList<>();
+            addRandomRound(challengeDeck, challengeTypes, movies, "movie");
+            addRandomRound(challengeDeck, challengeTypes, songs, "song");
+            List<GameDao.MovieInfo> celebrities = GameDao.loadPlayableMovies("celebrity");
+            if (!celebrities.isEmpty()) {
+                addRandomRound(challengeDeck, challengeTypes, celebrities, "celebrity");
+            }
+            deck = challengeDeck;
+            roundTypes.clear();
+            roundTypes.addAll(challengeTypes);
+            totalRounds = deck.size();
+            secondsPerRound = 60;
+            mode = GameDao.MODE_CHOICE;
+            choiceTitlesByType.clear();
+            for (String type : new LinkedHashSet<>(roundTypes)) {
+                choiceTitlesByType.put(type, GameDao.loadChoiceTitles(type, 14));
+            }
+            buildGenrePools(deck);
+            userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
+            challengeDay = DailyChallengeDao.currentChallengeDay();
+            matchId = GameDao.startMatch(userId, mode, totalRounds, "movie");
+            results.clear();
+            roundIndex = 0;
+            totalScore = 0;
+            totalExp = 0;
+            correctRounds = 0;
+            hintsUsed = 0;
+            streak = 0;
+            bestStreak = 0;
+            startedAt = System.nanoTime();
+            playRound();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not start Daily Challenge", e);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not start Daily Challenge", e);
+        }
+    }
+
+    private static void addRandomRound(List<GameDao.MovieInfo> rounds,
+                                       List<String> types,
+                                       List<GameDao.MovieInfo> pool,
+                                       String type) {
+        rounds.add(pool.get(ThreadLocalRandom.current().nextInt(pool.size())));
+        types.add(type);
     }
 
     static List<GameDao.MovieInfo> buildDeck(List<GameDao.MovieInfo> movies, int rounds) {
@@ -150,6 +236,7 @@ public final class GameHost {
     private void playRound() {
         disposeRound();
         GameDao.MovieInfo movie = deck.get(roundIndex);
+        String roundType = roundTypeAt(roundIndex);
         try {
             // Resuming reuses the round row that was left open, so a round is
             // never logged twice; its points are written into that same row.
@@ -165,7 +252,7 @@ public final class GameHost {
                 scenes.add(new MoviePlay.SceneEntry(
                         scene.sceneId(), MediaPath.resolve(scene.filePath())));
             }
-            List<String> suggestions = new ArrayList<>(choiceTitles);
+            List<String> suggestions = new ArrayList<>(choiceTitlesFor(roundType));
             suggestions.add(movie.title());
             Collections.sort(suggestions);
 
@@ -184,11 +271,11 @@ public final class GameHost {
                     completeRound(result);
                 }
             });
-            play.setChoiceSource(() -> choicePool(movie));
+            play.setChoiceSource(() -> choicePool(movie, roundType));
             play.startRound(new MoviePlay.RoundConfig(roundId, roundIndex + 1, totalRounds,
-                    mode, scenes, movie.hints(), pickChoices(movie),
+                    mode, scenes, movie.hints(), pickChoices(movie, roundType),
                     suggestions, movie.title(), movie.contentId(), secondsPerRound, streak,
-                    contentType, movie.posterFile()));
+                    roundType, movie.posterFile()));
             currentRound = play;
             persistResume();
             Navigator.show(root, "play", play);
@@ -197,26 +284,40 @@ public final class GameHost {
         }
     }
 
+    private String roundTypeAt(int index) {
+        return index >= 0 && index < roundTypes.size()
+                ? roundTypes.get(index) : contentType;
+    }
+
+    private List<String> choiceTitlesFor(String type) {
+        return choiceTitlesByType.computeIfAbsent(type == null ? contentType : type,
+                key -> GameDao.loadChoiceTitles(key, 14));
+    }
+
+    private static String genreKey(String type, String genre) {
+        return (type == null ? "" : type) + "\u0000" + (genre == null ? "" : genre);
+    }
+
     /** All titles that may appear as options: same genre first, then the rest. */
-    private List<String> choicePool(GameDao.MovieInfo movie) {
+    private List<String> choicePool(GameDao.MovieInfo movie, String roundType) {
         List<String> pool = new ArrayList<>();
         String genre = movie.genre();
         if (genre != null) {
-            List<String> sameGenre = genreTitles.get(genre);
+            List<String> sameGenre = genreTitles.get(genreKey(roundType, genre));
             if (sameGenre != null) {
                 synchronized (sameGenre) {
                     pool.addAll(sameGenre);
                 }
             }
         }
-        pool.addAll(choiceTitles);
+        pool.addAll(choiceTitlesFor(roundType));
         return pool;
     }
 
-    private List<String> pickChoices(GameDao.MovieInfo movie) {
+    private List<String> pickChoices(GameDao.MovieInfo movie, String roundType) {
         Set<String> seen = new HashSet<>();
         seen.add(normalize(movie.title()));
-        List<String> pool = new ArrayList<>(choicePool(movie));
+        List<String> pool = new ArrayList<>(choicePool(movie, roundType));
         Collections.shuffle(pool);
 
         List<String> choices = new ArrayList<>();
@@ -240,40 +341,47 @@ public final class GameHost {
     private void buildGenrePools(List<GameDao.MovieInfo> movies) {
         genreTitles.clear();
         prefetchedGenres.clear();
-        for (GameDao.MovieInfo movie : movies) {
+        for (int i = 0; i < movies.size(); i++) {
+            GameDao.MovieInfo movie = movies.get(i);
+            String type = roundTypeAt(i);
             if (movie.genre() != null && !movie.genre().isBlank()) {
-                genreTitles.computeIfAbsent(movie.genre(),
+                genreTitles.computeIfAbsent(genreKey(type, movie.genre()),
                                 key -> Collections.synchronizedList(new ArrayList<>()))
                         .add(movie.title());
             }
         }
-        for (String genre : new ArrayList<>(genreTitles.keySet())) {
-            prefetchGenre(genre);
+        for (String key : new ArrayList<>(genreTitles.keySet())) {
+            int separator = key.indexOf('\u0000');
+            if (separator < 0) continue;
+            prefetchGenre(key.substring(0, separator), key.substring(separator + 1));
         }
     }
 
     /** Pulls more same-genre titles: TMDB for movies, Genius for songs. */
-    private void prefetchGenre(String genre) {
-        if (genre == null || genre.isBlank() || !prefetchedGenres.add(genre)) {
+    private void prefetchGenre(String type, String genre) {
+        String key = genreKey(type, genre);
+        if (genre == null || genre.isBlank() || !prefetchedGenres.add(key)) {
             return;
         }
         Thread thread = new Thread(() -> {
             try {
                 List<String> found;
-                if ("song".equals(contentType)) {
+                if ("song".equals(type)) {
                     found = MainApp.genius.GeniusClient.search(genre).stream()
                             .map(MainApp.genius.GeniusSong::title)
                             .filter(title -> title != null && !title.isBlank())
                             .distinct()
                             .limit(14)
                             .toList();
-                } else {
+                } else if ("movie".equals(type)) {
                     if (!TmdbClient.configured()) return;
                     found = TmdbClient.discoverTitlesByGenre(genre, 14);
+                } else {
+                    return;
                 }
                 if (found.isEmpty()) return;
-                List<String> pool = genreTitles.computeIfAbsent(genre,
-                        key -> Collections.synchronizedList(new ArrayList<>()));
+                List<String> pool = genreTitles.computeIfAbsent(key,
+                        mapKey -> Collections.synchronizedList(new ArrayList<>()));
                 synchronized (pool) {
                     for (String title : found) {
                         if (!pool.contains(title)) {
@@ -331,6 +439,12 @@ public final class GameHost {
                     hintsUsed, bestStreak, seconds);
             GameDao.updateUserStats(userId, totalRounds, correctRounds, totalScore,
                     streak, bestStreak, totalExp);
+            // Any finished match counts for today's daily streak.
+            try {
+                StreakDao.recordMatchPlayed(userId);
+            } catch (Exception ignored) {
+                // A streak write must never block the result page or exp update.
+            }
             User signedIn = Session.user();
             if (signedIn != null && signedIn.id() == userId) {
                 int updatedExp = signedIn.totalExp() + totalExp;
@@ -341,6 +455,15 @@ public final class GameHost {
             }
         } catch (Exception ignored) {
             // Best effort.
+        }
+        if (dailyChallenge) {
+            try {
+                DailyChallengeDao.markCompleted(userId,
+                        challengeDay != null ? challengeDay
+                                : DailyChallengeDao.currentChallengeDay());
+            } catch (Exception ignored) {
+                // Best effort; never block the result page.
+            }
         }
         disposeRound();
         matchId = 0;
@@ -358,6 +481,10 @@ public final class GameHost {
     }
 
     public void playAgain() {
+        if (dailyChallenge) {
+            done();
+            return;
+        }
         openSetup(contentType);
     }
 
@@ -412,7 +539,7 @@ public final class GameHost {
      * resumed after the window is closed.
      */
     private void persistResume() {
-        if (matchId == 0) {
+        if (matchId == 0 || dailyChallenge) {
             return;
         }
         StringBuilder state = new StringBuilder("v1");
@@ -455,16 +582,27 @@ public final class GameHost {
         streak = Integer.parseInt(parts[8]);
         bestStreak = Integer.parseInt(parts[9]);
 
-        Map<Integer, GameDao.MovieInfo> byId = new java.util.HashMap<>();
+        Map<Integer, GameDao.MovieInfo> movieById = new java.util.HashMap<>();
         for (GameDao.MovieInfo movie : GameDao.loadPlayableMovies(contentType)) {
-            byId.put(movie.contentId(), movie);
+            movieById.put(movie.contentId(), movie);
         }
+        Map<Integer, GameDao.MovieInfo> songById = "song".equals(contentType)
+                ? Map.of() : new java.util.HashMap<>();
+        if (!"song".equals(contentType)) {
+            for (GameDao.MovieInfo movie : GameDao.loadPlayableMovies("song")) {
+                songById.put(movie.contentId(), movie);
+            }
+        }
+        Map<Integer, GameDao.MovieInfo> byId = new java.util.HashMap<>(movieById);
+        byId.putAll(songById);
         deck = new ArrayList<>();
+        roundTypes.clear();
         if (!parts[10].isBlank()) {
             for (String id : parts[10].split(",")) {
                 GameDao.MovieInfo movie = byId.get(Integer.parseInt(id.trim()));
                 if (movie != null) {
                     deck.add(movie);
+                    roundTypes.add("song".equals(contentType) ? "song" : "movie");
                 }
             }
         }
@@ -473,7 +611,8 @@ public final class GameHost {
         }
         totalRounds = deck.size();
         results.clear();
-        choiceTitles = GameDao.loadChoiceTitles(contentType, 14);
+        choiceTitlesByType.clear();
+        choiceTitlesByType.put(contentType, GameDao.loadChoiceTitles(contentType, 14));
         prefetchedGenres.clear();
         buildGenrePools(deck);
     }
@@ -495,6 +634,10 @@ public final class GameHost {
         return "song".equals(contentType) ? "song" : "movie";
     }
 
+    public boolean isDailyChallenge() {
+        return dailyChallenge;
+    }
+
     /** Poster file of a content shown during this match, if it has one. */
     public String posterFileFor(int contentId) {
         for (GameDao.MovieInfo movie : deck) {
@@ -506,6 +649,9 @@ public final class GameHost {
     }
 
     private String lobbyKey() {
+        if (dailyChallenge) {
+            return "menu";
+        }
         return "song".equals(contentType) ? "song" : "movie";
     }
 

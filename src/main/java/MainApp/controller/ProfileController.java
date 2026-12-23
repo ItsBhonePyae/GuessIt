@@ -28,10 +28,6 @@ public class ProfileController {
     @FXML private Label avatarLetter;
     @FXML private StackPane avatarPreview;
     @FXML private VBox avatarHost;
-    @FXML private Label statusLabel;
-    @FXML private Label roleLabel;
-    @FXML private Label levelLabel;
-    @FXML private Label expLabel;
     @FXML private Label errorLabel;
     @FXML private TextField usernameField;
     @FXML private TextField emailField;
@@ -54,10 +50,6 @@ public class ProfileController {
         avatarLetter.setText(user.username().substring(0, 1).toUpperCase(Locale.ROOT));
         usernameField.setText(user.username());
         emailField.setText(user.email());
-        statusLabel.setText(value(user.status()));
-        roleLabel.setText(value(user.role()));
-        levelLabel.setText(String.valueOf(user.level()));
-        expLabel.setText(String.valueOf(user.totalExp()));
         setUpAvatars(user.id());
     }
 
@@ -145,6 +137,11 @@ public class ProfileController {
     }
 
     @FXML
+    void onChangePassword() {
+        ChangePasswordDialog.show(stage != null ? stage : Navigator.stage());
+    }
+
+    @FXML
     void onLogout() {
         boolean signedIn = Session.signedIn();
         close();
@@ -169,10 +166,6 @@ public class ProfileController {
 
     private void showError(String message) {
         errorLabel.setText(message);
-    }
-
-    private static String value(String text) {
-        return text == null || text.isBlank() ? "—" : text;
     }
 
     private void close() {

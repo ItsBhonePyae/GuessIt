@@ -10,6 +10,7 @@ import MainApp.util.ModalPositioning;
 import MainApp.util.NotificationPopover;
 import MainApp.util.Navigator;
 import MainApp.util.PageLifecycle;
+import MainApp.util.Skeleton;
 import MainApp.util.PlayerNotifications;
 import MainApp.util.Session;
 import javafx.animation.Animation;
@@ -124,6 +125,7 @@ public class SongLobbyController implements PageLifecycle {
     private final List<Animation> introAnimations = new ArrayList<>();
     private final List<Timeline> rowDrifts = new ArrayList<>();
     private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
+    private Skeleton.Shine libraryNoteShine;
 
     private boolean introPlayed;
     private boolean historyOpen;
@@ -271,6 +273,7 @@ public class SongLobbyController implements PageLifecycle {
 
     private void loadLibrary() {
         final int token = ++libraryToken;
+        showLibraryNoteSkeleton();
         if (libraryTask != null) {
             libraryTask.cancel();
         }
@@ -288,7 +291,7 @@ public class SongLobbyController implements PageLifecycle {
             libraryTask = null;
             List<Movie> songs = task.getValue() == null ? List.of() : task.getValue();
             int count = songs.size();
-            libraryNote.setText(count == 0
+            clearLibraryNoteSkeleton(count == 0
                     ? "No playable songs yet — add songs in the admin console to play."
                     : count + (count == 1 ? " playable song" : " playable songs")
                             + "  ·  5 rounds  ·  60 seconds per round");
@@ -301,13 +304,41 @@ public class SongLobbyController implements PageLifecycle {
             }
             libraryTask = null;
             statusLabel.setText("Could not reach the library — showing the lobby preview.");
-            libraryNote.setText("5 rounds  ·  60 seconds per round");
+            clearLibraryNoteSkeleton("5 rounds  ·  60 seconds per round");
         });
         Thread worker = new Thread(task, "guessit-song-lobby");
         worker.setDaemon(true);
         worker.start();
     }
 
+    private void showLibraryNoteSkeleton() {
+        if (libraryNote == null) {
+            return;
+        }
+        disposeLibraryNoteShine();
+        StackPane holder = new StackPane(Skeleton.fill());
+        holder.setMinSize(250, 14);
+        holder.setPrefSize(250, 14);
+        holder.setMaxSize(250, 14);
+        libraryNote.setText("");
+        libraryNote.setGraphic(holder);
+        libraryNoteShine = Skeleton.shine(holder);
+    }
+
+    private void clearLibraryNoteSkeleton(String text) {
+        disposeLibraryNoteShine();
+        if (libraryNote != null) {
+            libraryNote.setGraphic(null);
+            libraryNote.setText(text);
+        }
+    }
+
+    private void disposeLibraryNoteShine() {
+        if (libraryNoteShine != null) {
+            libraryNoteShine.dispose();
+            libraryNoteShine = null;
+        }
+    }
     /* ========================================================= poster wall */
 
     /** Rebuilds the drifting rows to exactly cover the current stage size. */

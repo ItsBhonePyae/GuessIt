@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.prefs.Preferences;
 
 /**
- * The four player colour themes (Calm, Energetic, Simple, Dark) and the one
- * saved in the user's preferences.
+ * The player-side colour theme (Dark) and the one saved in the user's
+ * preferences.
  *
  * <p>A theme is applied as looked-up colour variables on the scene root, so
  * every control whose CSS uses {@code -pt-*} follows it immediately.</p>
@@ -39,12 +39,6 @@ public final class PlayerTheme {
             Preferences.userNodeForPackage(PlayerTheme.class);
 
     private static final List<Option> OPTIONS = List.of(
-            // Light / Black & White
-            new Option("light", "Light", "Crisp black and white",
-                    "#FFFFFF", "#F4F4F4", "#FFFFFF", "#F2F2F2",
-                    "#111111", "#2E2E2E", "#000000", "#262626",
-                    "#111111", "#5E5E5E", "#D6D6D6", "#FFFFFF", "#111111",
-                    "#1B7A3D", "#B3261E", "#E6E6E6", "#8C8C8C"),
             // Dark / Charcoal / Violet
             new Option("dark", "Dark", "Modern, elegant, focused",
                     "#212121", "#2C2C2C", "#2C2C2C", "#353535",
@@ -69,10 +63,7 @@ public final class PlayerTheme {
 
     public static Option current() {
         String id = PREFS.get(KEY, "dark");
-        // Old three-theme installs keep their closest match.
-        if ("calm".equals(id) || "energetic".equals(id) || "simple".equals(id)) {
-            id = "light";
-        }
+        // Retired themes (Light, Calm, Energetic, Simple) fall back to Dark.
         for (Option option : OPTIONS) {
             if (option.id().equals(id)) {
                 return option;
@@ -146,7 +137,7 @@ public final class PlayerTheme {
 
     /**
      * Tags the scene root with the active palette so CSS can pick
-     * theme-specific artwork (the "Choose a game" backdrop).
+     * theme-specific artwork.
      */
     private static void markTheme(Parent root, Option option) {
         if (root == null) {
@@ -154,7 +145,7 @@ public final class PlayerTheme {
         }
         List<String> classes = root.getStyleClass();
         classes.removeAll(List.of("player-light", "player-dark"));
-        classes.add("light".equals(option.id()) ? "player-light" : "player-dark");
+        classes.add("player-dark");
     }
 
     public static void apply(Parent root) {
@@ -188,9 +179,8 @@ public final class PlayerTheme {
     public static String css(Option option) {
         return "-pt-bg: " + option.background() + ";"
                 + " -pt-bg-2: " + option.backgroundAlt() + ";"
-                + " -pt-menu-bg: " + ("light".equals(option.id()) ? "#FFFFFF" : option.background()) + ";"
-                // The light theme's top bars are black; dark keeps its surface.
-                + " -pt-topbar: " + ("light".equals(option.id()) ? "#111111" : option.surface()) + ";"
+                + " -pt-menu-bg: " + option.background() + ";"
+                + " -pt-topbar: " + option.surface() + ";"
                 + " -pt-surface: " + option.surface() + ";"
                 + " -pt-surface-2: " + option.surfaceAlt() + ";"
                 + " -pt-primary: " + option.primary() + ";"
@@ -198,8 +188,7 @@ public final class PlayerTheme {
                 + " -pt-secondary: " + option.secondary() + ";"
                 + " -pt-secondary-hover: " + option.secondaryHover() + ";"
                 + " -pt-highlight: " + option.highlight() + ";"
-                // Icon hover accent stays violet in both themes.
-                + " -pt-icon-hover: " + ("light".equals(option.id()) ? "#7C3AED" : "#A78BFA") + ";"
+                + " -pt-icon-hover: #A78BFA;"
                 + " -pt-text: " + option.text() + ";"
                 + " -pt-muted: " + option.muted() + ";"
                 + " -pt-border: " + option.border() + ";"

@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.tmdb.PosterStore;
+import MainApp.util.Skeleton;
 import MainApp.util.PageLifecycle;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -9,6 +10,7 @@ import javafx.animation.TranslateTransition;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
@@ -35,13 +37,16 @@ public class ResultController implements PageLifecycle {
     private static final double POSTER_H = 102;
 
     @FXML private StackPane rootPane;
+    @FXML private Label lblResultTitle;
     @FXML private Label lblTitleColumn;
+    @FXML private Button btnPlayAgain;
     @FXML private VBox roundsBox;
 
     private GameHost host;
     private List<GameRoundResult> results = List.of();
     private int userId;
     private final Map<String, Image> posterCache = new HashMap<>();
+    private final List<Skeleton.Shine> posterShines = new ArrayList<>();
     private final List<Animation> rowAnimations = new ArrayList<>();
     private boolean disposed;
 
@@ -55,7 +60,15 @@ public class ResultController implements PageLifecycle {
         this.userId = userId;
 
         boolean song = host != null && "song".equals(host.contentType());
-        lblTitleColumn.setText(song ? "Song" : "Movie");
+        boolean challenge = host != null && host.isDailyChallenge();
+        if (lblResultTitle != null) {
+            lblResultTitle.setText(challenge ? "Daily Challenge complete" : "Match complete");
+        }
+        lblTitleColumn.setText(challenge ? "Content" : song ? "Song" : "Movie");
+        if (btnPlayAgain != null) {
+            btnPlayAgain.setVisible(!challenge);
+            btnPlayAgain.setManaged(!challenge);
+        }
 
         roundsBox.getChildren().clear();
         stopRowAnimations();
@@ -83,6 +96,10 @@ public class ResultController implements PageLifecycle {
             roundsBox.getChildren().clear();
         }
         posterCache.clear();
+        for (Skeleton.Shine shine : posterShines) {
+            shine.dispose();
+        }
+        posterShines.clear();
         results = List.of();
         host = null;
     }
@@ -192,7 +209,8 @@ public class ResultController implements PageLifecycle {
             view.setFitHeight(POSTER_H);
             view.setPreserveRatio(true);
             view.setSmooth(true);
-            holder.getChildren().add(view);
+            posterShines.add(Skeleton.attachImage(holder, view, image));
+            holder.getStyleClass().add("result-poster-loading");
         } else {
             Label fallback = new Label(initials(title));
             fallback.getStyleClass().add("result-poster-letter");

@@ -1,17 +1,5 @@
 .page.menu-page {
     -fx-background-color: -pt-menu-bg;
-    /* Splatter artwork behind the drifting poster rows, one per theme. */
-    -fx-background-size: cover;
-    -fx-background-position: center center;
-    -fx-background-repeat: no-repeat;
-}
-
-.player-light .menu-page {
-    -fx-background-image: url("../../assets/Card%20Menu%20background/White%20theme.jpeg");
-}
-
-.player-dark .menu-page {
-    -fx-background-image: url("../../assets/Card%20Menu%20background/Back%20theme.jpeg");
 }
 
 .header-bar {

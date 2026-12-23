@@ -2,6 +2,7 @@ package MainApp.controller;
 
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
+import MainApp.util.Anim;
 import MainApp.util.EmailOtpService;
 import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
@@ -27,6 +28,7 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 import java.io.IOException;
@@ -108,7 +110,11 @@ public class EmailVerificationController {
             pane.setMaxSize(MODAL_WIDTH, MODAL_HEIGHT);
             controller.dialog = dialog;
             controller.begin(user, purpose, recipientEmail, activateEmailOnVerify);
-            dialog.setOnHidden(event -> controller.stopTimer());
+            javafx.scene.Node slideTarget = ModalPositioning.slideTarget(content);
+            dialog.setOnHidden(event -> {
+                controller.stopTimer();
+                Anim.cancelSlideIn(slideTarget);
+            });
             dialog.setOnShown(event -> {
                 Window window = pane.getScene().getWindow();
                 if (window instanceof Stage stage) {
@@ -118,6 +124,7 @@ public class EmailVerificationController {
                     ModalPositioning.blurOwnerUntilHidden(stage, owner);
                     ModalPositioning.centerOnOwner(stage, owner);
                 }
+                Anim.slideIn(slideTarget, 26);
             });
             return dialog.showAndWait().orElse(false);
         } catch (IOException e) {

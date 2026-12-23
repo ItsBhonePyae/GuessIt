@@ -4,9 +4,12 @@ import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
+import MainApp.util.MediaMetadataUtil;
 import MainApp.util.Navigator;
 import MainApp.util.Session;
+import MainApp.util.TrailerBackground;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -24,6 +27,13 @@ public class GuessItApp extends Application {
         stage.setResizable(true);
         stage.setMinWidth(960);
         stage.setMinHeight(720);
+        stage.setOnCloseRequest(event -> {
+            // Stop VLC / background threads ourselves, then make sure the
+            // JVM really ends instead of lingering after the window closes.
+            shutdownResources();
+            Platform.exit();
+            System.exit(0);
+        });
 
         User remembered = null;
         String rememberError = null;
@@ -58,6 +68,16 @@ public class GuessItApp extends Application {
         if (rememberError != null) {
             AuthDialogs.showError("Remember me", rememberError);
         }
+    }
+
+    @Override
+    public void stop() {
+        shutdownResources();
+    }
+
+    private static void shutdownResources() {
+        TrailerBackground.shutdown();
+        MediaMetadataUtil.shutdown();
     }
 
     public static void main(String[] args) {
