@@ -19,23 +19,16 @@
         <Insets bottom="22.0" left="28.0" right="28.0" top="22.0" />
     </padding>
     <children>
-        <HBox alignment="CENTER_LEFT">
-            <children>
-                <VBox spacing="2.0">
-                    <children>
-                        <Label styleClass="page-heading" text="Activity Logs" />
-                        <Label styleClass="page-subtitle" text="Login activity and admin actions" />
-                    </children>
-                </VBox>
-                <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="exportButton" onAction="#exportCsv" styleClass="logs-export"
-                        text="Export CSV" />
-            </children>
-        </HBox>
-
         <VBox spacing="16.0" styleClass="logs-panel" VBox.vgrow="ALWAYS">
             <children>
-                <Label styleClass="page-title" text="Audit trail" />
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <Label styleClass="page-title" text="Audit trail" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="exportButton" onAction="#exportCsv" styleClass="logs-export"
+                                text="Export CSV" />
+                    </children>
+                </HBox>
 
                 <HBox alignment="CENTER_LEFT" spacing="10.0">
                     <children>

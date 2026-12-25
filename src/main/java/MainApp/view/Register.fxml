@@ -173,15 +173,9 @@
                                                 <Button fx:id="confirmEye" focusTraversable="false" mnemonicParsing="false" styleClass="eye-button" />
                                             </children>
                                             <VBox.margin>
-                                                <Insets bottom="6.0" top="7.0" />
+                                                <Insets bottom="28.0" top="7.0" />
                                             </VBox.margin>
                                         </HBox>
-
-                                        <Label fx:id="statusLabel" minHeight="18.0" styleClass="status" text=" ">
-                                            <VBox.margin>
-                                                <Insets bottom="8.0" />
-                                            </VBox.margin>
-                                        </Label>
 
                                         <Button fx:id="createButton" maxWidth="Infinity" mnemonicParsing="false" onAction="#handleRegister" styleClass="auth-btn" text="CREATE TICKET">
                                             <graphic>

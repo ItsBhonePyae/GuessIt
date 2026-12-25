@@ -3,11 +3,13 @@ package MainApp.controller;
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.Anim;
+import MainApp.util.AppFonts;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordPolicy;
 import MainApp.util.PasswordVisibility;
+import MainApp.util.Toast;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -37,14 +39,18 @@ public class RegisterController {
     @FXML private PasswordField confirmField;
     @FXML private TextField confirmVisibleField;
     @FXML private Button confirmEye;
-    @FXML private Label statusLabel;
     @FXML private Button createButton;
     @FXML private ImageView brandLogo;
 
     public void initialize() {
+        AppFonts.load();
         Branding.install(brandLogo);
         PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
         PasswordVisibility.install(confirmField, confirmVisibleField, confirmEye, 16);
+        focusRing(usernameWrap, usernameField);
+        focusRing(emailWrap, emailField);
+        focusRing(passwordWrap, passwordField, passwordVisibleField);
+        focusRing(confirmWrap, confirmField, confirmVisibleField);
     }
 
     @FXML
@@ -108,7 +114,22 @@ public class RegisterController {
     }
 
     private void fail(HBox field, String message) {
-        statusLabel.setText(message);
+        Toast.error(field, message);
         Anim.pulse(field);
+    }
+
+    private static void focusRing(HBox wrap, javafx.scene.Node... fields) {
+        for (javafx.scene.Node field : fields) {
+            field.focusedProperty().addListener((obs, was, focused) -> {
+                boolean any = false;
+                for (javafx.scene.Node candidate : fields) {
+                    any |= candidate.isFocused();
+                }
+                wrap.getStyleClass().remove("field-focused");
+                if (any) {
+                    wrap.getStyleClass().add("field-focused");
+                }
+            });
+        }
     }
 }

@@ -401,6 +401,29 @@
 }
 .user-card-restore:hover .ikonli-font-icon { -fx-icon-color: -on-accent; }
 
+.user-card-clear {
+    -fx-background-color: -danger-soft;
+    -fx-background-radius: 8;
+    -fx-border-color: -danger-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: -danger;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 9;
+    -fx-graphic-text-gap: 4;
+    -fx-cursor: hand;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.user-card-clear .ikonli-font-icon { -fx-icon-color: -danger; }
+.user-card-clear:hover {
+    -fx-background-color: -danger;
+    -fx-border-color: -danger;
+    -fx-text-fill: -on-accent;
+}
+.user-card-clear:hover .ikonli-font-icon { -fx-icon-color: -on-accent; }
+
 .user-card-close {
     -fx-background-color: transparent;
     -fx-background-insets: 0;

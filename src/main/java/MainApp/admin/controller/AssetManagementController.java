@@ -26,7 +26,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -69,6 +69,8 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
     private static final double MIN_POSTER_WIDTH = 112;
     private static final double MAX_POSTER_WIDTH = 190;
     private static final double GRID_GAP = 14;
+    /** Left + right padding of the card grid inside the scroll pane. */
+    private static final double GRID_PADDING_H = 8;
 
     /** Fixed card slots so loading never changes a card's width or height. */
     private static final double CARD_H_EXTRA = 18; // left/right padding 16 + borders 2
@@ -84,7 +86,7 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
 
     @FXML private TextField searchField;
     @FXML private ScrollPane cardScroll;
-    @FXML private FlowPane cardGrid;
+    @FXML private GridPane cardGrid;
     @FXML private Label emptyLabel;
     @FXML private Label statusLabel;
     @FXML private Label pageLabel;
@@ -694,19 +696,20 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
      * readable on small and huge windows.
      */
     private double measurePosterWidth() {
-        double available = cardScroll.getViewportBounds() != null
+        double viewport = cardScroll.getViewportBounds() != null
                 && cardScroll.getViewportBounds().getWidth() > 0
                 ? cardScroll.getViewportBounds().getWidth()
                 : cardScroll.getWidth();
-        if (available <= 0) {
-            available = 1000;
+        if (viewport <= 0) {
+            viewport = 1000;
         }
         double minCard = MIN_POSTER_WIDTH + CARD_H_EXTRA;
+        double available = Math.max(minCard, viewport - GRID_PADDING_H);
         columns = Math.max(1, Math.min(MAX_COLUMNS,
                 (int) Math.floor((available + GRID_GAP) / (minCard + GRID_GAP))));
-        double column = (available - GRID_GAP * (columns - 1) - 10) / columns;
-        return Math.max(MIN_POSTER_WIDTH,
-                Math.min(MAX_POSTER_WIDTH, Math.floor(column) - 20));
+        double column = (available - GRID_GAP * (columns - 1)) / columns;
+        double poster = Math.floor(column) - CARD_H_EXTRA;
+        return Math.max(MIN_POSTER_WIDTH, Math.min(MAX_POSTER_WIDTH, poster));
     }
 
     private void renderPage(boolean animate) {
@@ -728,7 +731,7 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
         List<AssetRow> pageAssets = filteredAssets.subList(from, to);
 
         for (int i = 0; i < pageAssets.size(); i++) {
-            cardGrid.getChildren().add(assetCard(pageAssets.get(i)));
+            addGridCard(assetCard(pageAssets.get(i)), i);
         }
         emptyLabel.setVisible(pageAssets.isEmpty());
         if (animate) {
@@ -760,7 +763,7 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
         stopCardAnimations();
         cardGrid.getChildren().clear();
         for (int i = 0; i < pageSize(); i++) {
-            cardGrid.getChildren().add(skeletonCard());
+            addGridCard(skeletonCard(), i);
         }
         emptyLabel.setVisible(false);
         pageLabel.setText("1 / 1");
@@ -853,6 +856,12 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
         card.getChildren().addAll(poster, titleBars, metaWrap, badgeRow, spacer,
                 actionRow);
         return card;
+    }
+
+    /** Places a card in the fixed column grid so partial rows stay aligned. */
+    private void addGridCard(javafx.scene.Node card, int index) {
+        int cols = Math.max(1, columns);
+        cardGrid.add(card, index % cols, index / cols);
     }
 
     private void fixCardSize(VBox card) {
@@ -1017,11 +1026,15 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
             Button restore = new Button("Restore");
             restore.getStyleClass().addAll("asset-card-action", "asset-card-action-primary");
             restore.setOnAction(event -> restoreAsset(asset));
-            row.getChildren().add(restore);
+            Button clear = new Button("Clear");
+            clear.getStyleClass().addAll("asset-card-action", "asset-card-action-danger");
+            clear.setOnAction(event -> confirmClearAsset(asset));
+            row.getChildren().addAll(restore, clear);
             return row;
         }
 
         boolean active = asset.active();
+        boolean easterEgg = AssetTypes.EASTER_EGG.equals(AssetTypes.normalize(asset.type()));
         Button edit = new Button("Edit");
         edit.getStyleClass().addAll("asset-card-action", "asset-card-action-neutral");
         edit.setOnAction(event -> editAsset(asset));
@@ -1031,7 +1044,9 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
                 active ? "asset-card-action-danger" : "asset-card-action-primary");
         toggle.setOnAction(event -> change(asset, () ->
                 AssetAdminDao.setActive(asset.id(), !active, AdminSession.id(), asset.title()),
-                (active ? "Disabled '" : "Enabled '") + asset.title() + "'"));
+                (active ? "Disabled '" : "Enabled '") + asset.title() + "'"
+                        + (!active && easterEgg
+                        ? " · any previous Easter Egg was disabled" : "")));
         row.getChildren().addAll(edit, toggle);
         return row;
     }
@@ -1075,6 +1090,19 @@ public class AssetManagementController implements javafx.fxml.Initializable, Adm
                         change(asset, () -> AssetAdminDao.delete(asset.id(),
                                 AdminSession.id(), asset.title()),
                                 "Removed '" + asset.title() + "'");
+                    }
+                });
+    }
+
+    private void confirmClearAsset(AssetRow asset) {
+        AdminModalHost.showConfirmation("Clear asset",
+                "Clear '" + asset.title() + "' from the admin console? Its database row stays,"
+                        + " but it will no longer appear in this console or in the system.",
+                confirmed -> {
+                    if (confirmed) {
+                        change(asset, () -> AssetAdminDao.clear(asset.id(),
+                                AdminSession.id(), asset.title()),
+                                "Cleared '" + asset.title() + "' from the admin view");
                     }
                 });
     }

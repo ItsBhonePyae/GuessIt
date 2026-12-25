@@ -25,9 +25,11 @@ public final class DashboardDao {
     public static DashboardStats stats() throws SQLException {
         String sql = """
                 SELECT
-                  (SELECT COUNT(*) FROM user_tbl),
-                  (SELECT COUNT(*) FROM user_tbl WHERE user_status = 'active'),
-                  (SELECT COUNT(*) FROM user_tbl WHERE role_id = 2),
+                  (SELECT COUNT(*) FROM user_tbl WHERE cleared_at IS NULL),
+                  (SELECT COUNT(*) FROM user_tbl
+                    WHERE user_status = 'active' AND cleared_at IS NULL),
+                  (SELECT COUNT(*) FROM user_tbl
+                    WHERE role_id = 2 AND cleared_at IS NULL),
                   (SELECT COUNT(*) FROM content c
                     WHERE c.deleted_at IS NULL),
                   (SELECT COUNT(*) FROM content c
@@ -44,6 +46,7 @@ public final class DashboardDao {
                 """;
         try (Connection c = DBUtil.getConnection()) {
             AssetAdminDao.ensureDeletedAt(c);
+            UserDao.ensureClearedAt(c);
             try (PreparedStatement ps = c.prepareStatement(sql);
                  ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -66,23 +69,26 @@ public final class DashboardDao {
                        u.last_login_at, u.created_at, u.updated_at, a.avatar_file
                   FROM user_tbl u JOIN role r ON r.role_id = u.role_id
                   LEFT JOIN avatar a ON a.avatar_id = u.avatar_id
+                 WHERE u.cleared_at IS NULL
                  ORDER BY u.created_at DESC, u.user_id DESC
                  LIMIT ?
                 """;
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, limit);
-            List<UserRow> rows = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new UserRow(
-                            rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                            rs.getString(5), LogDao.text(rs.getTimestamp(6)),
-                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
-                            rs.getString(9)));
+        try (Connection c = DBUtil.getConnection()) {
+            UserDao.ensureClearedAt(c);
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setInt(1, limit);
+                List<UserRow> rows = new ArrayList<>();
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        rows.add(new UserRow(
+                                rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                                rs.getString(5), LogDao.text(rs.getTimestamp(6)),
+                                LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
+                                rs.getString(9)));
+                    }
                 }
+                return rows;
             }
-            return rows;
         }
     }
 

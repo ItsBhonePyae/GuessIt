@@ -47,12 +47,12 @@ public final class PlayerTheme {
                     "#7ED957", "#F08080", "#424242", "#777777")
     );
 
-    /** The sign-in page keeps a fixed cinematic palette, independent of the player themes. */
-    private static final Option LOGIN = new Option("login", "Login", "Cinema dark",
-            "#212121", "#2C2C2C", "#2C2C2C", "#353535",
-            "#E8E2D6", "#F4F1EA", "#9E968C", "#B0A89E",
-            "#F3EFE8", "#A9A29A", "#4A4A4A", "#1A1409", "#D9B9A8",
-            "#67D5C2", "#F08080", "#424242", "#777777");
+    /** The sign-in page keeps a fixed cinema-pass palette, independent of the player themes. */
+    private static final Option LOGIN = new Option("login", "Cinema Pass", "Cinema dark",
+            "#212121", "#2A2A2A", "#131313", "#202020",
+            "#4CE346", "#32CD32", "#D2BBFF", "#BFA0FF",
+            "#E5E2E1", "#CCC3D8", "#4A4455", "#003A03", "#FFB784",
+            "#4CE346", "#FFB4AB", "#353535", "#958DA1");
 
     private PlayerTheme() {
     }
@@ -115,6 +115,12 @@ public final class PlayerTheme {
     /** Fixed palette for the sign-in page; it never follows the theme choice. */
     public static void applyLogin(Scene scene) {
         applyOption(scene, LOGIN);
+    }
+
+    /** Pins a cached auth subtree to the fixed login palette while it moves
+     *  over another page (so its colours do not flip to the player theme). */
+    public static void applyLogin(Parent root) {
+        applyOption(root, LOGIN);
     }
 
     /** Modal content loaded without a scene yet. */

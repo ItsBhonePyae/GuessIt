@@ -542,3 +542,20 @@
     -fx-background-color: -accent;
     -fx-text-fill: -on-accent;
 }
+/* ---------- Saving overlay (spinning flower + Saving...) ---------- */
+.save-overlay {
+    -fx-background-color: rgba(18, 18, 18, 0.62);
+    -fx-background-radius: 10;
+}
+.save-loader {
+    -fx-background-color: transparent;
+    -fx-padding: 16;
+}
+.save-loader-logo {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.40), 8, 0.2, 0, 2);
+}
+.save-loader-label {
+    -fx-text-fill: -ink;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}

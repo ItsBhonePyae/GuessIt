@@ -1,13 +1,19 @@
 package MainApp.controller;
 
 import MainApp.model.PlayerNotification;
+import MainApp.util.Icons;
 import MainApp.util.PlayerNotifications;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.feather.Feather;
 
 import java.net.URL;
 import java.util.List;
@@ -77,19 +83,44 @@ public class PlayerNotificationsPopupController implements Initializable {
         }
     }
 
-    private static VBox buildCard(PlayerNotification item) {
+    private VBox buildCard(PlayerNotification item) {
         Label title = new Label(item.title());
         title.getStyleClass().add("notification-item-title");
         title.setWrapText(true);
+        title.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(title, Priority.ALWAYS);
+
+        Button delete = new Button();
+        delete.getStyleClass().add("notification-item-delete");
+        delete.setGraphic(Icons.of(Feather.X, 13));
+        delete.setFocusTraversable(false);
+        delete.setAccessibleText("Delete notification");
+        delete.setOnAction(event -> deleteOne(item));
+
+        HBox header = new HBox(6, title, delete);
+        header.setAlignment(Pos.TOP_LEFT);
+
         Label message = new Label(item.message());
         message.getStyleClass().add("notification-item-message");
         message.setWrapText(true);
         Label createdAt = new Label(item.createdAt());
         createdAt.getStyleClass().add("notification-item-time");
-        VBox card = new VBox(5, title, message, createdAt);
+        VBox card = new VBox(5, header, message, createdAt);
         card.getStyleClass().add("notification-item");
         card.setMaxWidth(Double.MAX_VALUE);
         return card;
+    }
+
+    private void deleteOne(PlayerNotification item) {
+        try {
+            PlayerNotifications.dismiss(item);
+            refresh();
+            if (onChanged != null) {
+                onChanged.run();
+            }
+        } catch (Exception e) {
+            statusLabel.setText("Could not update notifications: " + e.getMessage());
+        }
     }
 
     @FXML

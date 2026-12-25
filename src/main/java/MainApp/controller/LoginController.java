@@ -3,6 +3,7 @@ package MainApp.controller;
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
 import MainApp.util.Anim;
+import MainApp.util.AppFonts;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
 import MainApp.util.FallingStars;
@@ -10,6 +11,7 @@ import MainApp.util.GoogleAuthService;
 import MainApp.util.Navigator;
 import MainApp.util.PasswordVisibility;
 import MainApp.util.Session;
+import MainApp.util.Toast;
 import MainApp.util.TrailerBackground;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -35,7 +37,6 @@ public class LoginController {
     @FXML private PasswordField passwordField;
     @FXML private TextField passwordVisibleField;
     @FXML private Button passwordEye;
-    @FXML private Label statusLabel;
     @FXML private CheckBox rememberBox;
     @FXML private Button loginButton;
     @FXML private Button googleButton;
@@ -43,8 +44,11 @@ public class LoginController {
     @FXML private ImageView brandLogo;
 
     public void initialize() {
+        AppFonts.load();
         Branding.install(brandLogo);
         PasswordVisibility.install(passwordField, passwordVisibleField, passwordEye, 16);
+        focusRing(identifierWrap, identifierField);
+        focusRing(passwordWrap, passwordField, passwordVisibleField);
         // Shared trailer backdrop: keeps running when the landing page takes over.
         TrailerBackground.attach(posterStage);
         // Golden stars fall behind the ticket card, above the dark scrim.
@@ -59,25 +63,25 @@ public class LoginController {
                 ? "" : identifierField.getText().trim();
         String password = passwordField.getText() == null ? "" : passwordField.getText();
         if (identifier.isBlank()) {
-            statusLabel.setText("Enter your e-mail or username.");
+            showError("Enter your e-mail or username.");
             Anim.pulse(identifierWrap);
             return;
         }
         if (password.isEmpty()) {
-            statusLabel.setText("Enter your password.");
+            showError("Enter your password.");
             Anim.pulse(passwordWrap);
             return;
         }
         try {
             User user = AuthDao.login(identifier, password);
             if (user == null) {
-                statusLabel.setText("Wrong e-mail or password.");
+                showError("Wrong e-mail or password.");
                 Anim.pulse(passwordWrap);
                 return;
             }
             finishAuthentication(user, rememberBox.isSelected());
         } catch (Exception e) {
-            statusLabel.setText(e.getMessage() == null
+            showError(e.getMessage() == null
                     ? "Could not sign in. Please try again." : e.getMessage());
         }
     }
@@ -86,7 +90,7 @@ public class LoginController {
     void googleSignIn(ActionEvent event) {
         googleButton.setDisable(true);
         loginButton.setDisable(true);
-        statusLabel.setText("Opening Google sign-in in your browser…");
+        Toast.info(googleButton, "Opening Google sign-in in your browser…");
         Task<User> signIn = new Task<>() {
             @Override
             protected User call() throws Exception {
@@ -105,7 +109,7 @@ public class LoginController {
             googleButton.setDisable(false);
             loginButton.setDisable(false);
             Throwable cause = signIn.getException();
-            statusLabel.setText(cause == null || cause.getMessage() == null
+            showError(cause == null || cause.getMessage() == null
                     ? "Google sign-in could not be completed." : cause.getMessage());
         });
         Thread worker = new Thread(signIn, "guessit-google-sign-in");
@@ -119,7 +123,7 @@ public class LoginController {
             if ("pending".equals(user.status())) {
                 if (!EmailVerificationController.show(
                         user, "email_verify", user.email(), false)) {
-                    statusLabel.setText("Verify your email to activate this account.");
+                    showError("Verify your email to activate this account.");
                     return;
                 }
                 AuthDao.verifyEmail(user.id());
@@ -127,12 +131,12 @@ public class LoginController {
                         user.role(), user.level(), user.totalExp(), user.twoFactorEnabled());
             }
             if (!"active".equals(user.status())) {
-                statusLabel.setText("This account is not active.");
+                showError("This account is not active.");
                 return;
             }
             if (user.twoFactorEnabled()
                     && !EmailVerificationController.show(user, "two_factor")) {
-                statusLabel.setText("Two-step verification is required to sign in.");
+                showError("Two-step verification is required to sign in.");
                 return;
             }
 
@@ -148,14 +152,13 @@ public class LoginController {
                 AuthDao.revokeRememberToken();
             }
             Session.signIn(user);
-            statusLabel.setText("Welcome, " + user.username() + "!");
             if (!Session.isAdmin() && GameHost.offerResume(user.id())) {
                 return;
             }
             Navigator.clear("menu");
             Navigator.go(Session.isAdmin() ? "admin" : "menu");
         } catch (Exception e) {
-            statusLabel.setText(e.getMessage() == null
+            showError(e.getMessage() == null
                     ? "Could not complete sign-in. Please try again." : e.getMessage());
         }
     }
@@ -184,7 +187,7 @@ public class LoginController {
                 return;
             }
             if (PasswordResetDialog.show(account)) {
-                statusLabel.setText("Password updated. You can sign in now.");
+                Toast.success(identifierField, "Password updated. You can sign in now.");
             }
         } catch (Exception e) {
             AuthDialogs.showError("Reset password", e.getMessage() == null
@@ -197,6 +200,25 @@ public class LoginController {
         Session.asGuest();
         Navigator.clear("menu");
         Navigator.go("menu");
+    }
+
+    private void showError(String message) {
+        Toast.error(identifierField, message);
+    }
+
+    private static void focusRing(HBox wrap, javafx.scene.Node... fields) {
+        for (javafx.scene.Node field : fields) {
+            field.focusedProperty().addListener((obs, was, focused) -> {
+                boolean any = false;
+                for (javafx.scene.Node candidate : fields) {
+                    any |= candidate.isFocused();
+                }
+                wrap.getStyleClass().remove("field-focused");
+                if (any) {
+                    wrap.getStyleClass().add("field-focused");
+                }
+            });
+        }
     }
 
 }

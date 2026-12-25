@@ -23,6 +23,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
@@ -61,6 +62,10 @@ public class AdminShellController implements Initializable, PageLifecycle {
     private static final double SIDEBAR_EXPANDED = 232;
     private static final double SIDEBAR_COLLAPSED = 65;
     private static final Duration SIDEBAR_SLIDE = Duration.millis(200);
+    /** Fast ease-out slide for the active sidebar highlight pill. */
+    private static final Duration NAV_HIGHLIGHT_SLIDE = Duration.millis(210);
+    private static final Interpolator NAV_HIGHLIGHT_EASE =
+            Interpolator.SPLINE(0.22, 1, 0.36, 1);
 
     /** Glyph shown next to each sidebar entry. */
     private static final Map<String, Feather> NAV_ICONS = Map.of(
@@ -79,6 +84,7 @@ public class AdminShellController implements Initializable, PageLifecycle {
     @FXML private Button settingsButton;
     @FXML private Button accountButton;
 
+    @FXML private Region navHighlight;
     @FXML private VBox sidebar;
     @FXML private VBox brandBox;
     @FXML private ImageView brandLogo;
@@ -100,6 +106,8 @@ public class AdminShellController implements Initializable, PageLifecycle {
     private final Map<String, Button> navButtons = new LinkedHashMap<>();
     private Timeline sidebarAnimation;
     private boolean sidebarCollapsed;
+    private Button activeNavButton;
+    private Timeline navHighlightAnimation;
 
     private String currentPage = "dashboard";
     private final Map<String, Parent> pageCache = new HashMap<>();
@@ -198,6 +206,11 @@ public class AdminShellController implements Initializable, PageLifecycle {
             pageTransition.stop();
             pageTransition = null;
         }
+        if (navHighlightAnimation != null) {
+            navHighlightAnimation.stop();
+            navHighlightAnimation = null;
+            snapNavHighlight(activeNavButton);
+        }
         hidePopover(notificationPopover);
         hidePopover(accountPopover);
     }
@@ -247,6 +260,7 @@ public class AdminShellController implements Initializable, PageLifecycle {
         navButtons.put("logs", navLogs);
         navButtons.forEach((page, button) -> registerNavEntry(button));
         registerNavEntry(logoutButton);
+        installNavHighlightTracking();
         applyShellIcons();
         updateNotificationDot();
 
@@ -477,6 +491,89 @@ public class AdminShellController implements Initializable, PageLifecycle {
                 button.getStyleClass().add("nav-button-active");
             }
         });
+        Button next = navButtons.get(page);
+        Button previous = activeNavButton;
+        activeNavButton = next;
+        if (next == previous) {
+            if (navHighlightAnimation == null) {
+                snapNavHighlight(next);
+            }
+        } else {
+            moveNavHighlight(previous, next, true);
+        }
+    }
+
+    /** Keeps the sliding highlight aligned when the sidebar re-lays out. */
+    private void installNavHighlightTracking() {
+        for (Button button : navButtons.values()) {
+            if (button == null) {
+                continue;
+            }
+            button.boundsInParentProperty().addListener((observable, before, after) -> {
+                if (button == activeNavButton && navHighlightAnimation == null) {
+                    snapNavHighlight(button);
+                }
+            });
+        }
+    }
+
+    private void snapNavHighlight(Button button) {
+        if (navHighlight == null || button == null) {
+            return;
+        }
+        Bounds bounds = button.getBoundsInParent();
+        if (bounds.getWidth() <= 0 || bounds.getHeight() <= 0) {
+            return;
+        }
+        navHighlight.resize(bounds.getWidth(), bounds.getHeight());
+        navHighlight.setLayoutX(bounds.getMinX());
+        navHighlight.setLayoutY(bounds.getMinY());
+    }
+
+    private void moveNavHighlight(Button previous, Button next, boolean animate) {
+        if (navHighlight == null) {
+            return;
+        }
+        if (navHighlightAnimation != null) {
+            navHighlightAnimation.stop();
+            navHighlightAnimation = null;
+        }
+        if (next == null) {
+            return;
+        }
+        Bounds target = next.getBoundsInParent();
+        if (target.getWidth() <= 0 || target.getHeight() <= 0) {
+            // First layout pass has not run yet: the bounds listener snaps it.
+            javafx.application.Platform.runLater(() -> {
+                if (activeNavButton == next && navHighlightAnimation == null) {
+                    snapNavHighlight(next);
+                }
+            });
+            return;
+        }
+        double fromY = navHighlight.getLayoutY();
+        if (!animate || previous == null || navHighlight.getHeight() <= 0
+                || Math.abs(fromY - target.getMinY()) < 0.5) {
+            snapNavHighlight(next);
+            return;
+        }
+        navHighlight.resize(target.getWidth(), target.getHeight());
+        navHighlight.setLayoutX(target.getMinX());
+        navHighlight.setLayoutY(fromY);
+        Timeline slide = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(navHighlight.layoutYProperty(), fromY)),
+                new KeyFrame(NAV_HIGHLIGHT_SLIDE,
+                        new KeyValue(navHighlight.layoutYProperty(), target.getMinY(),
+                                NAV_HIGHLIGHT_EASE)));
+        slide.setOnFinished(event -> {
+            if (navHighlightAnimation == slide) {
+                navHighlightAnimation = null;
+                snapNavHighlight(next);
+            }
+        });
+        navHighlightAnimation = slide;
+        slide.play();
     }
 
     @FXML void goDashboard() { navigate("dashboard"); }    @FXML void goUsers() { navigate("users"); }

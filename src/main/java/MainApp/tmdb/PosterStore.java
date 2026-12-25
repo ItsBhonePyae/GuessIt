@@ -37,6 +37,12 @@ public final class PosterStore {
             "src/main/resources/assets/TMDB movie posters");
     private static final Path BUILD = projectRoot().resolve(
             "target/classes/assets/TMDB movie posters");
+    private static final int UPLOAD_MAX_WIDTH = 600;
+    private static final int UPLOAD_MAX_HEIGHT = 900;
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(15))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
     private static final int CACHE_LIMIT = 160;
     private static final Map<String, Image> CACHE = Collections.synchronizedMap(
             new LinkedHashMap<>(96, 0.75f, true) {
@@ -150,6 +156,79 @@ public final class PosterStore {
         return SONG_DIR + name;
     }
 
+    /**
+     * Downloads a celebrity's Wikidata/Wikimedia poster (once) into the same
+     * {@code celebrities/} folder used by manually uploaded posters.
+     */
+    public static String downloadCelebrity(String imageUrl, String title, String wikidataId)
+            throws IOException {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return null;
+        }
+        String name = celebrityFileName(title, wikidataId, imageUrl);
+        String reused = reuseCelebrityFile(name);
+        if (reused != null) {
+            return reused;
+        }
+        return writeCelebrityFile(name, fetch(imageUrl));
+    }
+
+    /**
+     * Saves already-fetched celebrity poster bytes (usually the thumbnail the
+     * dialog preview loaded) without hitting Wikimedia Commons a second time.
+     */
+    public static String saveCelebrityBytes(byte[] bytes, String imageUrl, String title,
+                                             String wikidataId) throws IOException {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return null;
+        }
+        String name = celebrityFileName(title, wikidataId, imageUrl);
+        String reused = reuseCelebrityFile(name);
+        if (reused != null) {
+            return reused;
+        }
+        if (bytes == null || bytes.length == 0) {
+            throw new IOException("Poster download failed.");
+        }
+        return writeCelebrityFile(name, bytes);
+    }
+
+    private static String reuseCelebrityFile(String name) throws IOException {
+        Path build = BUILD.resolve("celebrities").resolve(name);
+        if (Files.isReadable(build)) {
+            return CELEBRITY_DIR + name;
+        }
+        Path source = SOURCE.resolve("celebrities").resolve(name);
+        if (Files.isReadable(source)) {
+            copy(source, build);
+            return CELEBRITY_DIR + name;
+        }
+        return null;
+    }
+
+    private static String writeCelebrityFile(String name, byte[] bytes) throws IOException {
+        Path source = SOURCE.resolve("celebrities").resolve(name);
+        Path build = BUILD.resolve("celebrities").resolve(name);
+        Files.createDirectories(source.getParent());
+        Files.write(source, bytes);
+        copy(source, build);
+        CACHE.remove(CELEBRITY_DIR + name);
+        return CELEBRITY_DIR + name;
+    }
+
+    /** "Tom Hanks" -> "tom-hanks-Q2263.jpg" */
+    static String celebrityFileName(String title, String wikidataId, String imageUrl) {
+        String slug = slug(title);
+        if (slug.isBlank()) {
+            slug = "celebrity";
+        }
+        String id = wikidataId == null ? "" : wikidataId.replaceAll("[^A-Za-z0-9_-]", "");
+        if (id.isBlank()) {
+            id = Integer.toHexString(String.valueOf(imageUrl).hashCode());
+        }
+        return slug + "-" + id + "." + imageExtension(imageUrl);
+    }
+
     /** Copies a manually chosen celebrity poster into the project's poster folder as PNG. */
     public static String saveUpload(File source, String title) throws IOException {
         return saveUpload(source, title, "celebrity");
@@ -169,6 +248,10 @@ public final class PosterStore {
         if (image == null) {
             throw new IOException("That file is not a supported image.");
         }
+        // Posters are only shown in the small admin cards / profile artwork.
+        // Shrinking a huge camera image before PNG encoding keeps saving fast
+        // and avoids holding a full-resolution bitmap plus its PNG buffer.
+        image = fitPosterSize(image);
         String type = contentType == null ? "" : contentType.trim().toLowerCase(Locale.ROOT);
         String relativeFolder;
         String resourcePrefix;
@@ -342,18 +425,44 @@ public final class PosterStore {
         return "jpg";
     }
 
+    private static BufferedImage fitPosterSize(BufferedImage image) {
+        int width = image.getWidth();
+        int height = image.getHeight();
+        if (width <= 0 || height <= 0) {
+            return image;
+        }
+        double scale = Math.min(1.0, Math.min(
+                UPLOAD_MAX_WIDTH / (double) width,
+                UPLOAD_MAX_HEIGHT / (double) height));
+        if (scale >= 1.0) {
+            return image;
+        }
+        int targetWidth = Math.max(1, (int) Math.round(width * scale));
+        int targetHeight = Math.max(1, (int) Math.round(height * scale));
+        int type = image.getColorModel().hasAlpha()
+                ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+        BufferedImage scaled = new BufferedImage(targetWidth, targetHeight, type);
+        java.awt.Graphics2D g = scaled.createGraphics();
+        try {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING,
+                    java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(image, 0, 0, targetWidth, targetHeight, null);
+        } finally {
+            g.dispose();
+        }
+        return scaled;
+    }
+
     private static byte[] fetch(String imageUrl) throws IOException {
         try {
-            HttpClient client = HttpClient.newBuilder()
-                    .connectTimeout(Duration.ofSeconds(15))
-                    .followRedirects(HttpClient.Redirect.NORMAL)
-                    .build();
             HttpRequest request = HttpRequest.newBuilder(URI.create(imageUrl))
                     .timeout(Duration.ofSeconds(30))
                     .header("User-Agent", "GuessIt/1.0")
                     .GET()
                     .build();
-            HttpResponse<byte[]> response = client.send(request,
+            HttpResponse<byte[]> response = HTTP.send(request,
                     HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() != 200) {
                 throw new IOException("Artwork download failed (HTTP "

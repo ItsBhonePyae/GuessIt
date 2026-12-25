@@ -19,24 +19,16 @@
         <Insets bottom="22.0" left="28.0" right="28.0" top="22.0" />
     </padding>
     <children>
-        <HBox alignment="CENTER_LEFT">
-            <children>
-                <VBox spacing="2.0">
-                    <children>
-                        <Label styleClass="page-heading" text="Report Management" />
-                        <Label styleClass="page-subtitle"
-                               text="Review player-submitted problem reports" />
-                    </children>
-                </VBox>
-                <Region HBox.hgrow="ALWAYS" />
-                <Button fx:id="reloadButton" onAction="#reload" styleClass="filter-button"
-                        text="Refresh" />
-            </children>
-        </HBox>
-
         <VBox spacing="18.0" styleClass="dashboard-panel" VBox.vgrow="ALWAYS">
             <children>
-                <Label styleClass="page-title" text="User Reports" />
+                <HBox alignment="CENTER_LEFT" spacing="12.0">
+                    <children>
+                        <Label styleClass="page-title" text="User Reports" />
+                        <Region HBox.hgrow="ALWAYS" />
+                        <Button fx:id="reloadButton" onAction="#reload" styleClass="filter-button"
+                                text="Refresh" />
+                    </children>
+                </HBox>
 
                 <HBox alignment="CENTER_LEFT" spacing="12.0">
                     <children>

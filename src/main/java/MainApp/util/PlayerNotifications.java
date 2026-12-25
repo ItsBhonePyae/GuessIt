@@ -28,12 +28,12 @@ public final class PlayerNotifications {
         return NotificationDao.resolvedReports(Session.userId());
     }
 
-    /** Alerts still shown in the popover (not cleared). */
+    /** Alerts still shown in the popover (not cleared or individually deleted). */
     public static List<PlayerNotification> visible() throws SQLException {
         int cleared = pref("clearedUpTo");
         List<PlayerNotification> result = new ArrayList<>();
         for (PlayerNotification item : alerts()) {
-            if (item.id() > cleared) {
+            if (item.id() > cleared && !isDismissed(item)) {
                 result.add(item);
             }
         }
@@ -41,13 +41,52 @@ public final class PlayerNotifications {
     }
 
     public static boolean hasUnread() throws SQLException {
-        int read = Math.max(pref("readUpTo"), pref("clearedUpTo"));
-        for (PlayerNotification item : alerts()) {
+        int read = pref("readUpTo");
+        for (PlayerNotification item : visible()) {
             if (item.id() > read) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Deletes one notification for the signed-in account only. */
+    public static void dismiss(PlayerNotification item) {
+        if (item == null) {
+            return;
+        }
+        String token = token(item);
+        List<String> tokens = dismissedTokens();
+        if (!tokens.contains(token)) {
+            tokens.add(token);
+            setDismissedTokens(tokens);
+        }
+    }
+
+    private static boolean isDismissed(PlayerNotification item) {
+        return dismissedTokens().contains(token(item));
+    }
+
+    private static String token(PlayerNotification item) {
+        return item.id() + "@" + item.createdAt();
+    }
+
+    private static List<String> dismissedTokens() {
+        String raw = PREFS.get("dismissed." + Session.userId(), "");
+        List<String> tokens = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return tokens;
+        }
+        for (String token : raw.split(";")) {
+            if (!token.isBlank()) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
+    }
+
+    private static void setDismissedTokens(List<String> tokens) {
+        PREFS.put("dismissed." + Session.userId(), String.join(";", tokens));
     }
 
     public static void markAllRead() throws SQLException {

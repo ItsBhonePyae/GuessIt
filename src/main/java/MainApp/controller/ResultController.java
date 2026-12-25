@@ -254,7 +254,7 @@ public class ResultController implements PageLifecycle {
 
     private static String formatDuration(Integer millis) {
         if (millis == null || millis <= 0) {
-            return "â€”";
+            return "—";
         }
         int seconds = millis / 1000;
         return seconds >= 60

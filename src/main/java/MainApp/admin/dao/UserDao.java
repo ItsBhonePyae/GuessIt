@@ -17,6 +17,8 @@ import java.util.HashMap;
 /** All user_tbl operations used by the admin console. Controllers never build SQL. */
 public final class UserDao {
 
+    private static volatile boolean clearedAtReady;
+
     private UserDao() {
     }
 
@@ -38,10 +40,10 @@ public final class UserDao {
                 """);
         boolean deletedOnly = "deleted".equalsIgnoreCase(status);
         if (deletedOnly) {
-            sql.append(" AND u.user_status = 'deleted'");
+            sql.append(" AND u.user_status = 'deleted' AND u.cleared_at IS NULL");
         } else {
             // Removed accounts stay hidden unless the Deleted filter is chosen.
-            sql.append(" AND u.user_status <> 'deleted'");
+            sql.append(" AND u.user_status <> 'deleted' AND u.cleared_at IS NULL");
         }
         if (has(search)) {
             // Matches the original address too: removed rows keep a
@@ -62,37 +64,39 @@ public final class UserDao {
         }
         sql.append(" ORDER BY u.user_id");
 
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql.toString())) {
-            int i = 1;
-            if (has(search)) {
-                String like = "%" + search.trim() + "%";
-                ps.setString(i++, like);
-                ps.setString(i++, like);
-            }
-            if (has(role) && !"All roles".equals(role)) {
-                ps.setString(i++, role);
-            }
-            if (has(status) && !"All statuses".equals(status) && !deletedOnly) {
-                ps.setString(i++, status);
-            }
-            if (registeredFrom != null) {
-                ps.setDate(i++, java.sql.Date.valueOf(registeredFrom));
-            }
-            if (registeredTo != null) {
-                ps.setDate(i++, java.sql.Date.valueOf(registeredTo.plusDays(1)));
-            }
-            List<UserRow> rows = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    rows.add(new UserRow(
-                            rs.getInt(1), rs.getString(2), displayEmail(rs.getString(3)),
-                            rs.getString(4), rs.getString(5), LogDao.text(rs.getTimestamp(6)),
-                            LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
-                            rs.getString(9)));
+        try (Connection c = DBUtil.getConnection()) {
+            ensureClearedAt(c);
+            try (PreparedStatement ps = c.prepareStatement(sql.toString())) {
+                int i = 1;
+                if (has(search)) {
+                    String like = "%" + search.trim() + "%";
+                    ps.setString(i++, like);
+                    ps.setString(i++, like);
                 }
+                if (has(role) && !"All roles".equals(role)) {
+                    ps.setString(i++, role);
+                }
+                if (has(status) && !"All statuses".equals(status) && !deletedOnly) {
+                    ps.setString(i++, status);
+                }
+                if (registeredFrom != null) {
+                    ps.setDate(i++, java.sql.Date.valueOf(registeredFrom));
+                }
+                if (registeredTo != null) {
+                    ps.setDate(i++, java.sql.Date.valueOf(registeredTo.plusDays(1)));
+                }
+                List<UserRow> rows = new ArrayList<>();
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        rows.add(new UserRow(
+                                rs.getInt(1), rs.getString(2), displayEmail(rs.getString(3)),
+                                rs.getString(4), rs.getString(5), LogDao.text(rs.getTimestamp(6)),
+                                LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
+                                rs.getString(9)));
+                    }
+                }
+                return rows;
             }
-            return rows;
         }
     }
 
@@ -214,21 +218,25 @@ public final class UserDao {
     public static boolean restore(int userId, int adminId, String username) throws SQLException {
         boolean restored;
         try (Connection c = DBUtil.getConnection()) {
+            ensureClearedAt(c);
             c.setAutoCommit(false);
             try {
                 String storedEmail = null;
                 String currentStatus = null;
+                boolean cleared = false;
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT email, user_status FROM user_tbl WHERE user_id = ? FOR UPDATE")) {
+                        "SELECT email, user_status, cleared_at FROM user_tbl "
+                                + "WHERE user_id = ? FOR UPDATE")) {
                     ps.setInt(1, userId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (rs.next()) {
                             storedEmail = rs.getString(1);
                             currentStatus = rs.getString(2);
+                            cleared = rs.getTimestamp(3) != null;
                         }
                     }
                 }
-                if (!"deleted".equalsIgnoreCase(currentStatus)) {
+                if (!"deleted".equalsIgnoreCase(currentStatus) || cleared) {
                     c.rollback();
                     return false;
                 }
@@ -251,7 +259,8 @@ public final class UserDao {
                         "UPDATE user_tbl SET user_status = 'active', email = ?, "
                                 + "locked_until = NULL, failed_login_attempts = 0, "
                                 + "updated_at = NOW() "
-                                + "WHERE user_id = ? AND user_status = 'deleted'")) {
+                                + "WHERE user_id = ? AND user_status = 'deleted' "
+                                + "AND cleared_at IS NULL")) {
                     ps.setString(1, original);
                     ps.setInt(2, userId);
                     restored = ps.executeUpdate() > 0;
@@ -371,6 +380,76 @@ public final class UserDao {
                         "Created " + username + " (" + email + ") as " + roleName);
             }
             return changed > 0;
+        }
+    }
+
+    /**
+     * Clears a removed account from the admin console and the system while
+     * keeping its database row. The account is already marked deleted and
+     * cannot sign in; cleared rows also stop appearing in the Deleted view.
+     */
+    public static boolean clear(int userId, int adminId, String username) throws SQLException {
+        int changed;
+        try (Connection c = DBUtil.getConnection()) {
+            ensureClearedAt(c);
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE user_tbl SET cleared_at = NOW(), updated_at = NOW() "
+                                + "WHERE user_id = ? AND user_status = 'deleted' "
+                                + "AND cleared_at IS NULL")) {
+                    ps.setInt(1, userId);
+                    changed = ps.executeUpdate();
+                }
+                if (changed > 0) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "UPDATE user_session SET revoked_at = NOW() "
+                                    + "WHERE user_id = ? AND revoked_at IS NULL")) {
+                        ps.setInt(1, userId);
+                        ps.executeUpdate();
+                    }
+                }
+                c.commit();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+        if (changed > 0) {
+            LogDao.insert(adminId, "user_cleared", "user",
+                    "Cleared removed user #" + userId + " (" + username
+                            + ") from the admin console and system");
+        }
+        return changed > 0;
+    }
+
+    /** Adds the cleared_at marker to existing databases on first use. */
+    static void ensureClearedAt(Connection c) throws SQLException {
+        if (clearedAtReady) {
+            return;
+        }
+        synchronized (UserDao.class) {
+            if (clearedAtReady) {
+                return;
+            }
+            boolean exists;
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT 1 FROM information_schema.COLUMNS "
+                            + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_tbl' "
+                            + "AND COLUMN_NAME = 'cleared_at'")) {
+                try (ResultSet rs = ps.executeQuery()) {
+                    exists = rs.next();
+                }
+            }
+            if (!exists) {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "ALTER TABLE user_tbl ADD COLUMN cleared_at TIMESTAMP NULL DEFAULT NULL")) {
+                    ps.executeUpdate();
+                }
+            }
+            clearedAtReady = true;
         }
     }
 

@@ -25,6 +25,7 @@ public final class AvatarDao {
 
     private static volatile boolean ownerColumnReady;
     private static volatile boolean uploadsMigrated;
+    private static volatile boolean catalogReady;
 
     private AvatarDao() {
     }
@@ -54,20 +55,29 @@ public final class AvatarDao {
 
     /** Adds any bundled avatar that is missing from the table. Safe to repeat. */
     public static void ensureCatalog() throws SQLException {
-        try (Connection c = Db.open()) {
-            ensureReady(c);
-            for (String name : BUNDLED) {
-                String file = RESOURCE_DIR + name + ".png";
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO avatar (avatar_name, avatar_file) "
-                                + "SELECT ?, ? FROM DUAL WHERE NOT EXISTS "
-                                + "(SELECT 1 FROM avatar WHERE avatar_file = ?)")) {
-                    ps.setString(1, pretty(name));
-                    ps.setString(2, file);
-                    ps.setString(3, file);
-                    ps.executeUpdate();
+        if (catalogReady) {
+            return;
+        }
+        synchronized (AvatarDao.class) {
+            if (catalogReady) {
+                return;
+            }
+            try (Connection c = Db.open()) {
+                ensureReady(c);
+                for (String name : BUNDLED) {
+                    String file = RESOURCE_DIR + name + ".png";
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "INSERT INTO avatar (avatar_name, avatar_file) "
+                                    + "SELECT ?, ? FROM DUAL WHERE NOT EXISTS "
+                                    + "(SELECT 1 FROM avatar WHERE avatar_file = ?)")) {
+                        ps.setString(1, pretty(name));
+                        ps.setString(2, file);
+                        ps.setString(3, file);
+                        ps.executeUpdate();
+                    }
                 }
             }
+            catalogReady = true;
         }
     }
 

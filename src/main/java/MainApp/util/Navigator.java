@@ -4,6 +4,7 @@ import MainApp.controller.EmailVerificationController;
 import MainApp.controller.EasterEggBadge;
 import MainApp.admin.util.ThemeManager;
 import MainApp.model.User;
+import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -15,6 +16,7 @@ import javafx.animation.SequentialTransition;
 import javafx.animation.Timeline;
 import javafx.animation.Transition;
 import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.fxml.FXMLLoader;
@@ -27,6 +29,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -34,7 +37,9 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Single-stage navigator with shared auth tabs and animated page transitions. */
@@ -51,6 +56,16 @@ public final class Navigator {
     private static RotateTransition loaderSpin;
     private static EasterEggBadge loadingEgg;
     private static AuthHost authHost;
+    private static ParallelTransition authToLandingTransition;
+    private static StackPane authOverlayWrapper;
+    private static String authOverlayRootStyle = "";
+    private static String authOverlayBackdropStyle = "";
+    private static StackPane landingLoaderOverlay;
+    private static VBox landingLoaderCard;
+    private static Region landingLoaderScrim;
+    private static RotateTransition landingLoaderSpin;
+    private static FadeTransition landingLoaderHide;
+    private static boolean landingLoadInFlight;
 
     private Navigator() {
     }
@@ -58,6 +73,8 @@ public final class Navigator {
     public static void bind(Stage value) {
         if (stage != value) {
             stopTransitions();
+            removeLandingLoader();
+            landingLoadInFlight = false;
             hideCurrent();
             disposeAllCached();
             currentPage = null;
@@ -90,6 +107,15 @@ public final class Navigator {
                 && !"admin".equals(page)
                 && !"play".equals(page) && !"result".equals(page)) {
             showAuth("login");
+            return;
+        }
+
+        // Signing in / entering as guest: show the spinning flower loader
+        // straight away and load the landing page off the FX thread so the
+        // spinner keeps flowing smoothly during the short wait.
+        if ("menu".equals(page) && isAuth(currentKey)
+                && stage != null && stage.getScene() != null) {
+            openLandingFromAuth("MainMenu.fxml");
             return;
         }
 
@@ -240,7 +266,21 @@ public final class Navigator {
 
         boolean softTransition = ("menu".equals(previousKey) && "cards".equals(key))
                 || ("cards".equals(previousKey) && "menu".equals(key));
-        StackPane transition = createTransition(next, key, !softTransition);
+        // Signing in (or guest play) from the auth page reveals the landing
+        // page with its own choreographed transition: no loader, no flash.
+        boolean authToLanding = isAuth(previousKey) && "menu".equals(key);
+        if (!authToLanding) {
+            removeLandingLoader();
+        }
+        boolean showLoader = !softTransition && !authToLanding;
+        if (softTransition || authToLanding) {
+            next.setOpacity(1);
+            next.setTranslateY(0);
+        } else {
+            next.setOpacity(0.82);
+            next.setTranslateY(8);
+        }
+        StackPane transition = createTransition(next, key, showLoader);
         if (scene == null) {
             Scene created = new Scene(transition, 1320, 860);
             stage.setScene(created);
@@ -258,6 +298,10 @@ public final class Navigator {
                 PlayerTheme.applyLogin(scene);
             }
         }
+        if (authToLanding) {
+            prepareAuthOverlay(transition);
+            attachLandingLoader(transition);
+        }
 
         currentPage = next;
         currentController = LIFECYCLES.get(key);
@@ -265,7 +309,10 @@ public final class Navigator {
             safeShown(currentController);
         }
         TrailerBackground.applySettings();
-        if (softTransition) {
+        if (authToLanding) {
+            playAuthToLanding(transition);
+            fadeOutLandingLoader();
+        } else if (softTransition) {
             // The page has its own transition (Menu Cards slides in); a second
             // fade/rise on top of it reads as a flash.
             next.setOpacity(1);
@@ -282,7 +329,8 @@ public final class Navigator {
 
     /** Pages that show the shared trailer backdrop. */
     private static boolean isTrailerPage(String key) {
-        return "menu".equals(key) || "cards".equals(key) || isAuth(key);
+        return "menu".equals(key) || "cards".equals(key) || isAuth(key)
+                || "movie".equals(key) || "song".equals(key);
     }
 
     private static void showAuth(String key) {
@@ -315,9 +363,6 @@ public final class Navigator {
     }
 
     private static StackPane createTransition(Parent page, String key, boolean showLoader) {
-        page.setOpacity(0.82);
-        page.setTranslateY(8);
-
         StackPane wrapper = new StackPane(page);
         if (showLoader) {
             Region scrim = new Region();
@@ -370,6 +415,300 @@ public final class Navigator {
         return wrapper;
     }
 
+    /**
+     * Shows the spinning logo immediately, then loads the landing FXML on a
+     * worker thread so the loader keeps spinning instead of freezing.
+     */
+    private static void openLandingFromAuth(String file) {
+        if (landingLoadInFlight || landingLoaderOverlay != null) {
+            return;
+        }
+        showLandingLoader();
+        Parent cached = CACHE.get("menu");
+        if (cached != null) {
+            swap(cached, "menu");
+            return;
+        }
+        landingLoadInFlight = true;
+        Thread worker = new Thread(() -> {
+            try {
+                java.net.URL resource = Navigator.class.getResource("/fxml/MainApp/" + file);
+                if (resource == null) {
+                    throw new IllegalStateException("Missing FXML resource /fxml/MainApp/" + file);
+                }
+                FXMLLoader loader = new FXMLLoader(resource);
+                Parent root = loader.load();
+                Object controller = loader.getController();
+                Platform.runLater(() -> finishLandingLoad(root, controller));
+            } catch (Throwable error) {
+                Platform.runLater(() -> {
+                    landingLoadInFlight = false;
+                    removeLandingLoader();
+                    error.printStackTrace();
+                });
+            }
+        }, "guessit-landing-loader");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static void finishLandingLoad(Parent root, Object controller) {
+        landingLoadInFlight = false;
+        if (!isAuth(currentKey) || stage == null || stage.getScene() == null) {
+            if (controller instanceof PageLifecycle lifecycle) {
+                safeDispose(lifecycle);
+            }
+            removeLandingLoader();
+            return;
+        }
+        CACHE.put("menu", root);
+        if (controller instanceof PageLifecycle lifecycle) {
+            LIFECYCLES.put("menu", lifecycle);
+        }
+        swap(root, "menu");
+    }
+
+    private static void showLandingLoader() {
+        StackPane overlay = new StackPane();
+        overlay.getStyleClass().add("landing-loader-overlay");
+        overlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        overlay.setPickOnBounds(true);
+
+        Region scrim = new Region();
+        scrim.getStyleClass().add("landing-loader-scrim");
+        scrim.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
+        Node graphic;
+        ImageView logo = new ImageView(Branding.logo());
+        if (logo.getImage() != null) {
+            logo.setFitWidth(54);
+            logo.setFitHeight(54);
+            logo.setPreserveRatio(true);
+            logo.setSmooth(true);
+            logo.getStyleClass().add("page-loader-logo");
+            RotateTransition spin = new RotateTransition(Duration.millis(1100), logo);
+            spin.setByAngle(360);
+            spin.setCycleCount(RotateTransition.INDEFINITE);
+            spin.setInterpolator(Interpolator.LINEAR);
+            spin.play();
+            landingLoaderSpin = spin;
+            graphic = logo;
+        } else {
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setPrefSize(34, 34);
+            spinner.setMaxSize(34, 34);
+            spinner.getStyleClass().add("page-loader-spinner");
+            graphic = spinner;
+        }
+
+        Label label = new Label("Loading");
+        label.getStyleClass().add("page-loader-label");
+        VBox card = new VBox(10, graphic, label);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("landing-loader-card");
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+        landingLoaderScrim = scrim;
+        landingLoaderCard = card;
+        overlay.getChildren().addAll(scrim, card);
+        landingLoaderOverlay = overlay;
+        if (stage != null && stage.getScene() != null
+                && stage.getScene().getRoot() instanceof StackPane root) {
+            root.getChildren().add(overlay);
+        }
+    }
+
+    private static void attachLandingLoader(StackPane wrapper) {
+        if (landingLoaderOverlay == null) {
+            return;
+        }
+        if (landingLoaderOverlay.getParent() instanceof Pane parent) {
+            parent.getChildren().remove(landingLoaderOverlay);
+        }
+        wrapper.getChildren().add(landingLoaderOverlay);
+    }
+
+    /** Landing is taking over: drop the dim layer fast, let the flower finish spinning. */
+    private static void fadeOutLandingLoader() {
+        if (landingLoaderOverlay == null) {
+            return;
+        }
+        landingLoaderOverlay.setMouseTransparent(true);
+        if (landingLoaderScrim != null) {
+            FadeTransition scrimFade = new FadeTransition(Duration.millis(180), landingLoaderScrim);
+            scrimFade.setFromValue(landingLoaderScrim.getOpacity());
+            scrimFade.setToValue(0);
+            scrimFade.setInterpolator(Interpolator.EASE_OUT);
+            scrimFade.play();
+        }
+        if (landingLoaderCard != null) {
+            FadeTransition cardFade = new FadeTransition(Duration.millis(280), landingLoaderCard);
+            cardFade.setFromValue(landingLoaderCard.getOpacity());
+            cardFade.setToValue(0);
+            cardFade.setDelay(Duration.millis(320));
+            cardFade.setInterpolator(Interpolator.EASE_OUT);
+            cardFade.setOnFinished(event -> {
+                landingLoaderHide = null;
+                removeLandingLoader();
+            });
+            landingLoaderHide = cardFade;
+            cardFade.play();
+        } else {
+            removeLandingLoader();
+        }
+    }
+
+    private static void removeLandingLoader() {
+        if (landingLoaderHide != null) {
+            landingLoaderHide.stop();
+            landingLoaderHide = null;
+        }
+        if (landingLoaderSpin != null) {
+            landingLoaderSpin.stop();
+            landingLoaderSpin = null;
+        }
+        if (landingLoaderOverlay != null
+                && landingLoaderOverlay.getParent() instanceof Pane parent) {
+            parent.getChildren().remove(landingLoaderOverlay);
+        }
+        landingLoaderOverlay = null;
+        landingLoaderCard = null;
+        landingLoaderScrim = null;
+    }
+
+    /**
+     * Lays the cached auth page over the landing page while the sign-in
+     * transition runs. The trailer already lives on the landing page, so the
+     * auth layer's own opaque surfaces are cleared to let it show through.
+     */
+    private static void prepareAuthOverlay(StackPane wrapper) {
+        if (authHost == null || authHost.root == null) {
+            return;
+        }
+        Parent root = authHost.root;
+        if (root.getParent() instanceof Pane previousParent) {
+            previousParent.getChildren().remove(root);
+        }
+        authOverlayWrapper = wrapper;
+        authOverlayRootStyle = root.getStyle() == null ? "" : root.getStyle();
+        authOverlayBackdropStyle = authHost.authBackdrop.getStyle() == null
+                ? "" : authHost.authBackdrop.getStyle();
+        // The landing scene root carries the player palette; pin the auth
+        // subtree to its own login palette so the ticket keeps its colours
+        // while it slides out.
+        PlayerTheme.applyLogin(root);
+        String loginStyle = root.getStyle() == null ? "" : root.getStyle();
+        root.setStyle(loginStyle + " -fx-background-color: transparent;");
+        authHost.authBackdrop.setStyle("-fx-background-color: transparent;");
+        root.setMouseTransparent(true);
+        if (root instanceof Region region) {
+            region.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        }
+        if (authHost.authTicket != null) {
+            authHost.authTicket.setTranslateY(0);
+            authHost.authTicket.setOpacity(1);
+        }
+        if (authHost.authScrim != null) {
+            authHost.authScrim.setOpacity(1);
+        }
+        if (authHost.authStars != null) {
+            authHost.authStars.setOpacity(1);
+        }
+        wrapper.getChildren().add(root);
+    }
+
+    /** Ticket slides off the bottom, stars/scrim fade, landing animates in. */
+    private static void playAuthToLanding(StackPane wrapper) {
+        if (authHost == null || authOverlayWrapper != wrapper) {
+            return;
+        }
+        List<Animation> parts = new ArrayList<>();
+        Node ticket = authHost.authTicket;
+        if (ticket != null) {
+            double height = wrapper.getHeight() > 0 ? wrapper.getHeight()
+                    : (wrapper.getScene() != null && wrapper.getScene().getHeight() > 0
+                            ? wrapper.getScene().getHeight() : 860);
+            TranslateTransition drop = new TranslateTransition(Duration.millis(420), ticket);
+            drop.setFromY(0);
+            // Always travel a full viewport plus margin so the box is fully
+            // gone before cleanup, at any window size.
+            drop.setToY(height + 80);
+            drop.setInterpolator(Interpolator.EASE_IN);
+            parts.add(drop);
+        }
+        if (authHost.authScrim != null) {
+            parts.add(fadeOut(authHost.authScrim, 280));
+        }
+        if (authHost.authStars != null) {
+            parts.add(fadeOut(authHost.authStars, 300));
+        }
+        // Easter egg rises into place from the bottom edge.
+        if (loadingEgg != null) {
+            Node egg = loadingEgg.node();
+            egg.setTranslateY(110);
+            egg.setOpacity(0);
+            TranslateTransition rise = new TranslateTransition(Duration.millis(380), egg);
+            rise.setFromY(110);
+            rise.setToY(0);
+            rise.setDelay(Duration.millis(160));
+            rise.setInterpolator(Interpolator.EASE_OUT);
+            parts.add(rise);
+            FadeTransition eggFade = new FadeTransition(Duration.millis(240), egg);
+            eggFade.setFromValue(0);
+            eggFade.setToValue(1);
+            eggFade.setDelay(Duration.millis(160));
+            eggFade.setInterpolator(Interpolator.EASE_OUT);
+            parts.add(eggFade);
+        }
+        if (parts.isEmpty()) {
+            cleanupAuthOverlay();
+            return;
+        }
+        ParallelTransition exit = new ParallelTransition(parts.toArray(new Animation[0]));
+        exit.setOnFinished(event -> {
+            authToLandingTransition = null;
+            cleanupAuthOverlay();
+        });
+        authToLandingTransition = exit;
+        exit.play();
+    }
+
+    private static FadeTransition fadeOut(Node node, double millis) {
+        FadeTransition fade = new FadeTransition(Duration.millis(millis), node);
+        fade.setFromValue(1);
+        fade.setToValue(0);
+        fade.setInterpolator(Interpolator.EASE_OUT);
+        return fade;
+    }
+
+    /** Removes the auth overlay and puts the cached page back as it was. */
+    private static void cleanupAuthOverlay() {
+        if (authHost != null && authHost.root != null) {
+            Parent root = authHost.root;
+            if (root.getParent() instanceof Pane parent) {
+                parent.getChildren().remove(root);
+            }
+            root.setStyle(authOverlayRootStyle);
+            root.setMouseTransparent(false);
+            if (authHost.authBackdrop != null) {
+                authHost.authBackdrop.setStyle(authOverlayBackdropStyle);
+            }
+            if (authHost.authTicket != null) {
+                authHost.authTicket.setTranslateY(0);
+                authHost.authTicket.setOpacity(1);
+            }
+            if (authHost.authScrim != null) {
+                authHost.authScrim.setOpacity(1);
+            }
+            if (authHost.authStars != null) {
+                authHost.authStars.setOpacity(1);
+            }
+        }
+        authOverlayWrapper = null;
+        authOverlayRootStyle = "";
+        authOverlayBackdropStyle = "";
+    }
+
     private static void revealPage(Parent page) {
         FadeTransition reveal = new FadeTransition(Duration.millis(360), page);
         reveal.setFromValue(0.82);
@@ -417,6 +756,13 @@ public final class Navigator {
 
     private static void stopTransitions() {
         stopLoadingEgg();
+        if (authToLandingTransition != null) {
+            authToLandingTransition.stop();
+            authToLandingTransition = null;
+        }
+        if (authOverlayWrapper != null) {
+            cleanupAuthOverlay();
+        }
         if (pageTransition != null) {
             pageTransition.stop();
             pageTransition = null;
@@ -446,13 +792,16 @@ public final class Navigator {
         private final StackPane authBackdrop;
         private final Label signInTab;
         private final Label registerTab;
+        private final Node authTicket;
+        private final Node authScrim;
+        private final Node authStars;
         private final DoubleProperty tabPosition = new SimpleDoubleProperty();
         private Timeline tabAnimation;
         private FadeTransition formAnimation;
         private boolean registerMode;
 
         private AuthHost(FXMLLoader loginLoader, FXMLLoader registerLoader,
-                         Parent loginRoot) {
+                         StackPane loginRoot) {
             root = loginRoot;
             authBackdrop = node(loginLoader, "posterStage", StackPane.class);
             VBox loginPanel = node(loginLoader, "authPanel", VBox.class);
@@ -462,6 +811,9 @@ public final class Navigator {
             registerForm = node(registerLoader, "authForm", VBox.class);
             signInTab = node(loginLoader, "signInTab", Label.class);
             registerTab = node(loginLoader, "registerTab", Label.class);
+            authTicket = node(loginLoader, "authTicket", Node.class);
+            authScrim = node(loginLoader, "authScrim", Node.class);
+            authStars = FallingStars.find(loginRoot);
 
             int formIndex = loginPanel.getChildren().indexOf(loginForm);
             Insets formMargin = VBox.getMargin(loginForm);
@@ -480,10 +832,11 @@ public final class Navigator {
             loginPanel.getChildren().remove(tabs);
             tabs.setMaxWidth(Double.MAX_VALUE);
             Region indicator = new Region();
+            indicator.getStyleClass().add("auth-tab-indicator");
+            indicator.setMouseTransparent(true);
             indicator.setMinHeight(46);
             indicator.setPrefHeight(46);
             indicator.setMaxHeight(46);
-            indicator.setStyle("-fx-background-color: -pt-primary; -fx-background-radius: 4;");
 
             StackPane tabTrack = new StackPane(indicator, tabs);
             tabTrack.setMinHeight(46);
@@ -514,7 +867,7 @@ public final class Navigator {
             try {
                 FXMLLoader loginLoader = new FXMLLoader(
                         Navigator.class.getResource("/fxml/MainApp/Login.fxml"));
-                Parent loginRoot = loginLoader.load();
+                StackPane loginRoot = loginLoader.load();
                 FXMLLoader registerLoader = new FXMLLoader(
                         Navigator.class.getResource("/fxml/MainApp/Register.fxml"));
                 registerLoader.load();
@@ -571,8 +924,8 @@ public final class Navigator {
         }
 
         private void setTabStyle(boolean register) {
-            signInTab.setStyle(register ? "" : "-fx-text-fill: -pt-on-primary;");
-            registerTab.setStyle(register ? "-fx-text-fill: -pt-on-primary;" : "");
+            signInTab.setStyle(register ? "" : "-fx-text-fill: #EDE0FF;");
+            registerTab.setStyle(register ? "-fx-text-fill: #EDE0FF;" : "");
         }
 
         private void stopAnimations() {

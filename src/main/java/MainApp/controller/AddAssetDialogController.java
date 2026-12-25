@@ -18,13 +18,18 @@ import MainApp.tmdb.TmdbClient;
 import MainApp.tmdb.TmdbConfig;
 import MainApp.tmdb.TmdbImages;
 import MainApp.tmdb.TmdbMovie;
+import MainApp.wikidata.WikidataCelebrity;
+import MainApp.wikidata.WikidataClient;
+import MainApp.wikidata.WikidataImages;
 import MainApp.util.Anim;
+import MainApp.util.Branding;
 import MainApp.util.ModalPositioning;
 import org.kordamp.ikonli.feather.Feather;
 import javafx.concurrent.Task;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.PauseTransition;
+import javafx.animation.RotateTransition;
 import javafx.animation.TranslateTransition;
 import javafx.util.Duration;
 import javafx.application.Platform;
@@ -42,6 +47,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
@@ -93,8 +99,13 @@ public class AddAssetDialogController {
     private static final Path MEDIA_LIBRARY_BUILD =
             Path.of("target/classes/assets/VideoFiles");
     private static final String MEDIA_RESOURCE_PREFIX = "/assets/VideoFiles/";
+    /** One Commons thumbnail size for the preview and the saved poster. */
+    private static final int CELEBRITY_POSTER_WIDTH = 600;
 
-    @FXML private VBox dialogRoot;
+    @FXML private StackPane dialogRoot;
+    @FXML private VBox dialogCard;
+    @FXML private StackPane saveOverlay;
+    @FXML private StackPane saveLoaderGraphic;
     @FXML private HBox headerBox;
     @FXML private ScrollPane formScroll;
     @FXML private Label dialogTitleLabel;
@@ -158,6 +169,7 @@ public class AddAssetDialogController {
     @FXML private Button tmdbSearchButton;
     @FXML private Label tmdbStatusLabel;
     @FXML private Label tmdbEmptyLabel;
+    @FXML private Label lookupHintLabel;
     @FXML private ListView<Object> tmdbResults;
     @FXML private StackPane tmdbLoading;
     @FXML private Region skeletonShine;
@@ -170,6 +182,7 @@ public class AddAssetDialogController {
 
     private TmdbMovie selectedMovie;
     private GeniusSong selectedTrack;
+    private WikidataCelebrity selectedCelebrity;
     private File pendingCelebrityPoster;
     private String existingCelebrityPoster;
 
@@ -193,8 +206,9 @@ public class AddAssetDialogController {
     private AssetAdminDao.EditData editData;
     private String saveButtonLabel = "Save asset";
     private int posterRequest;
+    private int celebrityPosterRequest;
     private int searchRequest;
-    private boolean searchTypeMovie = true;
+    private RotateTransition saveSpin;
     private final PauseTransition searchTypingDebounce =
             new PauseTransition(Duration.millis(600));
     private TranslateTransition shimmer;
@@ -311,6 +325,10 @@ public class AddAssetDialogController {
         }
         if (AssetTypes.CELEBRITY.equals(type)) {
             renderCelebrityPoster();
+            boolean hasPoster = data.posterFile() != null && !data.posterFile().isBlank();
+            tmdbStatusLabel.setText(hasPoster
+                    ? "Current poster loaded — search Wikidata to replace it (optional)"
+                    : "No poster yet — search Wikidata or upload one");
         }
     }
 
@@ -566,6 +584,7 @@ public class AddAssetDialogController {
 
         internationalToggle.setSelected(true);
         renderGenreTags();
+        initSaveLoader();
 
         selectType(AssetTypes.MOVIE);
         configureTmdb();
@@ -656,6 +675,21 @@ public class AddAssetDialogController {
                         }
                     }
                     thumb.setImage(art);
+                } else if (item instanceof WikidataCelebrity celebrity) {
+                    thumb.setFitWidth(56);
+                    thumb.setFitHeight(84);
+                    name.setText(celebrity.name());
+                    meta.setText(celebrity.metaLine());
+                    Image art = WikidataImages.cached(celebrity, 200);
+                    thumb.setImage(art);
+                    if (art == null && celebrity.hasPoster()) {
+                        WikidataCelebrity requested = celebrity;
+                        WikidataImages.load(celebrity, 200, image -> {
+                            if (getItem() == requested) {
+                                thumb.setImage(image);
+                            }
+                        });
+                    }
                 }
                 setGraphic(box);
             }
@@ -667,6 +701,8 @@ public class AddAssetDialogController {
                         pickTmdbMovie(movie);
                     } else if (item instanceof GeniusSong track) {
                         pickGeniusSong(track);
+                    } else if (item instanceof WikidataCelebrity celebrity) {
+                        pickCelebrity(celebrity);
                     }
                 });
         tmdbResults.setFixedCellSize(100);
@@ -682,18 +718,28 @@ public class AddAssetDialogController {
         tmdbSearchField.textProperty().addListener(
                 (observable, before, after) -> searchTypingDebounce.playFromStart());
 
-        updateSearchUi(movieToggle.isSelected());
+        updateSearchUi(selectedType());
     }
 
     /** Updates the lookup card for the selected content type. */
-    private void updateSearchUi(boolean movie) {
+    private void updateSearchUi(String type) {
+        boolean movie = AssetTypes.MOVIE.equals(type);
+        boolean song = AssetTypes.SONG.equals(type);
+        boolean celebrity = AssetTypes.CELEBRITY.equals(type);
         if (searchTitleLabel != null) {
-            searchTitleLabel.setText(movie ? "Find a movie" : "Find a song");
+            searchTitleLabel.setText(movie ? "Find a movie"
+                    : song ? "Find a song" : "Find a celebrity");
         }
         if (tmdbSearchField != null) {
             tmdbSearchField.setPromptText(movie
                     ? "Movie title, then Enter"
-                    : "Song or artist, then Enter");
+                    : song ? "Song or artist, then Enter"
+                    : "Celebrity name, then Enter");
+        }
+        if (lookupHintLabel != null) {
+            lookupHintLabel.setText(celebrity
+                    ? "Pick a match to fill the name and poster, or enter the name manually and upload your own poster."
+                    : "Pick a match to fill the title, category, genres and poster, or enter everything manually and upload an optional poster.");
         }
         if (tmdbStatusLabel == null) {
             return;
@@ -703,24 +749,31 @@ public class AddAssetDialogController {
                     ? "Search a title to fill the form"
                     : "Movie search is not set up yet (missing API key).");
             showEmptyState(TmdbConfig.configured() ? null : "Type a movie title to search.");
-        } else {
+        } else if (song) {
             tmdbStatusLabel.setText(GeniusConfig.configured()
                     ? "Search by song title or artist"
                     : "Song search is not set up yet (missing API key).");
             showEmptyState(GeniusConfig.configured()
                     ? "Type a song title or artist name to search."
                     : "Add the song search key to .env (or set the environment variable).");
+        } else if (celebrity) {
+            tmdbStatusLabel.setText("Search Wikidata for a name and poster");
+            showEmptyState("Type a celebrity name to search Wikidata.");
         }
     }
 
     @FXML
     private void onTmdbSearch() {
         String query = tmdbSearchField.getText() == null ? "" : tmdbSearchField.getText().trim();
-        boolean movieSearch = movieToggle.isSelected();
+        String type = selectedType();
+        boolean movieSearch = AssetTypes.MOVIE.equals(type);
+        boolean songSearch = AssetTypes.SONG.equals(type);
+        boolean celebritySearch = AssetTypes.CELEBRITY.equals(type);
         if (query.isEmpty()) {
             String message = movieSearch
                     ? "Type a movie title first."
-                    : "Type a song title or artist first.";
+                    : songSearch ? "Type a song title or artist first."
+                    : "Type a celebrity name first.";
             tmdbStatusLabel.setText(message);
             showEmptyState(message);
             return;
@@ -732,15 +785,17 @@ public class AddAssetDialogController {
             showEmptyState(message);
             return;
         }
-        if (!movieSearch && !GeniusConfig.configured()) {
+        if (songSearch && !GeniusConfig.configured()) {
             String message = "Song search is not set up yet (missing API key). "
                     + "Add the song search key to .env or set the environment variable.";
             tmdbStatusLabel.setText(message);
             showEmptyState(message);
             return;
         }
+        if (!movieSearch && !songSearch && !celebritySearch) {
+            return;
+        }
 
-        searchTypeMovie = movieSearch;
         tmdbStatusLabel.setText("Searching…");
         tmdbSearchButton.setDisable(true);
         int token = ++searchRequest;
@@ -773,7 +828,7 @@ public class AddAssetDialogController {
             Thread thread = new Thread(task, "tmdb-search");
             thread.setDaemon(true);
             thread.start();
-        } else {
+        } else if (songSearch) {
             Task<java.util.List<GeniusSong>> task = new Task<>() {
                 @Override
                 protected java.util.List<GeniusSong> call() throws Exception {
@@ -792,13 +847,41 @@ public class AddAssetDialogController {
                 tmdbResults.setVisible(found);
                 tmdbResults.setManaged(found);
                 tmdbStatusLabel.setText(found
-                        ? tracks.size() + " result(s) — pick the song"
+                        ? tracks.size() + " result(s) - pick the song"
                         : "No match. Try another song or artist, or fill the fields manually.");
                 showEmptyState(found ? null
                         : "No match. Try another song or artist, or fill the fields manually.");
             });
             task.setOnFailed(event -> handleSearchFailure(token, task.getException()));
             Thread thread = new Thread(task, "genius-search");
+            thread.setDaemon(true);
+            thread.start();
+        } else {
+            Task<java.util.List<WikidataCelebrity>> task = new Task<>() {
+                @Override
+                protected java.util.List<WikidataCelebrity> call() throws Exception {
+                    return WikidataClient.search(query);
+                }
+            };
+            task.setOnSucceeded(event -> {
+                if (token != searchRequest) {
+                    return; // A newer search owns the results.
+                }
+                tmdbSearchButton.setDisable(false);
+                stopTmdbLoading();
+                java.util.List<WikidataCelebrity> people = task.getValue();
+                tmdbResults.setItems(javafx.collections.FXCollections.observableArrayList(people));
+                boolean found = !people.isEmpty();
+                tmdbResults.setVisible(found);
+                tmdbResults.setManaged(found);
+                tmdbStatusLabel.setText(found
+                        ? people.size() + " result(s) - pick the celebrity"
+                        : "No match. Fill the fields below and upload a poster manually.");
+                showEmptyState(found ? null
+                        : "No match. Try another name or fill the fields manually.");
+            });
+            task.setOnFailed(event -> handleSearchFailure(token, task.getException()));
+            Thread thread = new Thread(task, "wikidata-search");
             thread.setDaemon(true);
             thread.start();
         }
@@ -953,6 +1036,67 @@ public class AddAssetDialogController {
         thread.start();
     }
 
+    /** Fills the name and poster from a picked Wikidata celebrity. */
+    private void pickCelebrity(WikidataCelebrity celebrity) {
+        selectedCelebrity = celebrity;
+        selectedMovie = null;
+        selectedTrack = null;
+        pendingCelebrityPoster = null;
+        if (celebrity.name() != null && !celebrity.name().isBlank()) {
+            titleField.setText(celebrity.name());
+        }
+        errorLabel.setText("");
+        tmdbResults.setVisible(false);
+        tmdbResults.setManaged(false);
+        tmdbResults.getSelectionModel().clearSelection();
+        showCelebritySelection(celebrity);
+        renderCelebrityPoster();
+        tmdbStatusLabel.setText(celebrity.hasPoster()
+                ? "Filled from Wikidata - check the name and poster below."
+                : "Name filled from Wikidata, but no poster was found - upload one manually.");
+        showEmptyState(null);
+    }
+
+    private void showCelebritySelection(WikidataCelebrity celebrity) {
+        tmdbSelection.setVisible(true);
+        tmdbSelection.setManaged(true);
+        tmdbTitleLabel.setText(celebrity.name());
+        tmdbMetaLabel.setText(celebrity.metaLine());
+        tmdbGenresLabel.setText(celebrity.hasPoster()
+                ? "Poster from Wikimedia Commons"
+                : "No poster on Wikidata - choose one below");
+
+        posterPreview.getChildren().clear();
+        int token = ++posterRequest;
+        showPosterPlaceholder();
+        if (celebrity.hasPoster()) {
+            Image ready = WikidataImages.cached(celebrity, CELEBRITY_POSTER_WIDTH);
+            if (ready != null) {
+                showSelectionPoster(ready);
+            } else {
+                WikidataImages.load(celebrity, CELEBRITY_POSTER_WIDTH, image -> {
+                    if (token != posterRequest) {
+                        return;
+                    }
+                    if (image == null) {
+                        showPosterPlaceholder();
+                    } else {
+                        showSelectionPoster(image);
+                    }
+                });
+            }
+        }
+    }
+
+    private void showSelectionPoster(Image image) {
+        ImageView view = new ImageView(image);
+        view.setFitWidth(posterPreview.getMaxWidth());
+        view.setFitHeight(posterPreview.getMaxHeight());
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        posterPreview.getChildren().setAll(view);
+    }
+
     /** Fills the title and genre tag from the picked Genius song. */
     private void applyGeniusToForm(GeniusSong song, String genre) {
         if (song.title() != null && !song.title().isBlank()) {
@@ -1084,20 +1228,34 @@ public class AddAssetDialogController {
     private void clearTmdbSelection() {
         selectedMovie = null;
         selectedTrack = null;
+        selectedCelebrity = null;
         posterRequest++;
+        celebrityPosterRequest++;
         tmdbResults.setVisible(false);
         tmdbResults.setManaged(false);
         tmdbResults.getItems().clear();
         if (editContentId != null && editData != null) {
-            // Put the saved poster and metadata back instead of an empty card.
-            tmdbStatusLabel.setText("Showing the saved poster again — search to replace it.");
-            showStoredPoster(editData);
+            if (AssetTypes.CELEBRITY.equals(selectedType())) {
+                tmdbSelection.setVisible(false);
+                tmdbSelection.setManaged(false);
+                tmdbStatusLabel.setText("Selection cleared — showing the saved poster.");
+                renderCelebrityPoster();
+            } else {
+                // Put the saved poster and metadata back instead of an empty card.
+                tmdbStatusLabel.setText("Showing the saved poster again — search to replace it.");
+                showStoredPoster(editData);
+            }
             return;
         }
         tmdbSelection.setVisible(false);
         tmdbSelection.setManaged(false);
         showPosterPlaceholder();
-        tmdbStatusLabel.setText("Selection cleared — the fields are yours to edit.");
+        if (AssetTypes.CELEBRITY.equals(selectedType())) {
+            renderCelebrityPoster();
+            tmdbStatusLabel.setText("Selection cleared — enter a name and choose a poster.");
+        } else {
+            tmdbStatusLabel.setText("Selection cleared — the fields are yours to edit.");
+        }
     }
 
     private static String shorten(String text, int max) {
@@ -1265,7 +1423,8 @@ public class AddAssetDialogController {
         boolean hasScenes = movie || song || esterEgg;
         boolean showPosterUpload = game || celebrity || esterEgg;
 
-        show(lookupBlock, game);
+        boolean hasLookup = game || celebrity;
+        show(lookupBlock, hasLookup);
         show(celebrityPosterBlock, showPosterUpload);
         show(categoryGenreGrid, game);
         show(hintsBlock, game);
@@ -1274,8 +1433,8 @@ public class AddAssetDialogController {
         if (posterBlockTitleLabel != null && posterBlockHintLabel != null) {
             if (celebrity) {
                 posterBlockTitleLabel.setText("Celebrity poster");
-                posterBlockHintLabel.setText("Add the celebrity's name and a poster. "
-                        + "More fields and the API provider will be added later.");
+                posterBlockHintLabel.setText("Search Wikidata above to fill the name and poster, "
+                        + "or choose your own poster. A poster is required.");
             } else if (esterEgg) {
                 posterBlockTitleLabel.setText("Easter egg poster");
                 posterBlockHintLabel.setText("Upload a poster for the Easter egg (optional). "
@@ -1325,6 +1484,12 @@ public class AddAssetDialogController {
             titleField.setPromptText("e.g. Tom Hanks");
         }
 
+        if (activeCheck != null) {
+            activeCheck.setText(esterEgg
+                    ? "Active — only one Easter Egg can be active; any previous one is disabled"
+                    : "Active — available in the guessing game");
+        }
+
         if (pendingFiles[0] == null) {
             scene1MetaLabel.setText(defaultMetaText(0));
         }
@@ -1350,8 +1515,9 @@ public class AddAssetDialogController {
         }
         selectedMovie = null;
         selectedTrack = null;
-        if (game) {
-            updateSearchUi(movie);
+        selectedCelebrity = null;
+        if (hasLookup) {
+            updateSearchUi(type);
         }
         if (showPosterUpload) {
             renderCelebrityPoster();
@@ -1405,29 +1571,74 @@ public class AddAssetDialogController {
         if (clearCelebrityPosterButton != null) {
             clearCelebrityPosterButton.setDisable(pendingCelebrityPoster == null);
         }
-        celebrityPosterPreview.getChildren().clear();
-        Image image = null;
+        int token = ++celebrityPosterRequest;
         if (pendingCelebrityPoster != null) {
+            Image image = null;
             try {
                 image = new Image(pendingCelebrityPoster.toURI().toString(), 320, 0, true, true);
             } catch (RuntimeException ignored) {
                 image = null;
             }
-        } else if (existingCelebrityPoster != null && !existingCelebrityPoster.isBlank()) {
-            image = PosterStore.load(existingCelebrityPoster, 320);
+            if (image != null && !image.isError()) {
+                displayCelebrityPoster(image);
+                return;
+            }
         }
-        if (image != null && !image.isError()) {
-            ImageView view = new ImageView(image);
-            view.setFitWidth(celebrityPosterPreview.getMaxWidth());
-            view.setFitHeight(celebrityPosterPreview.getMaxHeight());
-            view.setPreserveRatio(true);
-            view.setSmooth(true);
-            celebrityPosterPreview.getChildren().add(view);
-        } else {
-            Label placeholder = new Label("🖼");
-            placeholder.getStyleClass().add("poster-placeholder");
-            celebrityPosterPreview.getChildren().add(placeholder);
+        if (selectedCelebrity != null) {
+            if (selectedCelebrity.hasPoster()) {
+                Image ready = WikidataImages.cached(selectedCelebrity, CELEBRITY_POSTER_WIDTH);
+                if (ready != null) {
+                    displayCelebrityPoster(ready);
+                } else {
+                    showCelebrityPosterPlaceholder();
+                    WikidataCelebrity requested = selectedCelebrity;
+                    WikidataImages.load(requested, CELEBRITY_POSTER_WIDTH, image -> {
+                        if (token != celebrityPosterRequest || requested != selectedCelebrity) {
+                            return;
+                        }
+                        if (image == null) {
+                            showCelebrityPosterPlaceholder();
+                        } else {
+                            displayCelebrityPoster(image);
+                        }
+                    });
+                }
+                return;
+            }
+            showCelebrityPosterPlaceholder();
+            return;
         }
+        if (existingCelebrityPoster != null && !existingCelebrityPoster.isBlank()) {
+            Image image = PosterStore.load(existingCelebrityPoster, 320);
+            if (image != null && !image.isError()) {
+                displayCelebrityPoster(image);
+                return;
+            }
+        }
+        showCelebrityPosterPlaceholder();
+    }
+
+    private void displayCelebrityPoster(Image image) {
+        celebrityPosterPreview.getChildren().setAll(celebrityPosterNode(image));
+    }
+
+    private ImageView celebrityPosterNode(Image image) {
+        ImageView view = new ImageView(image);
+        view.setFitWidth(celebrityPosterPreview.getMaxWidth());
+        view.setFitHeight(celebrityPosterPreview.getMaxHeight());
+        view.setPreserveRatio(true);
+        view.setSmooth(true);
+        return view;
+    }
+
+    private void showCelebrityPosterPlaceholder() {
+        if (celebrityPosterPreview == null) {
+            return;
+        }
+        celebrityPosterPreview.getChildren().clear();
+        Label placeholder = new Label("🖼");
+        placeholder.getStyleClass().add("poster-placeholder");
+        celebrityPosterPreview.getChildren().add(placeholder);
     }
 
     // ------------------------------------------------------------------
@@ -1612,8 +1823,9 @@ public class AddAssetDialogController {
      * what makes "upload a scene and let the form fill itself" work.
      */
     private void applyParsedMetadata(MediaMetadataUtil.MediaInfo info) {
-        if (info == null || selectedMovie != null || selectedTrack != null) {
-            // A TMDB/Genius pick already supplied the real title.
+        if (info == null || selectedMovie != null || selectedTrack != null
+                || selectedCelebrity != null) {
+            // A TMDB/Genius/Wikidata pick already supplied the real title.
             return;
         }
         if (titleField.getText() == null || titleField.getText().isBlank()) {
@@ -1656,10 +1868,11 @@ public class AddAssetDialogController {
 
         if (celebrity) {
             boolean hasPoster = pendingCelebrityPoster != null
+                    || (selectedCelebrity != null && selectedCelebrity.hasPoster())
                     || (editing && existingCelebrityPoster != null
                     && !existingCelebrityPoster.isBlank());
             if (restoreContentId == null && !hasPoster) {
-                showError("Choose a poster for the celebrity.");
+                showError("Search Wikidata or choose a poster for the celebrity.");
                 return;
             }
         }
@@ -1744,6 +1957,7 @@ public class AddAssetDialogController {
                 ? List.copyOf(selectedGenres) : List.of();
         TmdbMovie movieChoice = movie ? selectedMovie : null;
         GeniusSong trackChoice = song ? selectedTrack : null;
+        WikidataCelebrity celebrityChoice = celebrity ? selectedCelebrity : null;
         File celebrityPosterChoice = pendingCelebrityPoster;
 
         saving = true;
@@ -1751,6 +1965,7 @@ public class AddAssetDialogController {
         saveButton.setText("Saving…");
         cancelButton.setDisable(true);
         closeButton.setDisable(true);
+        showSavingOverlay();
 
         Task<Integer> saveTask = new Task<>() {
             @Override
@@ -1762,8 +1977,14 @@ public class AddAssetDialogController {
                     int newYear = 0;
                     String newOverview = null;
                     if (celebrityPosterChoice != null && acceptsPosterUpload(type)) {
-                        // An admin-uploaded poster outranks any TMDB artwork.
+                        // An admin-uploaded poster outranks any API artwork.
                         newPoster = PosterStore.saveUpload(celebrityPosterChoice, title, type);
+                    } else if (celebrityChoice != null && celebrityChoice.hasPoster()) {
+                        try {
+                            newPoster = saveCelebrityPoster(celebrityChoice, title);
+                        } catch (IOException | RuntimeException ignored) {
+                            newPoster = null; // Keep the stored poster.
+                        }
                     } else if (movieChoice != null && movieChoice.hasPoster()) {
                         if (PosterStore.isAdminUploaded(existingCelebrityPoster)) {
                             newPoster = existingCelebrityPoster;
@@ -1869,8 +2090,16 @@ public class AddAssetDialogController {
                     }
                     String posterFile = null;
                     if (celebrityPosterChoice != null && acceptsPosterUpload(type)) {
-                        // An admin-uploaded poster outranks any TMDB artwork.
+                        // An admin-uploaded poster outranks any API artwork.
                         posterFile = PosterStore.saveUpload(celebrityPosterChoice, title, type);
+                    }
+                    if (posterFile == null && celebrityChoice != null && celebrityChoice.hasPoster()) {
+                        try {
+                            posterFile = saveCelebrityPoster(celebrityChoice, title);
+                        } catch (IOException | RuntimeException ignored) {
+                            // The asset is still usable without artwork.
+                            posterFile = null;
+                        }
                     }
                     if (posterFile == null && movieChoice != null && movieChoice.hasPoster()) {
                         try {
@@ -1910,12 +2139,14 @@ public class AddAssetDialogController {
             }
         };
         saveTask.setOnSucceeded(event -> {
+            hideSavingOverlay();
             closeDialog();
             if (onSaved != null) {
                 onSaved.run();
             }
         });
         saveTask.setOnFailed(event -> {
+            hideSavingOverlay();
             saving = false;
             saveButton.setDisable(false);
             saveButton.setText(saveButtonLabel);
@@ -1927,6 +2158,24 @@ public class AddAssetDialogController {
         Thread thread = new Thread(saveTask, "asset-save");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Saves a picked celebrity poster using the thumbnail bytes already loaded
+     * for the preview when available, so saving does not download it again.
+     */
+    private static String saveCelebrityPoster(WikidataCelebrity celebrity, String title)
+            throws IOException {
+        if (celebrity == null || !celebrity.hasPoster()) {
+            return null;
+        }
+        String imageUrl = celebrity.posterUrl(CELEBRITY_POSTER_WIDTH);
+        byte[] previewBytes = WikidataImages.cachedBytes(celebrity, CELEBRITY_POSTER_WIDTH);
+        if (previewBytes != null) {
+            return PosterStore.saveCelebrityBytes(
+                    previewBytes, imageUrl, title, celebrity.id());
+        }
+        return PosterStore.downloadCelebrity(imageUrl, title, celebrity.id());
     }
 
     private static boolean acceptsPosterUpload(String type) {
@@ -1969,11 +2218,63 @@ public class AddAssetDialogController {
     }
 
     private void closeDialog() {
+        hideSavingOverlay();
         if (inAppModal) {
             inAppModal = false;
             AdminModalHost.hide();
         } else if (stage != null) {
             stage.close();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Saving loader overlay (spinning flower + "Saving…")
+    // ------------------------------------------------------------------
+
+    private void initSaveLoader() {
+        if (saveLoaderGraphic == null) {
+            return;
+        }
+        Node graphic;
+        ImageView logo = new ImageView(Branding.logo());
+        if (logo.getImage() != null) {
+            logo.setFitWidth(58);
+            logo.setFitHeight(58);
+            logo.setPreserveRatio(true);
+            logo.setSmooth(true);
+            logo.getStyleClass().add("save-loader-logo");
+            saveSpin = new RotateTransition(Duration.millis(1100), logo);
+            saveSpin.setByAngle(360);
+            saveSpin.setCycleCount(RotateTransition.INDEFINITE);
+            saveSpin.setInterpolator(Interpolator.LINEAR);
+            graphic = logo;
+        } else {
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setPrefSize(36, 36);
+            spinner.setMaxSize(36, 36);
+            spinner.getStyleClass().add("page-loader-spinner");
+            graphic = spinner;
+        }
+        saveLoaderGraphic.getChildren().setAll(graphic);
+    }
+
+    private void showSavingOverlay() {
+        if (saveOverlay == null) {
+            return;
+        }
+        saveOverlay.setVisible(true);
+        saveOverlay.toFront();
+        if (saveSpin != null) {
+            saveSpin.playFromStart();
+        }
+    }
+
+    private void hideSavingOverlay() {
+        if (saveSpin != null) {
+            saveSpin.stop();
+        }
+        if (saveOverlay != null) {
+            saveOverlay.setVisible(false);
         }
     }
 

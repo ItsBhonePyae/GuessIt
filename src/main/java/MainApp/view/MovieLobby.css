@@ -2,8 +2,70 @@
    Base -pt-surface, cinema yellow -pt-primary and house red #c0362c for definition. */
 
 /* ============================================================== shell */
-.lobby-root { -fx-background-color: -pt-bg; }
-.lobby-shell { -fx-background-color: -pt-bg; }
+.lobby-root { -fx-background-color: transparent; }
+.lobby-shell { -fx-background-color: transparent; }
+
+/* Trailer video backdrop (re-homed from the shared player) + soft scrim. */
+.lobby-poster-stage { -fx-background-color: #131313; }
+.lobby-video-shade {
+    -fx-background-color: radial-gradient(center 50% 42%, radius 82%,
+        rgba(8, 8, 8, 0.42) 0%,
+        rgba(8, 8, 8, 0.62) 74%,
+        rgba(8, 8, 8, 0.74) 100%);
+}
+
+/* ====================================================== quick nav boxes */
+/* Small boxes sticking out from the left edge; hover expands the full box. */
+.quick-nav {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 22, 0.16, 0, 6);
+}
+.quick-box {
+    -fx-background-color: rgba(33, 33, 33, 0.88);
+    -fx-background-radius: 16;
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+    -fx-border-radius: 16;
+    -fx-border-width: 1;
+    -fx-padding: 10 16 10 10;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+.quick-box:hover { -fx-border-color: #A78BFA; }
+.quick-box-active {
+    -fx-background-color: -pt-primary;
+    -fx-border-color: rgba(255, 255, 255, 0.42);
+}
+.quick-box-active:hover { -fx-border-color: rgba(255, 255, 255, 0.62); }
+.quick-box-icon {
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-background-radius: 12;
+    -fx-border-color: rgba(255, 255, 255, 0.16);
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+}
+.quick-box-active .quick-box-icon {
+    -fx-background-color: rgba(22, 33, 10, 0.22);
+    -fx-border-color: transparent;
+}
+.quick-box-icon-svg {
+    -fx-fill: transparent;
+    -fx-stroke: #f4efe6;
+    -fx-stroke-width: 2;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.quick-box-active .quick-box-icon-svg { -fx-stroke: -pt-on-primary; }
+.quick-box-labels { -fx-alignment: center-left; }
+.quick-box-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f4efe6;
+}
+.quick-box-sub {
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(244, 239, 230, 0.68);
+}
+.quick-box-active .quick-box-title { -fx-text-fill: -pt-on-primary; }
+.quick-box-active .quick-box-sub { -fx-text-fill: -pt-on-primary; }
 
 .lobby-top {
     -fx-background-color: -pt-topbar;
@@ -221,8 +283,7 @@
 
 /* ============================================================== stage */
 .lobby-stage {
-    -fx-background-color: radial-gradient(center 58% 30%, radius 92%,
-        -pt-surface 0%, -pt-surface 52%, -pt-surface 100%);
+    -fx-background-color: transparent;
 }
 
 .poster-wall { -fx-padding: 0; -fx-background-color: transparent; }

@@ -38,6 +38,7 @@ public final class ContentSchema {
             addColumn(connection, "release_year", "SMALLINT NULL DEFAULT NULL");
             addColumn(connection, "overview", "TEXT NULL");
             ensureContentTypes(connection);
+            ensureSingleActiveEasterEgg(connection);
             ready = true;
         }
     }
@@ -63,6 +64,30 @@ public final class ContentSchema {
         }
         try (PreparedStatement ps = connection.prepareStatement(
                 "ALTER TABLE content MODIFY COLUMN content_type " + CONTENT_TYPE_ENUM)) {
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Cleans up older databases that already have several active Easter Eggs:
+     * only the newest active egg is kept active, the rest are disabled.
+     */
+    private static void ensureSingleActiveEasterEgg(Connection connection)
+            throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("""
+                UPDATE content
+                   SET is_active = 0, updated_at = NOW()
+                 WHERE LOWER(content_type) = 'ester_egg'
+                   AND is_active = 1
+                   AND content_id NOT IN (
+                       SELECT keep_id FROM (
+                           SELECT MAX(content_id) AS keep_id
+                             FROM content
+                            WHERE LOWER(content_type) = 'ester_egg'
+                              AND is_active = 1
+                       ) AS keeper
+                   )
+                """)) {
             ps.executeUpdate();
         }
     }

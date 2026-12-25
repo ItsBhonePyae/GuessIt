@@ -98,6 +98,26 @@ public final class EasterEggDao {
         }
     }
 
+    /**
+     * Only one Easter Egg may be active at a time. Disables every other active
+     * Easter Egg on the caller's connection (inside its transaction) so adding,
+     * editing or enabling an egg never leaves an older one active too.
+     */
+    public static int deactivateOthers(Connection connection, int keepContentId)
+            throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement("""
+                UPDATE content
+                   SET is_active = 0, updated_at = NOW()
+                 WHERE LOWER(content_type) = ?
+                   AND is_active = 1
+                   AND content_id <> ?
+                """)) {
+            ps.setString(1, AssetTypes.EASTER_EGG);
+            ps.setInt(2, keepContentId);
+            return ps.executeUpdate();
+        }
+    }
+
     /** Records that the current player opened this egg. */
     public static void markOpened(int userId, int contentId) {
         if (contentId <= 0) {

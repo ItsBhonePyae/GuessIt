@@ -21,6 +21,13 @@
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="MainApp.controller.SongLobbyController">
     <children>
+        <!-- Shared trailer video backdrop; re-homed here by TrailerBackground. -->
+        <StackPane fx:id="posterStage" maxHeight="1.7976931348623157E308"
+                   maxWidth="1.7976931348623157E308" minHeight="0.0" minWidth="0.0"
+                   styleClass="lobby-poster-stage" />
+        <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
+                styleClass="lobby-video-shade" />
+
         <BorderPane styleClass="lobby-shell">
                 <top>
                     <HBox alignment="CENTER_LEFT" prefHeight="64.0" spacing="14.0" styleClass="menu-header">
@@ -114,122 +121,29 @@
                     </HBox>
                 </top>
 
-            <left>
-                <VBox fx:id="rail" maxWidth="244.0" minWidth="244.0" prefWidth="244.0" spacing="18.0"
-                      styleClass="lobby-rail">
-                    <children>
-                        <!-- brand -->
-                        <VBox spacing="10.0">
-                            <children>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                    <children>
-                                        <VBox fx:id="railBrand" spacing="0.0">
-                                            <children>
-                                                <HBox alignment="CENTER_LEFT" spacing="9.0">
-                                                    <children>
-                                                        <ImageView fx:id="brandLogo" fitWidth="38.0" fitHeight="38.0"
-                                                                   preserveRatio="true" smooth="true" styleClass="rail-logo" />
-                                                        <VBox spacing="0.0">
-                                                            <children>
-                                                                <Label styleClass="rail-brand" text="GuessIt" />
-                                                                <Label styleClass="rail-sub" text="Song quiz" />
-                                                                <Label styleClass="rail-tagline" text="Name that track" />
-                                                            </children>
-                                                        </VBox>
-                                                    </children>
-                                                </HBox>
-                                            </children>
-                                        </VBox>
-                                        <Region HBox.hgrow="ALWAYS" />
-                                        <Button fx:id="railToggle" styleClass="rail-toggle" />
-                                    </children>
-                                </HBox>
-                                <HBox alignment="CENTER_LEFT" spacing="7.0">
-                                    <padding>
-                                        <Insets left="2.0" top="4.0" />
-                                    </padding>
-                                    <children>
-                                        <Region maxHeight="7.0" maxWidth="7.0" minHeight="7.0" minWidth="7.0"
-                                                prefHeight="7.0" prefWidth="7.0" styleClass="live-dot" />
-                                        <Label styleClass="rail-live" text="Song mode" />
-                                    </children>
-                                </HBox>
-                            </children>
-                        </VBox>
-
-                        <!-- navigation -->
-                        <VBox spacing="5.0">
-                            <children>
-                                <Button fx:id="singleplayerButton" alignment="CENTER_LEFT" contentDisplay="LEFT" graphicTextGap="12.0"
-                                        maxWidth="Infinity" mnemonicParsing="false" onAction="#play"
-                                        styleClass="nav-item-active" text="Singleplayer">
-                                    <graphic>
-                                        <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.71" scaleY="0.71"
-                                                 styleClass="icon-nav-gold" />
-                                    </graphic>
-                                </Button>
-                                <Button fx:id="historyButton" alignment="CENTER_LEFT" contentDisplay="LEFT"
-                                        graphicTextGap="12.0" maxWidth="Infinity" mnemonicParsing="false"
-                                        onAction="#history" styleClass="nav-item" text="History">
-                                    <graphic>
-                                        <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2"
-                                                 scaleX="0.71" scaleY="0.71" styleClass="icon-nav" />
-                                    </graphic>
-                                </Button>
-                            </children>
-                        </VBox>
-                        <Region VBox.vgrow="ALWAYS" />
-
-                        <VBox spacing="11.0">
-                            <children>
-                                <Region maxHeight="1.0" minHeight="1.0" prefHeight="1.0"
-                                        styleClass="rail-separator" />
-                                <HBox alignment="CENTER_LEFT" onMouseClicked="#openProfile" spacing="9.0"
-                                      styleClass="profile-row">
-                                    <children>
-                                        <StackPane fx:id="avatar" maxHeight="34.0" maxWidth="34.0" minHeight="34.0"
-                                                   minWidth="34.0" prefHeight="34.0" prefWidth="34.0"
-                                                   styleClass="avatar">
-                                            <children>
-                                                <Label fx:id="avatarLetter" styleClass="avatar-text" text="G" />
-                                            </children>
-                                        </StackPane>
-                                        <VBox fx:id="profileIdentity" spacing="0.0">
-                                            <children>
-                                                <Label fx:id="lblUser" styleClass="profile-name" text="Guest" />
-                                                <Label fx:id="lblUserMeta" styleClass="profile-meta"
-                                                       text="Guest pass" />
-                                            </children>
-                                        </VBox>
-                                    </children>
-                                </HBox>
-                                <Button fx:id="lblLogout" maxWidth="Infinity" onAction="#logout"
-                                        styleClass="rail-logout" text="Log out" />
-                            </children>
-                        </VBox>
-                    </children>
-                </VBox>
-            </left>
-
             <center>
                 <StackPane fx:id="stage" styleClass="lobby-stage">
                     <children>
-                        <!-- poster wall: rows drift slowly, filled by the controller -->
-                        <VBox fx:id="posterWall" alignment="CENTER_LEFT" fillWidth="false" spacing="14.0"
+                        <!-- poster wall kept out of the video backdrop; hidden -->
+                        <VBox fx:id="posterWall" managed="false" visible="false"
+                              alignment="CENTER_LEFT" fillWidth="false" spacing="14.0"
                               styleClass="poster-wall" />
 
-                        <Region styleClass="hero-shade" />
-                        <Region styleClass="theater-tint" />
+                        <Region managed="false" visible="false" styleClass="hero-shade" />
+                        <Region managed="false" visible="false" styleClass="theater-tint" />
 
-                        <VBox fx:id="heroPanel" alignment="CENTER_LEFT" maxWidth="760.0" spacing="14.0"
-                              styleClass="hero-panel" StackPane.alignment="CENTER_LEFT">
+                        <VBox fx:id="heroPanel" alignment="CENTER" maxWidth="900.0" spacing="14.0"
+                              styleClass="hero-panel" StackPane.alignment="CENTER">
                             <children>
-                                <Label fx:id="kickerLabel" styleClass="hero-kicker" text="SINGLEPLAYER" />
-                                <Label fx:id="headingLabel" styleClass="hero-heading" text="Guess the song" />
-                                <Label fx:id="subtitleLabel" maxWidth="560.0" styleClass="hero-subtitle"
+                                <Label fx:id="kickerLabel" alignment="CENTER" styleClass="hero-kicker"
+                                       text="SINGLEPLAYER" textAlignment="CENTER" />
+                                <Label fx:id="headingLabel" alignment="CENTER" styleClass="hero-heading"
+                                       text="Guess the song" textAlignment="CENTER" />
+                                <Label fx:id="subtitleLabel" alignment="CENTER" maxWidth="600.0"
+                                       styleClass="hero-subtitle"
                                        text="Hear a short clip, name the track and beat the clock. Every round hides one iconic song."
-                                       wrapText="true" />
-                                <HBox fx:id="ctaRow" alignment="CENTER_LEFT" spacing="12.0">
+                                       textAlignment="CENTER" wrapText="true" />
+                                <HBox fx:id="ctaRow" alignment="CENTER" spacing="12.0">
                                     <children>
                                         <Button fx:id="playButton" contentDisplay="LEFT" graphicTextGap="8.0"
                                                 mnemonicParsing="false" onAction="#play" styleClass="play-btn"
@@ -291,6 +205,72 @@
                                                text="No matches played yet" />
                                     </children>
                                 </StackPane>
+                            </children>
+                        </VBox>
+
+                        <!-- Quick nav: small boxes sticking out from the left edge.
+                             Hover reveals the full box; click to switch views. -->
+                        <VBox fx:id="quickNav" alignment="CENTER_LEFT" fillWidth="false" spacing="16.0"
+                              styleClass="quick-nav" StackPane.alignment="CENTER_LEFT">
+                            <StackPane.margin>
+                                <Insets left="20.0" />
+                            </StackPane.margin>
+                            <children>
+                                <Button fx:id="quickSingleplayer" alignment="CENTER_LEFT"
+                                        graphicTextGap="12.0" maxHeight="64.0" maxWidth="Infinity"
+                                        minHeight="64.0" minWidth="60.0" mnemonicParsing="false"
+                                        onAction="#showSingleplayer" prefWidth="60.0"
+                                        styleClass="quick-box, quick-box-active">
+                                    <graphic>
+                                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                            <children>
+                                                <StackPane alignment="CENTER" minHeight="42.0" minWidth="42.0"
+                                                           prefHeight="42.0" prefWidth="42.0"
+                                                           styleClass="quick-box-icon">
+                                                    <children>
+                                                        <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.8" scaleY="0.8"
+                                                                 styleClass="quick-box-icon-svg" />
+                                                    </children>
+                                                </StackPane>
+                                                <VBox fx:id="quickSingleplayerLabels" alignment="CENTER_LEFT"
+                                                      minWidth="150.0" prefWidth="150.0" spacing="2.0"
+                                                      styleClass="quick-box-labels">
+                                                    <children>
+                                                        <Label styleClass="quick-box-title" text="Singleplayer" />
+                                                        <Label styleClass="quick-box-sub" text="Start a match" />
+                                                    </children>
+                                                </VBox>
+                                            </children>
+                                        </HBox>
+                                    </graphic>
+                                </Button>
+                                <Button fx:id="quickHistory" alignment="CENTER_LEFT"
+                                        graphicTextGap="12.0" maxHeight="64.0" maxWidth="Infinity"
+                                        minHeight="64.0" minWidth="60.0" mnemonicParsing="false"
+                                        onAction="#history" prefWidth="60.0" styleClass="quick-box">
+                                    <graphic>
+                                        <HBox alignment="CENTER_LEFT" spacing="12.0">
+                                            <children>
+                                                <StackPane alignment="CENTER" minHeight="42.0" minWidth="42.0"
+                                                           prefHeight="42.0" prefWidth="42.0"
+                                                           styleClass="quick-box-icon">
+                                                    <children>
+                                                        <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M12 6v6l4 2"
+                                                                 scaleX="0.8" scaleY="0.8" styleClass="quick-box-icon-svg" />
+                                                    </children>
+                                                </StackPane>
+                                                <VBox fx:id="quickHistoryLabels" alignment="CENTER_LEFT"
+                                                      minWidth="150.0" prefWidth="150.0" spacing="2.0"
+                                                      styleClass="quick-box-labels">
+                                                    <children>
+                                                        <Label styleClass="quick-box-title" text="History" />
+                                                        <Label styleClass="quick-box-sub" text="Your past rounds" />
+                                                    </children>
+                                                </VBox>
+                                            </children>
+                                        </HBox>
+                                    </graphic>
+                                </Button>
                             </children>
                         </VBox>
 

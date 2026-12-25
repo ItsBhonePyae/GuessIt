@@ -2,6 +2,7 @@ package MainApp.app;
 
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
+import MainApp.util.AppFonts;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
 import MainApp.util.MediaMetadataUtil;
@@ -21,6 +22,7 @@ public class GuessItApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        AppFonts.load();
         Navigator.bind(stage);
         stage.setTitle("GuessIt");
         Branding.applyStageIcon(stage);

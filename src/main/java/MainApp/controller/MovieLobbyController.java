@@ -4,13 +4,13 @@ import MainApp.dao.CatalogDao;
 import MainApp.model.Movie;
 import MainApp.util.AuthLogout;
 import MainApp.util.Branding;
-import MainApp.util.CollapsibleRail;
 import MainApp.util.Icons;
 import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
 import MainApp.util.PageLifecycle;
 import MainApp.util.Skeleton;
 import MainApp.util.Session;
+import MainApp.util.TrailerBackground;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
@@ -54,6 +54,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * Movie lobby (idle screen): rows of real posters drift slowly back and forth
@@ -94,6 +95,7 @@ public class MovieLobbyController implements PageLifecycle {
 
     @FXML private StackPane lobbyRoot;
     @FXML private StackPane stage;
+    @FXML private StackPane posterStage;
     @FXML private VBox posterWall;
     @FXML private VBox heroPanel;
     @FXML private Label kickerLabel;
@@ -102,16 +104,11 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private HBox ctaRow;
     @FXML private Label libraryNote;
     @FXML private Label statusLabel;
-    @FXML private Label lblUser;
-    @FXML private Label lblUserMeta;
-    @FXML private StackPane avatar;
-    @FXML private Label avatarLetter;
-    @FXML private Button lblLogout;
-    @FXML private VBox rail;
-    @FXML private Button railToggle;
-    @FXML private VBox railBrand;
-    @FXML private ImageView brandLogo;
-    @FXML private VBox profileIdentity;
+    @FXML private VBox quickNav;
+    @FXML private Button quickSingleplayer;
+    @FXML private Button quickHistory;
+    @FXML private VBox quickSingleplayerLabels;
+    @FXML private VBox quickHistoryLabels;
     @FXML private ImageView topBrandLogo;
     @FXML private Button navSingleplayer;
     @FXML private Button navMultiplayer;
@@ -125,8 +122,6 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private Button btnSetting;
     @FXML private Button homeButton;
     @FXML private Button playButton;
-    @FXML private Button singleplayerButton;
-    @FXML private Button historyButton;
     @FXML private VBox historyPage;
     @FXML private ScrollPane historyScroll;
     @FXML private HBox historyCards;
@@ -143,9 +138,20 @@ public class MovieLobbyController implements PageLifecycle {
     private Skeleton.Shine libraryNoteShine;
     private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
 
+    /** The trailer video is the backdrop now, so the poster wall stays dormant. */
+    private final boolean videoBackdrop = true;
+
+    /** Quick-nav geometry: collapsed icon pill vs expanded full box. */
+    private static final double QUICK_COLLAPSED = 60;
+    private static final double QUICK_EXPANDED = 226;
+    private final Map<Button, Timeline> quickHoverTimelines = new HashMap<>();
+    private final List<Animation> quickNavAnimations = new ArrayList<>();
+    private Timeline historyAnim;
+
     private boolean introPlayed;
     private boolean historyOpen;
     private LobbyHistory historyView;
+    private Button activeQuick;
     private boolean pageVisible = true;
     private boolean disposed;
     private PlayerTopBar topBar;
@@ -160,24 +166,24 @@ public class MovieLobbyController implements PageLifecycle {
 
     @FXML
     void initialize() {
-        Branding.install(brandLogo);
-        applySession();
+        TrailerBackground.attach(posterStage);
         topBar = PlayerTopBar.install(lobbyRoot, new PlayerTopBar.Parts(
                 topBrandLogo, navSingleplayer, navMultiplayer, navParty,
                 btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
                 btnNotifications, notificationDot, btnSetting, homeButton),
                 this::home);
-        Icons.on(lblLogout, Feather.LOG_OUT, 13);
-        CollapsibleRail.install(rail, railToggle,
-                List.of(railBrand, profileIdentity),
-                List.of(singleplayerButton, historyButton, lblLogout));
         historyView = new LobbyHistory(historyScroll, historyCards, historyEmptyLabel,
                 historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle,
                 "movie");
         posterWall.setFillWidth(false);
+        clipQuickBoxes();
+        attachQuickHover();
+        setQuickActive(quickSingleplayer, true);
+        expandQuick(quickSingleplayer, quickSingleplayerLabels, true);
         clipStage();
         installResizeHandling();
         playIntro();
+        animateQuickNavIn();
         loadLibrary();
         installShortcuts();
     }
@@ -188,11 +194,13 @@ public class MovieLobbyController implements PageLifecycle {
             return;
         }
         pageVisible = true;
+        TrailerBackground.attach(posterStage);
         if (topBar != null) {
             topBar.onPageShown();
         }
         attachShortcutFilter();
         applyResponsiveHero();
+        animateQuickNavIn();
         rebuildWall();
     }
 
@@ -205,6 +213,11 @@ public class MovieLobbyController implements PageLifecycle {
         detachShortcutFilter();
         stopIntroAnimations();
         stopDrifts();
+        stopQuickAnimations();
+        if (historyAnim != null) {
+            historyAnim.stop();
+            historyAnim = null;
+        }
         rebuildDelay.stop();
         posterWall.getChildren().clear();
         posters.clear();
@@ -256,6 +269,7 @@ public class MovieLobbyController implements PageLifecycle {
             historyView.dispose();
             historyView = null;
         }
+        stopQuickAnimations();
         posterWall.getChildren().clear();
         posters.clear();
         imageCache.clear();
@@ -269,31 +283,6 @@ public class MovieLobbyController implements PageLifecycle {
         stage.setClip(clip);
         stage.setMinSize(0, 0);
         lobbyRoot.setMinSize(0, 0);
-    }
-
-    /* ===================================================== session / rail */
-
-    private void applySession() {
-        String name = Session.displayName();
-        lblUser.setText(name);
-        if (Session.signedIn()) {
-            // Same picture as the profile page and the account popover.
-            AvatarPicker.fillAccountAvatar(avatar, Session.userId(), name, "avatar-text", 34);
-        } else {
-            avatarLetter.setText("G");
-            avatar.getChildren().setAll(avatarLetter);
-        }
-
-        if (!Session.signedIn()) {
-            lblUserMeta.setText("Guest pass");
-            lblLogout.setText("Sign in");
-        } else if (Session.isAdmin()) {
-            lblUserMeta.setText("Administrator");
-            lblLogout.setText("Log out");
-        } else {
-            lblUserMeta.setText("GuessIt player");
-            lblLogout.setText("Log out");
-        }
     }
 
     /* =========================================================== library */
@@ -369,8 +358,16 @@ public class MovieLobbyController implements PageLifecycle {
 
     /* ========================================================= poster wall */
 
-    /** Rebuilds the drifting rows to exactly cover the current stage size. */
+    /** Rebuilds the drifting rows to exactly cover the current stage size.
+     *  The trailer video replaces the poster wall, so the wall stays dormant. */
     private void rebuildWall() {
+        if (videoBackdrop) {
+            stopDrifts();
+            posterWall.getChildren().clear();
+            posters.clear();
+            imageCache.clear();
+            return;
+        }
         double width = stage.getWidth();
         double height = stage.getHeight();
         if (width <= 1 || height <= 1) {
@@ -776,7 +773,7 @@ public class MovieLobbyController implements PageLifecycle {
     void play() {
         // The Singleplayer entry doubles as "back to the lobby" while History is open.
         if (historyOpen) {
-            showLobby();
+            showSingleplayer();
             return;
         }
         GameHost.openSetup();
@@ -787,12 +784,25 @@ public class MovieLobbyController implements PageLifecycle {
         HowToPlay.start();
     }
 
+    /** Clicking the History box slides the History page in from the left. */
     @FXML
     void history() {
+        setQuickActive(quickSingleplayer, false);
+        setQuickActive(quickHistory, true);
         setHistoryOpen(true);
         if (historyView != null) {
             historyView.open();
         }
+    }
+
+    /** Clicking the Singleplayer box reveals the centered Singleplayer view. */
+    @FXML
+    void showSingleplayer() {
+        if (historyOpen) {
+            setHistoryOpen(false);
+        }
+        setQuickActive(quickSingleplayer, true);
+        setQuickActive(quickHistory, false);
     }
 
     @FXML
@@ -802,17 +812,12 @@ public class MovieLobbyController implements PageLifecycle {
         }
     }
 
-    /** Shows the history page over the hero; the table body is filled later. */
+    /** Slides the History page in from the left (open) or out to the left (close). */
     private void setHistoryOpen(boolean open) {
         historyOpen = open;
-        historyPage.setVisible(open);
-        historyPage.setManaged(open);
         heroPanel.setVisible(!open);
         heroPanel.setManaged(!open);
         statusLabel.setVisible(!open);
-
-        setNavActive(singleplayerButton, !open);
-        setNavActive(historyButton, open);
 
         // The opaque history page hides the wall, so its drift can rest.
         if (open) {
@@ -820,13 +825,34 @@ public class MovieLobbyController implements PageLifecycle {
         } else {
             resumeDrifts();
         }
+        animateHistory(open);
+    }
 
+    private void animateHistory(boolean open) {
+        if (historyAnim != null) {
+            historyAnim.stop();
+            historyAnim = null;
+        }
         if (open) {
-            FadeTransition fade = new FadeTransition(Duration.millis(180), historyPage);
-            fade.setFromValue(0);
-            fade.setToValue(1);
-            fade.setInterpolator(Interpolator.EASE_OUT);
-            fade.play();
+            historyPage.setVisible(true);
+            historyPage.setManaged(true);
+            historyPage.setOpacity(1);
+            double from = -Math.max(historyPage.getWidth(), 760);
+            historyPage.setTranslateX(from);
+            historyAnim = new Timeline(new KeyFrame(Duration.millis(300),
+                    new KeyValue(historyPage.translateXProperty(), 0, Interpolator.EASE_OUT)));
+            historyAnim.setOnFinished(event -> historyPage.setTranslateX(0));
+            historyAnim.play();
+        } else {
+            double to = -Math.max(historyPage.getWidth(), 760);
+            historyAnim = new Timeline(new KeyFrame(Duration.millis(260),
+                    new KeyValue(historyPage.translateXProperty(), to, Interpolator.EASE_IN)));
+            historyAnim.setOnFinished(event -> {
+                historyPage.setTranslateX(0);
+                historyPage.setVisible(false);
+                historyPage.setManaged(false);
+            });
+            historyAnim.play();
         }
     }
 
@@ -834,50 +860,145 @@ public class MovieLobbyController implements PageLifecycle {
         setHistoryOpen(false);
     }
 
-    private static void setNavActive(Button button, boolean active) {
-        if (button == null) {
+    private static void setQuickActive(Button box, boolean active) {
+        if (box == null) {
             return;
         }
-        button.getStyleClass().removeAll("nav-item", "nav-item-active");
-        button.getStyleClass().add(active ? "nav-item-active" : "nav-item");
-        if (button.getGraphic() instanceof SVGPath icon) {
-            icon.getStyleClass().removeAll("icon-nav", "icon-nav-gold");
-            icon.getStyleClass().add(active ? "icon-nav-gold" : "icon-nav");
+        box.getStyleClass().removeAll("quick-box", "quick-box-active");
+        box.getStyleClass().add(active ? "quick-box-active" : "quick-box");
+    }
+
+    /* ============================================== quick-box interactions */
+
+    /** Clips each quick box so label text never spills while it is narrow. */
+    private void clipQuickBoxes() {
+        for (Button box : new Button[]{quickSingleplayer, quickHistory}) {
+            if (box == null) {
+                continue;
+            }
+            Rectangle clip = new Rectangle();
+            clip.widthProperty().bind(box.widthProperty());
+            clip.heightProperty().bind(box.heightProperty());
+            box.setClip(clip);
         }
+    }
+
+    private void attachQuickHover() {
+        hoverQuick(quickSingleplayer, quickSingleplayerLabels, () -> activeQuick == quickSingleplayer);
+        hoverQuick(quickHistory, quickHistoryLabels, () -> activeQuick == quickHistory);
+    }
+
+    private void hoverQuick(Button box, VBox labels, BooleanSupplier isActive) {
+        if (box == null || labels == null) {
+            return;
+        }
+        box.setOnMouseEntered(event -> expandQuick(box, labels, false));
+        box.setOnMouseExited(event -> {
+            if (!isActive.getAsBoolean()) {
+                collapseQuick(box, labels);
+            }
+        });
+    }
+
+    private void expandQuick(Button box, VBox labels, boolean keep) {
+        if (box == null) {
+            return;
+        }
+        stopQuickTimeline(box);
+        labels.setOpacity(keep ? 1 : labels.getOpacity());
+        Timeline expand = new Timeline(new KeyFrame(Duration.millis(keep ? 0 : 170),
+                new KeyValue(box.prefWidthProperty(), QUICK_EXPANDED, Interpolator.EASE_OUT)));
+        quickHoverTimelines.put(box, expand);
+        expand.play();
+    }
+
+    private void collapseQuick(Button box, VBox labels) {
+        if (box == null) {
+            return;
+        }
+        stopQuickTimeline(box);
+        labels.setOpacity(0);
+        Timeline collapse = new Timeline(new KeyFrame(Duration.millis(160),
+                new KeyValue(box.prefWidthProperty(), QUICK_COLLAPSED, Interpolator.EASE_OUT)));
+        quickHoverTimelines.put(box, collapse);
+        collapse.play();
+    }
+
+    private void stopQuickTimeline(Button box) {
+        Timeline existing = quickHoverTimelines.get(box);
+        if (existing != null) {
+            existing.stop();
+        }
+    }
+
+    private void stopQuickAnimations() {
+        for (Timeline timeline : quickHoverTimelines.values()) {
+            timeline.stop();
+        }
+        quickHoverTimelines.clear();
+        for (Animation animation : quickNavAnimations) {
+            animation.stop();
+        }
+        quickNavAnimations.clear();
+        for (Node node : new Node[]{quickSingleplayer, quickHistory}) {
+            if (node != null) {
+                node.setTranslateX(0);
+                node.setOpacity(1);
+            }
+        }
+    }
+
+    /** Intro: the two quick boxes slide in from the left, staggered. */
+    private void animateQuickNavIn() {
+        if (quickNav == null) {
+            return;
+        }
+        stopQuickAnimations();
+        Node[] boxes = {quickSingleplayer, quickHistory};
+        for (int i = 0; i < boxes.length; i++) {
+            Node box = boxes[i];
+            box.setTranslateX(-380);
+            box.setOpacity(0);
+            FadeTransition fade = new FadeTransition(Duration.millis(320), box);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            TranslateTransition slide = new TranslateTransition(Duration.millis(420), box);
+            slide.setFromX(-380);
+            slide.setToX(0);
+            slide.setInterpolator(Interpolator.EASE_OUT);
+            ParallelTransition step = new ParallelTransition(fade, slide);
+            step.setDelay(Duration.millis(90L * i));
+            step.setOnFinished(done -> {
+                box.setTranslateX(0);
+                box.setOpacity(1);
+            });
+            quickNavAnimations.add(step);
+            step.play();
+        }
+    }
+
+    /** Outro used by the home button: the boxes slide out to the left. */
+    private void animateQuickNavOut(Runnable after) {
+        if (quickNav == null) {
+            after.run();
+            return;
+        }
+        ParallelTransition all = new ParallelTransition();
+        for (Node box : new Node[]{quickSingleplayer, quickHistory}) {
+            if (box == null) {
+                continue;
+            }
+            TranslateTransition slide = new TranslateTransition(Duration.millis(300), box);
+            slide.setToX(-420);
+            slide.setInterpolator(Interpolator.EASE_IN);
+            all.getChildren().add(slide);
+        }
+        all.setOnFinished(event -> after.run());
+        all.play();
     }
 
     @FXML
     void home() {
-        Navigator.go("menu");
-    }
-
-    @FXML
-    void openProfile() {
-        if (!Session.signedIn()) {
-            info("Sign in to open your player profile.");
-            return;
-        }
-        ProfileDialog.show();
-    }
-
-    @FXML
-    void logout() {
-        if (!Session.signedIn()) {
-            Navigator.clear("login");
-            Navigator.go("login");
-            return;
-        }
-        AuthLogout.run();
-        Navigator.clear("menu");
-        Navigator.clear("movie");
-        Navigator.clear("song");
-        Navigator.go("login");
-    }
-
-    private void info(String message) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION, message);
-        alert.setHeaderText(null);
-        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-        alert.showAndWait();
+        animateQuickNavOut(() -> Navigator.go("menu"));
     }
 }

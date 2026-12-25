@@ -86,11 +86,12 @@ public final class TrailerBackground {
     private static int videoW;
     private static int videoH;
 
-    // Some trailer files carry baked-in black bars. A few decoded frames are
-    // sampled, then the picture area is cropped so every clip covers the page.
-    private static final int CROP_SAMPLES = 6;
-    private static final int CROP_START_FRAME = 30;
-    private static final int CROP_SAMPLE_EVERY = 24;
+    // Some trailer files carry baked-in black bars. The first few decoded
+    // frames are sampled immediately so the picture fills the page from the
+    // start instead of letterboxing for a second or two before cropping.
+    private static final int CROP_SAMPLES = 5;
+    private static final int CROP_START_FRAME = 1;
+    private static final int CROP_SAMPLE_EVERY = 1;
     private static final int CROP_BLACK = 24;
     private static volatile int cropTop;
     private static volatile int cropBottom;

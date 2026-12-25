@@ -25,11 +25,11 @@
         <StackPane fx:id="posterStage" maxHeight="1.7976931348623157E308"
                    maxWidth="1.7976931348623157E308" minHeight="0.0" minWidth="0.0"
                    styleClass="login-poster-stage" />
-        <Region maxHeight="1.7976931348623157E308" maxWidth="1.7976931348623157E308"
-                styleClass="auth-scrim" />
+        <Region fx:id="authScrim" maxHeight="1.7976931348623157E308"
+                maxWidth="1.7976931348623157E308" styleClass="auth-scrim" />
 
         <!-- ====================== retro ticket card (scaled to 86%) ====================== -->
-        <StackPane maxHeight="636.0" maxWidth="976.0" prefHeight="636.0" prefWidth="976.0">
+        <StackPane fx:id="authTicket" maxHeight="636.0" maxWidth="976.0" prefHeight="636.0" prefWidth="976.0">
             <transforms>
                 <Scale x="0.86" y="0.86" pivotX="488.0" pivotY="318.0" />
             </transforms>
@@ -136,15 +136,9 @@
                                                 <Button fx:id="passwordEye" focusTraversable="false" mnemonicParsing="false" styleClass="eye-button" />
                                             </children>
                                             <VBox.margin>
-                                                <Insets bottom="6.0" top="7.0" />
+                                                <Insets bottom="28.0" top="7.0" />
                                             </VBox.margin>
                                         </HBox>
-
-                                        <Label fx:id="statusLabel" minHeight="18.0" styleClass="status" text=" ">
-                                            <VBox.margin>
-                                                <Insets bottom="10.0" />
-                                            </VBox.margin>
-                                        </Label>
 
                                         <HBox alignment="CENTER_LEFT" spacing="10.0">
                                             <children>

@@ -84,6 +84,7 @@ public class MainMenuController implements PageLifecycle {
     @FXML private ImageView brandLogo;
     @FXML private StackPane posterStage;
     @FXML private VBox menuHero;
+    @FXML private HBox menuHeader;
     @FXML private VBox menuTopArea;
     @FXML private StackPane menuFooter;
     @FXML private StackPane menuRoot;
@@ -236,7 +237,7 @@ public class MainMenuController implements PageLifecycle {
         playPageIntro();
     }
 
-    /** Each landing box slides in from the left; the hero fades in. */
+    /** Landing intro: top bar drops from the top, left boxes slide in, hero fades. */
     private void playPageIntro() {
         if (menuRoot != null) {
             menuRoot.setMouseTransparent(false);
@@ -252,17 +253,41 @@ public class MainMenuController implements PageLifecycle {
             pageOutro.stop();
             pageOutro = null;
         }
+        // Arriving from sign-in / guest play: the auth ticket is still sliding
+        // out underneath, so the landing pieces enter together with it.
+        boolean fromAuth = "login".equals(Navigator.previousKey())
+                || "register".equals(Navigator.previousKey());
         if (menuSideStack != null) {
             menuSideStack.setTranslateX(0);
             menuSideStack.setOpacity(1);
         }
+        if (menuHeader != null) {
+            if (fromAuth) {
+                menuHeader.setTranslateY(-78);
+                menuHeader.setOpacity(0);
+            } else {
+                menuHeader.setTranslateY(0);
+                menuHeader.setOpacity(1);
+            }
+        }
         List<Animation> parts = new ArrayList<>();
-        addIntroSlide(parts, streakWidget, 0);
-        addIntroSlide(parts, dailyChallengeCard, 55);
-        addIntroSlide(parts, communityButton, 110);
+        if (fromAuth && menuHeader != null) {
+            TranslateTransition headerSlide = new TranslateTransition(
+                    Duration.millis(420), menuHeader);
+            headerSlide.setFromY(-78);
+            headerSlide.setToY(0);
+            headerSlide.setDelay(Duration.millis(40));
+            headerSlide.setInterpolator(Interpolator.EASE_OUT);
+            parts.add(headerSlide);
+            parts.add(fade(menuHeader, 0, 1, 260));
+        }
+        int baseDelay = fromAuth ? 70 : 0;
+        addIntroSlide(parts, streakWidget, baseDelay);
+        addIntroSlide(parts, dailyChallengeCard, baseDelay + 55);
+        addIntroSlide(parts, communityButton, baseDelay + 110);
         if (menuHero != null) {
             menuHero.setOpacity(0);
-            parts.add(fade(menuHero, 0, 1, 190));
+            parts.add(fade(menuHero, 0, 1, fromAuth ? 260 : 190));
         }
         if (parts.isEmpty()) {
             return;
@@ -299,7 +324,7 @@ public class MainMenuController implements PageLifecycle {
         node.setTranslateX(-110);
         node.setOpacity(0);
         parts.add(slide(node, -110, 0, 340, delay, Interpolator.EASE_OUT));
-        parts.add(fade(node, 0, 1, 340));
+        parts.add(fade(node, 0, 1, 340, delay));
     }
 
     /**
@@ -360,9 +385,15 @@ public class MainMenuController implements PageLifecycle {
     }
 
     private static FadeTransition fade(Node node, double from, double to, double millis) {
+        return fade(node, from, to, millis, 0);
+    }
+
+    private static FadeTransition fade(Node node, double from, double to,
+                                       double millis, double delay) {
         FadeTransition fade = new FadeTransition(Duration.millis(millis), node);
         fade.setFromValue(from);
         fade.setToValue(to);
+        fade.setDelay(Duration.millis(delay));
         fade.setInterpolator(Interpolator.EASE_OUT);
         return fade;
     }

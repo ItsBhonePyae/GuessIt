@@ -54,60 +54,75 @@
 }
 
 /* ======================================================== ticket card */
+/* GUESSIT Cinema Pass: charcoal card, violet brand stub, lime CTA. */
 .ticket-body {
-    -fx-fill: -pt-surface;
-    -fx-stroke: -pt-border;
-    -fx-stroke-width: 1.1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.02, 0, 12);
+    -fx-fill: #131313;
+    -fx-stroke: #4A4455;
+    -fx-stroke-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.42), 24, 0.12, 0, 8);
 }
-.ticket-stub { -fx-fill: -pt-primary; }
+.ticket-stub { -fx-fill: #4C1D95; }
 .ticket-seam-line {
-    -fx-stroke: rgba(240, 230, 215, 0.22);
+    -fx-stroke: rgba(237, 224, 255, 0.26);
     -fx-stroke-width: 1.2;
     -fx-stroke-dash-array: 3 7;
 }
 .admit-chip {
-    -fx-font-family: "Consolas";
-    -fx-font-size: 8.5px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #e4d9c9;
+    -fx-font-family: "Source Code Pro Semibold";
+    -fx-font-size: 9px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #EDE0FF;
     -fx-padding: 5 11;
-    -fx-background-color: rgba(0, 0, 0, 0.22);
+    -fx-background-color: rgba(19, 19, 19, 0.30);
     -fx-background-radius: 999;
-    -fx-border-color: rgba(240, 230, 215, 0.34);
+    -fx-border-color: rgba(237, 224, 255, 0.32);
     -fx-border-radius: 999;
     -fx-border-width: 1;
 }
 .stub-badge {
-    -fx-background-color: rgba(0, 0, 0, 0.20);
-    -fx-background-radius: 11;
-    -fx-border-color: rgba(240, 230, 215, 0.24);
-    -fx-border-radius: 11;
+    -fx-background-color: rgba(19, 19, 19, 0.28);
+    -fx-background-radius: 10;
+    -fx-border-color: rgba(237, 224, 255, 0.22);
+    -fx-border-radius: 10;
     -fx-border-width: 1;
 }
 .stub-title {
-    -fx-font-size: 46px;
-    -fx-font-weight: 900;
-    -fx-text-fill: #16210A;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 6, 0, 0, 3);
+    -fx-font-family: "Cantata One";
+    -fx-font-size: 40px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #EDE0FF;
 }
-.stub-tagline { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #16210A; }
-.stub-copy { -fx-font-size: 12.5px; -fx-text-fill: #1F2A12; -fx-line-spacing: 4px; }
-.barcode { -fx-font-family: "Consolas"; -fx-font-size: 20px; -fx-text-fill: rgba(22, 33, 10, 0.60); }
+.stub-tagline {
+    -fx-font-family: "Alata";
+    -fx-font-size: 14px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #EDE0FF;
+}
+.stub-copy {
+    -fx-font-family: "Alata";
+    -fx-font-size: 13px;
+    -fx-text-fill: rgba(237, 224, 255, 0.82);
+    -fx-line-spacing: 4px;
+}
+.barcode {
+    -fx-font-family: "Source Code Pro";
+    -fx-font-size: 20px;
+    -fx-text-fill: rgba(237, 224, 255, 0.48);
+}
 .stub-code {
-    -fx-font-family: "Consolas";
-    -fx-font-size: 7.5px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #16210A;
+    -fx-font-family: "Source Code Pro Semibold";
+    -fx-font-size: 9px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #EDE0FF;
 }
-.stub-rule { -fx-background-color: rgba(22, 33, 10, 0.22); }
+.stub-rule { -fx-background-color: rgba(237, 224, 255, 0.20); }
 .stub-foot, .stub-foot-soft {
-    -fx-font-family: "Consolas";
-    -fx-font-size: 8.5px;
-    -fx-font-weight: bold;
-    -fx-text-fill: #16210A;
+    -fx-font-family: "Source Code Pro Semibold";
+    -fx-font-size: 9px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #EDE0FF;
 }
-.stub-foot-soft { -fx-font-size: 6.5px; }
+.stub-foot-soft { -fx-font-size: 7.5px; }
 
 /* icons */
 .icon-stroke {
@@ -133,69 +148,149 @@
 
 /* =============================================================== form */
 .tab {
-    -fx-font-size: 13.5px; -fx-font-weight: bold; -fx-text-fill: -pt-muted;
-    -fx-alignment: center; -fx-background-radius: 4; -fx-cursor: hand;
+    -fx-font-family: "Alata";
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #CCC3D8;
+    -fx-alignment: center;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
     -fx-background-color: transparent;
 }
-.tab:hover { -fx-text-fill: -pt-text; }
+.tab:hover { -fx-text-fill: #E5E2E1; }
 .tab-active {
-    -fx-background-color: -pt-primary;
-    -fx-text-fill: -pt-on-primary;
-    -fx-font-size: 13.5px; -fx-font-weight: bold;
-    -fx-alignment: center; -fx-background-radius: 4; -fx-cursor: hand;
+    -fx-background-color: #4C1D95;
+    -fx-border-color: rgba(210, 187, 255, 0.22);
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: #EDE0FF;
+    -fx-font-family: "Alata";
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-background-radius: 8;
+    -fx-cursor: hand;
+}
+.auth-tab-indicator {
+    -fx-background-color: #4C1D95;
+    -fx-background-radius: 8;
+    -fx-border-color: rgba(210, 187, 255, 0.22);
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
 }
 .field-label {
-    -fx-font-family: "Consolas"; -fx-font-size: 9px; -fx-font-weight: bold;
-    -fx-text-fill: -pt-muted;
+    -fx-font-family: "Source Code Pro Semibold";
+    -fx-font-size: 11px;
+    -fx-font-weight: normal;
+    -fx-text-fill: #CCC3D8;
 }
 .field-wrap {
-    -fx-background-color: -pt-surface-2; -fx-background-radius: 6;
-    -fx-border-color: -pt-border; -fx-border-radius: 6; -fx-border-width: 1;
+    -fx-background-color: #202020;
+    -fx-background-radius: 8;
+    -fx-border-color: #4A4455;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
 }
+.field-wrap:hover { -fx-border-color: #6F657E; }
+.field-wrap.field-focused { -fx-border-color: #4CE346; }
+.field-wrap.field-invalid { -fx-border-color: #FFB4AB; }
+.field-wrap .icon-stroke { -fx-stroke: #958DA1; -fx-stroke-width: 2; }
 .field-input {
-    -fx-background-color: transparent; -fx-background-insets: 0;
-    -fx-border-color: transparent; -fx-border-width: 0;
-    -fx-text-fill: -pt-text; -fx-prompt-text-fill: -pt-muted;
-    -fx-font-size: 13px; -fx-padding: 10 0;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-font-family: "Alata";
+    -fx-font-size: 14px;
+    -fx-text-fill: #E5E2E1;
+    -fx-prompt-text-fill: #958DA1;
+    -fx-padding: 10 0;
 }
 .field-input:focused { -fx-background-color: transparent; -fx-border-color: transparent; }
 .eye-button {
     -fx-background-color: transparent;
-    -fx-background-radius: 4;
+    -fx-background-radius: 6;
     -fx-padding: 2;
     -fx-cursor: hand;
 }
-.eye-button:hover { -fx-background-color: rgba(128, 128, 128, 0.18); }
-.eye-button .ikonli-font-icon { -fx-icon-color: -pt-muted; }
-.eye-button:hover .ikonli-font-icon { -fx-icon-color: -pt-icon-hover; }
-.field-wrap.field-invalid { -fx-border-color: -pt-error; }
+.eye-button:hover { -fx-background-color: rgba(210, 187, 255, 0.12); }
+.eye-button .ikonli-font-icon { -fx-icon-color: #958DA1; }
+.eye-button:hover .ikonli-font-icon { -fx-icon-color: #D2BBFF; }
 .status { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -pt-error; }
 .link-brass {
-    -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -pt-primary;
+    -fx-font-family: "Alata";
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #D2BBFF;
     -fx-cursor: hand;
 }
-.caption { -fx-font-size: 10.5px; -fx-text-fill: -pt-muted; -fx-alignment: center; }
-.legal { -fx-font-family: "Consolas"; -fx-font-size: 9px; -fx-text-fill: rgba(220, 216, 208, 0.72); }
-.divider { -fx-background-color: -pt-border; }
+.link-brass:hover { -fx-text-fill: #4CE346; }
+.caption {
+    -fx-font-family: "Alata";
+    -fx-font-size: 12px;
+    -fx-text-fill: #958DA1;
+    -fx-alignment: center;
+}
+.legal {
+    -fx-font-family: "Source Code Pro";
+    -fx-font-size: 9px;
+    -fx-text-fill: rgba(204, 195, 216, 0.72);
+}
+.divider { -fx-background-color: #4A4455; }
 .social-btn {
-    -fx-background-color: -pt-surface-2; -fx-background-radius: 4;
-    -fx-border-color: -pt-border; -fx-border-radius: 4; -fx-border-width: 1;
-    -fx-text-fill: -pt-text; -fx-font-size: 12px; -fx-font-weight: bold;
-    -fx-padding: 12 14; -fx-cursor: hand;
+    -fx-background-color: #202020;
+    -fx-background-radius: 8;
+    -fx-border-color: #4A4455;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-font-family: "Alata";
+    -fx-text-fill: #E5E2E1;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 12 14;
+    -fx-cursor: hand;
 }
-.social-btn:hover { -fx-background-color: -pt-surface-2; -fx-border-color: -pt-border; -fx-text-fill: -pt-text; }
+.social-btn:hover {
+    -fx-background-color: #2A2A2A;
+    -fx-border-color: #958DA1;
+    -fx-text-fill: #E5E2E1;
+}
+.social-btn .icon-stroke-soft { -fx-stroke: #CCC3D8; -fx-stroke-width: 2; }
 .auth-btn {
-    -fx-background-color: -pt-primary; -fx-background-radius: 4;
-    -fx-text-fill: -pt-on-primary; -fx-font-size: 13px; -fx-font-weight: bold;
-    -fx-padding: 12 22; -fx-cursor: hand;
+    -fx-background-color: #4CE346;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-font-family: "Alata";
+    -fx-text-fill: #003A03;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 13 22;
+    -fx-cursor: hand;
 }
-.auth-btn:hover { -fx-background-color: -pt-primary-hover; }
-.remember { -fx-text-fill: -pt-muted; -fx-font-size: 11px; -fx-cursor: hand; }
+.auth-btn:hover { -fx-background-color: #32CD32; }
+.auth-btn:disabled { -fx-opacity: 0.55; }
+.remember {
+    -fx-font-family: "Alata";
+    -fx-text-fill: #CCC3D8;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
 .remember .box {
-    -fx-background-color: -pt-surface-2; -fx-background-radius: 3;
-    -fx-border-color: -pt-border; -fx-border-radius: 3; -fx-border-width: 1;
+    -fx-background-color: #202020;
+    -fx-background-radius: 4;
+    -fx-border-color: #4A4455;
+    -fx-border-radius: 4;
+    -fx-border-width: 1;
 }
-.remember:selected .box { -fx-background-color: -pt-primary; -fx-border-color: -pt-border; }
+.remember:selected .box {
+    -fx-background-color: #4CE346;
+    -fx-border-color: #4CE346;
+}
+.remember:selected .box .mark {
+    -fx-background-color: #003A03;
+    -fx-mark-color: #003A03;
+}
 .otp-modal-root { -fx-background-color: transparent; -fx-background: transparent; }
 .otp-modal-card {
     -fx-background-color: -pt-surface;
@@ -1028,7 +1123,8 @@
     -fx-border-color: -pt-border;
     -fx-border-radius: 10;
     -fx-border-width: 1;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
+    /* Light shadow: the old 24px blur was re-rasterized on every scroll frame. */
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 12, 0.1, 0, 4);
 }
 .profile-scroll {
     -fx-background-color: transparent;
@@ -1470,12 +1566,25 @@
 /* Main-menu poster slideshow */
 .menu-poster-stage { -fx-background-color: #212121; }
 /* Login poster backdrop */
-.login-poster-stage { -fx-background-color: #212121; }
+.login-poster-stage { -fx-background-color: #131313; }
 
 /* ============================================== page transition loader */
 .page-loader-scrim {
     -fx-background-color: -pt-bg;
     -fx-opacity: 0.78;
+}
+.landing-loader-scrim {
+    -fx-background-color: rgba(6, 8, 6, 0.58);
+}
+/* Just the spinning flower: no card, border or drop shadow behind it. */
+.landing-loader-card {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-effect: null;
+    -fx-padding: 0;
+}
+.landing-loader-card .page-loader-logo {
+    -fx-effect: null;
 }
 .page-loader {
     -fx-background-color: -pt-surface;
@@ -1617,6 +1726,15 @@
 }
 .notification-item-message { -fx-text-fill: -pt-muted; -fx-font-size: 11.5px; }
 .notification-item-time { -fx-text-fill: -pt-muted; -fx-font-size: 10px; }
+.notification-item-delete {
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-padding: 2 4;
+    -fx-cursor: hand;
+}
+.notification-item-delete:hover { -fx-background-color: -pt-surface; }
+.notification-item-delete .ikonli-font-icon { -fx-icon-color: -pt-muted; }
+.notification-item-delete:hover .ikonli-font-icon { -fx-icon-color: -pt-error; }
 .notification-status { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
 .notification-popover-button {
     -fx-background-color: -pt-surface-2;

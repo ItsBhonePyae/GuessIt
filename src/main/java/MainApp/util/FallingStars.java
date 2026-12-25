@@ -40,6 +40,7 @@ public final class FallingStars {
         Image starImage = new Image(
                 FallingStars.class.getResource(STAR_RESOURCE).toExternalForm());
         Canvas canvas = new Canvas();
+        canvas.getStyleClass().add("falling-stars");
         canvas.setMouseTransparent(true);
         canvas.setManaged(false);
         canvas.widthProperty().bind(host.widthProperty());
@@ -75,6 +76,7 @@ public final class FallingStars {
             public void handle(long now) {
                 if (canvas.getScene() == null) {
                     stop();
+                    last = 0;
                     return;
                 }
                 double width = canvas.getWidth();
@@ -93,10 +95,34 @@ public final class FallingStars {
                 }
             }
         };
-        timer.start();
+        // Pause while the auth page is off screen and resume when it returns
+        // (signing out later re-shows the cached sign-in page).
+        canvas.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null) {
+                timer.start();
+            } else {
+                timer.stop();
+            }
+        });
+        if (canvas.getScene() != null) {
+            timer.start();
+        }
 
         int index = Math.max(0, Math.min(layerIndex, host.getChildren().size()));
         host.getChildren().add(index, canvas);
+    }
+
+    /** The falling-star canvas installed on {@code host}, or null. */
+    public static javafx.scene.Node find(StackPane host) {
+        if (host == null) {
+            return null;
+        }
+        for (javafx.scene.Node child : host.getChildren()) {
+            if (child.getStyleClass().contains("falling-stars")) {
+                return child;
+            }
+        }
+        return null;
     }
 
     private static void draw(GraphicsContext gc, Star star, Image image, double time) {

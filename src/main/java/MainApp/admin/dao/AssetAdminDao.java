@@ -1,5 +1,6 @@
 package MainApp.admin.dao;
 
+import MainApp.dao.EasterEggDao;
 import MainApp.util.AssetTypes;
 import MainApp.util.DBUtil;
 import MainApp.admin.model.AssetRow;
@@ -59,10 +60,10 @@ public final class AssetAdminDao {
         }
         boolean deletedOnly = has(status) && "Deleted".equalsIgnoreCase(status.trim());
         if (deletedOnly) {
-            sql.append(" AND c.deleted_at IS NOT NULL");
+            sql.append(" AND c.deleted_at IS NOT NULL AND c.cleared_at IS NULL");
         } else {
             // Removed assets stay out of the normal views and only appear under Removed.
-            sql.append(" AND c.deleted_at IS NULL");
+            sql.append(" AND c.deleted_at IS NULL AND c.cleared_at IS NULL");
             if (has(status) && !"Any status".equalsIgnoreCase(status.trim())) {
                 sql.append(" AND c.is_active = ?");
             }
@@ -133,7 +134,7 @@ public final class AssetAdminDao {
                        COALESCE(SUM(LOWER(c.content_type) = 'celebrity'), 0),
                        COALESCE(SUM(LOWER(c.content_type) = 'ester_egg'), 0)
                   FROM content c
-                 WHERE c.deleted_at IS NULL
+                 WHERE c.deleted_at IS NULL AND c.cleared_at IS NULL
                 """;
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
@@ -152,18 +153,46 @@ public final class AssetAdminDao {
             throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
-            try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE content c SET is_active = ?, updated_at = NOW() "
-                            + "WHERE c.content_id = ? AND c.deleted_at IS NULL")) {
-                ps.setInt(1, active ? 1 : 0);
-                ps.setInt(2, contentId);
-                int changed = ps.executeUpdate();
+            c.setAutoCommit(false);
+            try {
+                String type = null;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT content_type FROM content "
+                                + "WHERE content_id = ? AND deleted_at IS NULL")) {
+                    ps.setInt(1, contentId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            type = rs.getString(1);
+                        }
+                    }
+                }
+                if (type == null) {
+                    c.rollback();
+                    return false;
+                }
+                if (active && AssetTypes.EASTER_EGG.equals(AssetTypes.normalize(type))) {
+                    EasterEggDao.deactivateOthers(c, contentId);
+                }
+                int changed;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE content c SET is_active = ?, updated_at = NOW() "
+                                + "WHERE c.content_id = ? AND c.deleted_at IS NULL")) {
+                    ps.setInt(1, active ? 1 : 0);
+                    ps.setInt(2, contentId);
+                    changed = ps.executeUpdate();
+                }
                 if (changed > 0) {
                     LogDao.insert(adminId, active ? "asset_enabled" : "asset_disabled", "asset",
                             "Asset #" + contentId + " (" + title + ") set to "
                                     + (active ? "Active" : "Inactive"));
                 }
+                c.commit();
                 return changed > 0;
+            } catch (SQLException ex) {
+                c.rollback();
+                throw ex;
+            } finally {
+                c.setAutoCommit(true);
             }
         }
     }
@@ -182,6 +211,7 @@ public final class AssetAdminDao {
                     SELECT content_id, title
                       FROM content
                      WHERE deleted_at IS NULL
+                       AND cleared_at IS NULL
                        AND LOWER(content_type) IN ('movie', 'song')
                        AND (poster_file IS NULL OR poster_file = '')
                      ORDER BY content_id
@@ -256,6 +286,7 @@ public final class AssetAdminDao {
                            c.poster_file, c.tmdb_id, c.release_year, c.overview
                       FROM content c
                      WHERE c.content_id = ? AND c.deleted_at IS NULL
+                       AND c.cleared_at IS NULL
                     """;
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setInt(1, contentId);
@@ -330,7 +361,7 @@ public final class AssetAdminDao {
                 String type;
                 try (PreparedStatement ps = c.prepareStatement(
                         "SELECT content_type FROM content WHERE content_id = ? "
-                                + "AND deleted_at IS NULL")) {
+                                + "AND deleted_at IS NULL AND cleared_at IS NULL")) {
                     ps.setInt(1, contentId);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) {
@@ -380,6 +411,12 @@ public final class AssetAdminDao {
                         }
                         ps.setInt(8, contentId);
                         ps.executeUpdate();
+                    }
+                }
+
+                if (AssetTypes.EASTER_EGG.equals(AssetTypes.normalize(type))) {
+                    if (active) {
+                        EasterEggDao.deactivateOthers(c, contentId);
                     }
                 }
 
@@ -543,6 +580,7 @@ public final class AssetAdminDao {
                              ORDER BY g.genre_id LIMIT 1) AS genre
                       FROM content c
                      WHERE c.content_id = ? AND c.deleted_at IS NOT NULL
+                       AND c.cleared_at IS NULL
                     """;
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setInt(1, contentId);
@@ -590,7 +628,8 @@ public final class AssetAdminDao {
                 int restored;
                 try (PreparedStatement ps = c.prepareStatement(
                         "UPDATE content SET deleted_at = NULL, is_active = 0, updated_at = NOW() "
-                                + "WHERE content_id = ? AND deleted_at IS NOT NULL")) {
+                                + "WHERE content_id = ? AND deleted_at IS NOT NULL "
+                                + "AND cleared_at IS NULL")) {
                     ps.setInt(1, contentId);
                     restored = ps.executeUpdate();
                 }
@@ -646,6 +685,40 @@ public final class AssetAdminDao {
         }
     }
 
+    /**
+     * Clears a removed asset from the admin console and the system while
+     * keeping its database row. Cleared rows no longer appear in the Removed
+     * view or any normal asset view.
+     */
+    public static boolean clear(int contentId, int adminId, String title) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            ensureDeletedAt(c);
+            c.setAutoCommit(false);
+            try {
+                int changed;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "UPDATE content SET cleared_at = NOW(), is_active = 0, updated_at = NOW() "
+                                + "WHERE content_id = ? AND deleted_at IS NOT NULL "
+                                + "AND cleared_at IS NULL")) {
+                    ps.setInt(1, contentId);
+                    changed = ps.executeUpdate();
+                }
+                if (changed > 0) {
+                    LogDao.insert(adminId, "asset_cleared", "asset",
+                            "Cleared removed asset #" + contentId + " (" + title
+                                    + ") from the admin console and system");
+                }
+                c.commit();
+                return changed > 0;
+            } catch (SQLException ex) {
+                c.rollback();
+                throw ex;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
+
     public static boolean delete(int contentId, int adminId, String title) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
@@ -654,7 +727,8 @@ public final class AssetAdminDao {
                 int changed;
                 try (PreparedStatement ps = c.prepareStatement(
                         "UPDATE content SET deleted_at = NOW(), is_active = 0, updated_at = NOW() "
-                                + "WHERE content_id = ? AND deleted_at IS NULL")) {
+                                + "WHERE content_id = ? AND deleted_at IS NULL "
+                                + "AND cleared_at IS NULL")) {
                     ps.setInt(1, contentId);
                     changed = ps.executeUpdate();
                 }
@@ -685,6 +759,12 @@ public final class AssetAdminDao {
             if (!columnExists(connection, "content", "deleted_at")) {
                 try (PreparedStatement ps = connection.prepareStatement(
                         "ALTER TABLE content ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL")) {
+                    ps.executeUpdate();
+                }
+            }
+            if (!columnExists(connection, "content", "cleared_at")) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "ALTER TABLE content ADD COLUMN cleared_at TIMESTAMP NULL DEFAULT NULL")) {
                     ps.executeUpdate();
                 }
             }

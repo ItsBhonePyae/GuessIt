@@ -98,14 +98,18 @@ public final class AdminDao {
         String time = LogDao.text(Timestamp.valueOf(LocalDateTime.now()));
         try (Connection c = DBUtil.getConnection()) {
             AssetAdminDao.ensureDeletedAt(c);
-            int pending = count(c, "SELECT COUNT(*) FROM user_tbl WHERE user_status = 'pending'");
+            UserDao.ensureClearedAt(c);
+            int pending = count(c, "SELECT COUNT(*) FROM user_tbl WHERE user_status = 'pending' "
+                    + "AND cleared_at IS NULL");
             int locked = count(c, "SELECT COUNT(*) FROM user_tbl "
-                    + "WHERE failed_login_attempts >= 5 OR locked_until > NOW()");
+                    + "WHERE (failed_login_attempts >= 5 OR locked_until > NOW()) "
+                    + "AND cleared_at IS NULL");
             int reports = count(c, "SELECT COUNT(*) FROM user_report "
                     + "WHERE report_status IN ('pending', 'reviewing')");
             int inactive = count(c,
                     "SELECT COUNT(*) FROM content WHERE is_active = 0 AND deleted_at IS NULL");
-            int twoFactor = count(c, "SELECT COUNT(*) FROM user_tbl WHERE two_factor_enabled = 1");
+            int twoFactor = count(c, "SELECT COUNT(*) FROM user_tbl "
+                    + "WHERE two_factor_enabled = 1 AND cleared_at IS NULL");
 
             if (pending > 0) {
                 items.add(new NotificationItem("Pending accounts",

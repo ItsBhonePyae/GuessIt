@@ -454,6 +454,16 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         restore.setManaged(deleted);
         restore.setOnAction(e -> confirmRestore(user));
 
+        Button clear = new Button("Clear");
+        clear.setGraphic(Icons.of(Feather.EYE_OFF, 12));
+        clear.getStyleClass().add("user-card-clear");
+        clear.setFocusTraversable(false);
+        clear.setTooltip(new javafx.scene.control.Tooltip(
+                "Clear from the admin view (keeps the database row)"));
+        clear.setVisible(deleted);
+        clear.setManaged(deleted);
+        clear.setOnAction(e -> confirmClear(user));
+
         Label name = new Label(nvl(user.username()));
         name.getStyleClass().add("user-card-name");
         Label email = new Label(nvl(user.email()));
@@ -469,7 +479,7 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
         VBox info = new VBox(6, avatar, name, email, meta);
         info.setAlignment(Pos.CENTER);
 
-        HBox controls = new HBox(4, menu, you, restore, close);
+        HBox controls = new HBox(4, menu, you, restore, clear, close);
         controls.setAlignment(Pos.TOP_RIGHT);
         StackPane.setAlignment(controls, Pos.TOP_RIGHT);
 
@@ -594,6 +604,31 @@ public class UserManagementController implements javafx.fxml.Initializable, Admi
                         }
                     } catch (SQLException e) {
                         String message = "Could not restore " + nvl(user.username())
+                                + ": " + e.getMessage();
+                        statusLabel.setText(message);
+                        Toast.error(statusLabel, message);
+                    }
+                });
+    }
+
+    private void confirmClear(UserRow user) {
+        AdminModalHost.showConfirmation("Clear removed account",
+                "Clear " + nvl(user.username()) + " from the admin console? Its database row stays,"
+                        + " but it will no longer appear in this console or in the system.",
+                confirmed -> {
+                    if (!confirmed) {
+                        return;
+                    }
+                    try {
+                        if (UserDao.clear(user.id(), AdminSession.id(), user.username())) {
+                            load();
+                            String message = "Cleared " + nvl(user.username())
+                                    + " from the admin view";
+                            statusLabel.setText(message + " · logged to admin_log");
+                            Toast.success(statusLabel, message);
+                        }
+                    } catch (SQLException e) {
+                        String message = "Could not clear " + nvl(user.username())
                                 + ": " + e.getMessage();
                         statusLabel.setText(message);
                         Toast.error(statusLabel, message);

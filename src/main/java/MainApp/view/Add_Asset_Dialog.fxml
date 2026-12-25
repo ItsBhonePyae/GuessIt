@@ -18,7 +18,9 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<VBox fx:id="dialogRoot" prefHeight="720.0" prefWidth="780.0" styleClass="dialog" stylesheets="@AddAssetDialog.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.AddAssetDialogController">
+<StackPane fx:id="dialogRoot" prefHeight="720.0" prefWidth="780.0" stylesheets="@AddAssetDialog.css" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.AddAssetDialogController">
+    <children>
+    <VBox fx:id="dialogCard" prefHeight="720.0" prefWidth="780.0" styleClass="dialog">
 
     <fx:define>
         <ToggleGroup fx:id="contentTypeGroup" />
@@ -76,7 +78,7 @@
                                 <children>
                                     <VBox spacing="10.0">
                                         <children>
-                                            <Label styleClass="muted" text="Searchingâ€¦" />
+                                            <Label styleClass="muted" text="Searching…" />
                                             <HBox alignment="CENTER_LEFT" spacing="12.0">
                                                 <children>
                                                     <Region prefHeight="66.0" prefWidth="44.0" styleClass="skeleton-block" />
@@ -135,7 +137,7 @@
                                             styleClass="row-action" />
                                 </children>
                             </HBox>
-                            <Label styleClass="muted"
+                            <Label fx:id="lookupHintLabel" styleClass="muted"
                                    text="Pick a match to fill the title, category, genres and poster, or enter everything manually and upload an optional poster."
                                    wrapText="true" />
                         </children>
@@ -177,7 +179,7 @@
                         <children>
                             <Label fx:id="posterBlockTitleLabel" styleClass="group-title" text="Celebrity poster" />
                             <Label fx:id="posterBlockHintLabel" styleClass="muted"
-                                   text="Add the celebrity's name and a poster. More fields and the API provider will be added later."
+                                   text="Search Wikidata or choose your own poster. A poster is required."
                                    wrapText="true" />
                             <HBox alignment="CENTER_LEFT" spacing="14.0">
                                 <children>
@@ -242,7 +244,7 @@
                             <VBox spacing="6.0" GridPane.columnIndex="0" GridPane.rowIndex="1" GridPane.columnSpan="2">
                                 <children>
                                     <Label styleClass="field-label" text="Status" />
-                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active â€” available in the guessing game" />
+                                    <CheckBox fx:id="activeCheck" selected="true" styleClass="check" text="Active — available in the guessing game" />
                                 </children>
                             </VBox>
                         </children>
@@ -265,7 +267,7 @@
                             <HBox alignment="CENTER_LEFT" spacing="10.0">
                                 <children>
                                     <Label fx:id="scenesTitleLabel" styleClass="group-title" text="Scenes" />
-                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips â€” duration is read from the file." wrapText="true" />
+                                    <Label fx:id="scenesHintLabel" styleClass="muted" text="Choose three clips — duration is read from the file." wrapText="true" />
                                 </children>
                             </HBox>
 
@@ -344,4 +346,17 @@
             <Button fx:id="saveButton" onAction="#onSave" styleClass="primary-button" text="Save asset" />
         </children>
     </HBox>
-</VBox>
+    </VBox>
+
+    <StackPane fx:id="saveOverlay" styleClass="save-overlay" visible="false">
+        <children>
+            <VBox alignment="CENTER" spacing="12.0" styleClass="save-loader">
+                <children>
+                    <StackPane fx:id="saveLoaderGraphic" styleClass="save-loader-graphic" />
+                    <Label styleClass="save-loader-label" text="Saving…" />
+                </children>
+            </VBox>
+        </children>
+    </StackPane>
+    </children>
+</StackPane>

@@ -115,6 +115,10 @@ public final class AssetDao {
             connection.setAutoCommit(false);
             try {
                 int contentId = insertContent(connection, asset);
+                if (asset.active() && AssetTypes.EASTER_EGG.equals(
+                        AssetTypes.normalize(asset.contentType()))) {
+                    EasterEggDao.deactivateOthers(connection, contentId);
+                }
                 insertScenes(connection, contentId, asset.scenes());
                 insertHints(connection, contentId, asset.hints());
                 if (asset.genres() != null) {
