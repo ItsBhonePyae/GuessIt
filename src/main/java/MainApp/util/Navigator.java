@@ -70,7 +70,7 @@ public final class Navigator {
             return;
         }
         if (!"menu".equals(page) && !"cards".equals(page) && !"movie".equals(page)
-                && !"admin".equals(page)
+                && !"celebrity".equals(page) && !"admin".equals(page)
                 && !"play".equals(page) && !"result".equals(page)) {
             showAuth("login");
             return;
@@ -83,6 +83,7 @@ public final class Navigator {
             case "movie" -> "MovieLobby.fxml";
             case "play" -> "Play.fxml";
             case "result" -> "Result.fxml";
+            case "celebrity" -> "CelebrityLobby.fxml";
             default -> throw new IllegalArgumentException("Unknown page: " + page);
         };
         try {

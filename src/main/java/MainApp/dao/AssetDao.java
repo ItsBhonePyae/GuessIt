@@ -101,6 +101,22 @@ public final class AssetDao {
         }
     }
 
+    /** True when a content row of this type already has the given TMDB id. */
+    public static boolean contentExists(String contentType, int tmdbId) throws SQLException {
+        if (tmdbId <= 0) {
+            return false;
+        }
+        try (Connection connection = DBUtil.getConnection();
+             PreparedStatement statement = connection.prepareStatement(
+                     "SELECT 1 FROM content WHERE content_type = ? AND tmdb_id = ? LIMIT 1")) {
+            statement.setString(1, contentType);
+            statement.setInt(2, tmdbId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     // ------------------------------------------------------------------
     // Write
     // ------------------------------------------------------------------

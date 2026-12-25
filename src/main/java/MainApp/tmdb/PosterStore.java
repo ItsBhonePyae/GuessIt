@@ -23,6 +23,14 @@ public final class PosterStore {
             "src/main/resources/assets/TMDB movie posters");
     private static final Path BUILD = projectRoot().resolve(
             "target/classes/assets/TMDB movie posters");
+
+    // Same storage for celebrity photos (TMDB person images).
+    public static final String CELEB_RESOURCE_DIR = "/assets/TMDB celebrity photos/";
+    private static final Path CELEB_SOURCE = projectRoot().resolve(
+            "src/main/resources/assets/TMDB celebrity photos");
+    private static final Path CELEB_BUILD = projectRoot().resolve(
+            "target/classes/assets/TMDB celebrity photos");
+
     private static final Map<String, Image> CACHE = new HashMap<>();
 
     private PosterStore() {
@@ -102,6 +110,29 @@ public final class PosterStore {
         return RESOURCE_DIR + name;
     }
 
+    /**
+     * Downloads the profile photo of a TMDB celebrity (once) and returns its
+     * resource path, e.g. {@code /assets/TMDB celebrity photos/zendaya-505710.jpg}.
+     */
+    public static String download(TmdbCelebrity celebrity) throws IOException {
+        String name = fileName(celebrity);
+        Path build = CELEB_BUILD.resolve(name);
+        if (Files.isReadable(build)) {
+            return CELEB_RESOURCE_DIR + name;
+        }
+        Path source = CELEB_SOURCE.resolve(name);
+        if (Files.isReadable(source)) {
+            copy(source, build);
+            return CELEB_RESOURCE_DIR + name;
+        }
+        byte[] bytes = TmdbClient.imageBytes(TmdbConfig.posterSize(), celebrity.posterPath());
+        Files.createDirectories(CELEB_SOURCE);
+        Files.write(source, bytes);
+        copy(source, build);
+        CACHE.remove(CELEB_RESOURCE_DIR + name);
+        return CELEB_RESOURCE_DIR + name;
+    }
+
     /** True when the poster for this movie is already downloaded. */
     public static boolean exists(String resourcePath) {
         if (resourcePath == null || resourcePath.isBlank()) {
@@ -141,14 +172,24 @@ public final class PosterStore {
         if (resourcePath == null || resourcePath.isBlank()) {
             return null;
         }
-        String name = resourcePath.startsWith(RESOURCE_DIR)
-                ? resourcePath.substring(RESOURCE_DIR.length())
-                : resourcePath;
-        File build = BUILD.resolve(name).toFile();
+        // Celebrity photos live in their own folder, so they need their own
+        // base directories; otherwise the path was resolved as if it were a
+        // movie poster and never found (history showed no celebrity image).
+        String name = resourcePath;
+        Path buildDir = BUILD;
+        Path sourceDir = SOURCE;
+        if (resourcePath.startsWith(RESOURCE_DIR)) {
+            name = resourcePath.substring(RESOURCE_DIR.length());
+        } else if (resourcePath.startsWith(CELEB_RESOURCE_DIR)) {
+            name = resourcePath.substring(CELEB_RESOURCE_DIR.length());
+            buildDir = CELEB_BUILD;
+            sourceDir = CELEB_SOURCE;
+        }
+        File build = buildDir.resolve(name).toFile();
         if (build.isFile()) {
             return build;
         }
-        File source = SOURCE.resolve(name).toFile();
+        File source = sourceDir.resolve(name).toFile();
         return source.isFile() ? source : null;
     }
 
@@ -185,5 +226,21 @@ public final class PosterStore {
             slug = slug.substring(0, 70).replaceAll("-+$", "");
         }
         return slug + "-" + movie.id() + ".jpg";
+    }
+
+    /** "Zendaya" -> "zendaya-505710.jpg" */
+    static String fileName(TmdbCelebrity celebrity) {
+        String name = celebrity.name() == null || celebrity.name().isBlank()
+                ? "celebrity" : celebrity.name();
+        String slug = name.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (slug.isBlank()) {
+            slug = "celebrity";
+        }
+        if (slug.length() > 70) {
+            slug = slug.substring(0, 70).replaceAll("-+$", "");
+        }
+        return slug + "-" + celebrity.id() + ".jpg";
     }
 }

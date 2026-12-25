@@ -25,9 +25,10 @@ public class GameSetupController {
     private GameHost host;
     private Stage stage;
 
-    public void init(GameHost host, int available) {
+    public void init(GameHost host, int available, String contentType) {
         this.host = host;
-        lblAvailable.setText(available + " playable movies");
+        lblAvailable.setText(available + ("celebrity".equals(contentType)
+                ? " playable celebrities" : " playable movies"));
         roundsSpinner.setValueFactory(new javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory(
                 1, Math.max(1, Math.min(10, available)), Math.min(3, Math.max(1, available))));
         secondsBox.setItems(javafx.collections.FXCollections.observableArrayList(30, 45, 60, 90, 120));

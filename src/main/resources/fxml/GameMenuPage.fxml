@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.shape.Rectangle?>
+
+<AnchorPane minHeight="804.0" minWidth="1300.0" prefHeight="860.0" prefWidth="1320.0" stylesheets="@../css/MainApp.css" xmlns="http://javafx.com/javafx/8.0.171" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Controller.GameMenuController">
+   <children>
+      <BorderPane layoutX="288.0" layoutY="253.0" prefHeight="200.0" prefWidth="200.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+         <center>
+            <ScrollPane fx:id="scrollpaneCards" fitToHeight="true" hbarPolicy="NEVER" prefHeight="540.0" prefWidth="1312.0" styleClass="cardsBackground" stylesheets="@../css/MainApp.css" vbarPolicy="NEVER" BorderPane.alignment="CENTER">
+               <content>
+                  <HBox fx:id="parentSlidesPane" prefHeight="500.0" prefWidth="0.0" spacing="100.0">
+                     <children>
+                        <StackPane fx:id="stpaneFirstSlide" maxHeight="586.0" maxWidth="800.0" minHeight="500.0" minWidth="650.0" prefHeight="500.0" prefWidth="650.0" stylesheets="@../css/MainApp.css">
+                           <children>
+                              <Rectangle arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="500.0" stroke="BLACK" strokeType="INSIDE" width="650.0" />
+                           </children>
+                        </StackPane>
+                        <StackPane fx:id="stpaneSecondSlide" layoutX="10.0" layoutY="10.0" maxHeight="586.0" maxWidth="800.0" minHeight="500.0" minWidth="650.0" prefHeight="500.0" prefWidth="650.0">
+                           <children>
+                              <Rectangle arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="500.0" stroke="BLACK" strokeType="INSIDE" width="650.0" />
+                           </children>
+                        </StackPane>
+                        <StackPane fx:id="stpaneThirdSlide" layoutX="1910.0" layoutY="10.0" maxHeight="586.0" maxWidth="800.0" minHeight="500.0" minWidth="650.0" prefHeight="500.0" prefWidth="650.0">
+                           <children>
+                              <Rectangle arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="500.0" stroke="BLACK" strokeType="INSIDE" width="650.0" />
+                           </children>
+                        </StackPane>
+                     </children>
+                  </HBox>
+               </content>
+            </ScrollPane>
+         </center>
+         <top>
+            <Pane fx:id="headerPane" minHeight="90.0" minWidth="1100.0" prefHeight="99.0" prefWidth="1320.0" BorderPane.alignment="CENTER" />
+         </top>
+         <bottom>
+            <Pane fx:id="footerPane" prefHeight="174.0" prefWidth="1300.0" BorderPane.alignment="CENTER">
+               <children>
+                  <HBox fx:id="pillPane" layoutX="441.0" layoutY="14.0" prefHeight="100.0" prefWidth="438.0" />
+               </children></Pane>
+         </bottom>
+      </BorderPane>
+   </children>
+</AnchorPane>

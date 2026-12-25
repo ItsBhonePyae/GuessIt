@@ -29,6 +29,8 @@ public final class GameHost {
     private int totalRounds;
     private int secondsPerRound;
     private String mode = GameDao.MODE_CHOICE;
+    // "movie" or "celebrity": picks the catalogue, the round screen and the lobby.
+    private String contentType = "movie";
     private List<GameDao.MovieInfo> deck = new ArrayList<>();
     private List<String> choiceTitles = new ArrayList<>();
     private final List<GameRoundResult> results = new ArrayList<>();
@@ -42,15 +44,25 @@ public final class GameHost {
     private int streak;
     private int bestStreak;
     private MoviePlay currentRound;
+    private CelebrityPlay currentCelebrityRound;
 
     public static void openSetup() {
+        openSetup("movie");
+    }
+
+    /** Opens the same setup dialog for the movie or the celebrity catalogue. */
+    public static void openSetup(String contentType) {
         try {
             FXMLLoader loader = new FXMLLoader(
                     GameHost.class.getResource("/fxml/MainApp/GameSetup.fxml"));
             Parent root = loader.load();
             GameSetupController controller = loader.getController();
             GameHost host = new GameHost();
-            controller.init(host, GameDao.loadPlayableMovies("movie").size());
+            host.contentType = contentType;
+            int available = host.isCelebrity()
+                    ? GameDao.loadPlayableCelebrities().size()
+                    : GameDao.loadPlayableMovies("movie").size();
+            controller.init(host, available, contentType);
 
             Stage stage = new Stage(StageStyle.TRANSPARENT);
             stage.initModality(Modality.APPLICATION_MODAL);
@@ -71,20 +83,26 @@ public final class GameHost {
         }
     }
 
+    boolean isCelebrity() {
+        return "celebrity".equals(contentType);
+    }
+
     public void startMatch(int rounds, int seconds, String selectedMode) {
         try {
-            List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies("movie");
-            if (movies.isEmpty()) {
+            List<GameDao.MovieInfo> items = isCelebrity()
+                    ? GameDao.loadPlayableCelebrities()
+                    : GameDao.loadPlayableMovies("movie");
+            if (items.isEmpty()) {
                 return;
             }
             totalRounds = Math.max(1, rounds);
             secondsPerRound = Math.max(10, seconds);
             mode = GameDao.MODE_SEARCH.equals(selectedMode)
                     ? GameDao.MODE_SEARCH : GameDao.MODE_CHOICE;
-            deck = buildDeck(movies, totalRounds);
-            choiceTitles = GameDao.loadChoiceTitles("movie", 14);
+            deck = buildDeck(items, totalRounds);
+            choiceTitles = GameDao.loadChoiceTitles(contentType, 14);
             userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
-            matchId = GameDao.startMatch(userId, mode, totalRounds);
+            matchId = GameDao.startMatch(userId, mode, totalRounds, contentType);
             results.clear();
             roundIndex = 0;
             totalScore = 0;
@@ -124,43 +142,84 @@ public final class GameHost {
 
     private void playRound() {
         disposeRound();
-        GameDao.MovieInfo movie = deck.get(roundIndex);
+        GameDao.MovieInfo item = deck.get(roundIndex);
         try {
+            int sceneId = item.hasScenes() ? item.sceneAt(0).sceneId() : 0;
             long roundId = GameDao.startRound(matchId, roundIndex + 1,
-                    movie.contentId(), movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId());
-
-            List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
-            for (GameDao.SceneInfo scene : movie.scenes()) {
-                scenes.add(new MoviePlay.SceneEntry(
-                        scene.sceneId(), MediaPath.resolve(scene.filePath())));
+                    item.contentId(), sceneId);
+            if (isCelebrity()) {
+                playCelebrityRound(item, roundId);
+            } else {
+                playMovieRound(item, roundId);
             }
-            List<String> suggestions = new ArrayList<>(choiceTitles);
-            suggestions.add(movie.title());
-            Collections.sort(suggestions);
-
-            FXMLLoader loader = new FXMLLoader(
-                    GameHost.class.getResource("/fxml/MainApp/Play.fxml"));
-            Parent root = loader.load();
-            MoviePlay play = loader.getController();
-            play.setListener(new MoviePlay.RoundListener() {
-                @Override
-                public void onLeave() {
-                    abandon();
-                }
-
-                @Override
-                public void onRoundComplete(GameRoundResult result) {
-                    completeRound(result);
-                }
-            });
-            play.startRound(new MoviePlay.RoundConfig(roundId, roundIndex + 1, totalRounds,
-                    mode, scenes, movie.hints(), pickChoices(movie.title()),
-                    suggestions, movie.title(), movie.contentId(), secondsPerRound, streak));
-            currentRound = play;
-            Navigator.show(root, "play");
         } catch (Exception e) {
             throw new IllegalStateException("Could not start round", e);
         }
+    }
+
+    private void playMovieRound(GameDao.MovieInfo movie, long roundId) throws Exception {
+        List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
+        for (GameDao.SceneInfo scene : movie.scenes()) {
+            scenes.add(new MoviePlay.SceneEntry(
+                    scene.sceneId(), MediaPath.resolve(scene.filePath())));
+        }
+        List<String> suggestions = new ArrayList<>(choiceTitles);
+        suggestions.add(movie.title());
+        Collections.sort(suggestions);
+
+        FXMLLoader loader = new FXMLLoader(
+                GameHost.class.getResource("/fxml/MainApp/Play.fxml"));
+        Parent root = loader.load();
+        MoviePlay play = loader.getController();
+        play.setListener(new MoviePlay.RoundListener() {
+            @Override
+            public void onLeave() {
+                abandon();
+            }
+
+            @Override
+            public void onRoundComplete(GameRoundResult result) {
+                completeRound(result);
+            }
+        });
+        play.startRound(new MoviePlay.RoundConfig(roundId, roundIndex + 1, totalRounds,
+                mode, scenes, movie.hints(), pickChoices(movie.title()),
+                suggestions, movie.title(), movie.contentId(), secondsPerRound, streak));
+        currentRound = play;
+        Navigator.show(root, "play");
+    }
+
+    /** Celebrity round: the photo from content.poster_file replaces the video. */
+    private void playCelebrityRound(GameDao.MovieInfo celebrity, long roundId) throws Exception {
+        List<String> suggestions = new ArrayList<>(choiceTitles);
+        suggestions.add(celebrity.title());
+        Collections.sort(suggestions);
+
+        FXMLLoader loader = new FXMLLoader(
+                GameHost.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
+        Parent root = loader.load();
+        CelebrityPlay play = loader.getController();
+        play.setListener(new CelebrityPlay.RoundListener() {
+            @Override
+            public void onLeave() {
+                abandon();
+            }
+
+            @Override
+            public void onRoundComplete(GameRoundResult result) {
+                completeRound(result);
+            }
+        });
+        // Same picture the lobby/admin downloaded from TMDB.
+        javafx.scene.image.Image photo =
+                MainApp.tmdb.PosterStore.load(celebrity.posterFile(), 900);
+        play.setGuessImage(photo);
+        play.startRound(new CelebrityPlay.RoundConfig(roundId, roundIndex + 1, totalRounds,
+                mode, celebrity.hints(), pickChoices(celebrity.title()),
+                suggestions, celebrity.title(), celebrity.contentId(),
+                secondsPerRound, streak));
+        currentCelebrityRound = play;
+        Navigator.show(root, "play");
     }
 
     private List<String> pickChoices(String answer) {
@@ -240,8 +299,8 @@ public final class GameHost {
     }
 
     public void exitSetup() {
-        Navigator.clear("movie");
-        Navigator.go("movie");
+        Navigator.clear(lobbyKey());
+        Navigator.go(lobbyKey());
     }
 
     public void done() {
@@ -263,13 +322,23 @@ public final class GameHost {
         disposeRound();
         Navigator.clear("play");
         Navigator.clear("movie");
-        Navigator.go("movie");
+        Navigator.clear("celebrity");
+        Navigator.go(lobbyKey());
+    }
+
+    /** The lobby page this match belongs to. */
+    private String lobbyKey() {
+        return isCelebrity() ? "celebrity" : "movie";
     }
 
     private void disposeRound() {
         if (currentRound != null) {
             currentRound.dispose();
             currentRound = null;
+        }
+        if (currentCelebrityRound != null) {
+            currentCelebrityRound.dispose();
+            currentCelebrityRound = null;
         }
     }
 }

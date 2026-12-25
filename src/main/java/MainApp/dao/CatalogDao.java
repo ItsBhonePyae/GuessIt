@@ -1,5 +1,6 @@
 package MainApp.dao;
 
+import MainApp.model.Celebrity;
 import MainApp.model.Movie;
 import MainApp.util.Db;
 
@@ -43,6 +44,28 @@ public final class CatalogDao {
                 }
             }
             return movies;
+        }
+    }
+
+    public static List<Celebrity> celebrities(String contentType, int limit) throws SQLException {
+        String sql = """
+        SELECT content_id, title, content_type, category
+          FROM content
+         WHERE is_active = 1 AND (? = 'all' OR content_type = ?)
+         ORDER BY RAND()
+         LIMIT ?
+        """;
+        try (Connection c = Db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, contentType);
+            ps.setString(2, contentType);
+            ps.setInt(3, limit);
+            List<Celebrity> celebrities = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    celebrities.add(new Celebrity(rs.getInt(1), rs.getString(2), rs.getString(3)));
+                }
+            }
+            return celebrities;
         }
     }
 

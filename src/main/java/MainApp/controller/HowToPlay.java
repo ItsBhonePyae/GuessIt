@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.dao.GameDao;
+import MainApp.tmdb.PosterStore;
 import MainApp.util.MediaPath;
 import MainApp.util.Navigator;
 import atlantafx.base.controls.Popover;
@@ -26,18 +27,21 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Guided "how to play" tour: the real movie play page with a random movie and
- * a popover on each button explaining what it does and what it costs.
+ * Guided "how to play" tour: the real play page with a random item and a
+ * popover on each button explaining what it does and what it costs.
  *
- * <p>The demo round runs without a {@link GameHost}, so nothing is written to
- * the database and tutorial plays never appear in the match history.</p>
+ * <p>Two variants share the same popover code: {@code "movie"} opens
+ * {@code Play.fxml} with {@link MoviePlay}, {@code "celebrity"} opens
+ * {@code PlayCelebrity.fxml} with {@link CelebrityPlay}. The demo round runs
+ * without a {@link GameHost}, so nothing is written to the database and
+ * tutorial plays never appear in the match history.</p>
  */
 final class HowToPlay {
 
     private record Step(String title, String body, String target) {
     }
 
-    private static final List<Step> STEPS = List.of(
+    private static final List<Step> MOVIE_STEPS = List.of(
             new Step("The clip",
                     "This is the movie scene for the round. Click the big button to "
                             + "pause or replay it. The first 3 seconds of every clip are free.",
@@ -72,8 +76,39 @@ final class HowToPlay {
                             + "History - this tour is not saved anywhere.",
                     "#leaveButton"));
 
+    // Only targets that exist in PlayCelebrity.fxml - no video/timeline here.
+    private static final List<Step> CELEBRITY_STEPS = List.of(
+            new Step("The photo",
+                    "This is the celebrity for the round. The picture is the only clue - "
+                            + "look at the face before you answer.",
+                    "#guessImage"),
+            new Step("Hint  (-1,500)",
+                    "Each hint costs 1,500 points and describes the celebrity a little "
+                            + "better. They get more specific as you use them.",
+                    "#hintButton"),
+            new Step("Choose Answer",
+                    "Type the name or pick one of the choices. A correct answer keeps "
+                            + "up to 10,000 points - every hint you used is already deducted.",
+                    "#chooseAnswerButton"),
+            new Step("Skip",
+                    "Ends the round with 0 points. Better than letting the timer run out "
+                            + "if you have no idea.",
+                    "#skipTextButton"),
+            new Step("The timer",
+                    "Each round lasts 60 seconds by default. At 0:00 the round ends and "
+                            + "you score nothing, so answer before it runs out.",
+                    "#lblTimer"),
+            new Step("Leave",
+                    "Leaves the match whenever you want. Only real matches are stored in "
+                            + "History - this tour is not saved anywhere.",
+                    "#leaveButton"));
+
     private final Parent root;
-    private final MoviePlay play;
+    private final Runnable pauseRound;
+    private final Runnable disposeRound;
+    private final String contentType;
+    private final String lobbyKey;
+    private final List<Step> steps;
     private final Popover popover = new Popover();
     private final VBox content = new VBox(10);
     private final Label stepLabel = new Label();
@@ -88,13 +123,31 @@ final class HowToPlay {
     private StackPane finalOverlay;
     private int index;
 
-    private HowToPlay(Parent root, MoviePlay play) {
+    private HowToPlay(Parent root, Runnable pauseRound, Runnable disposeRound,
+                      String contentType, List<Step> steps) {
         this.root = root;
-        this.play = play;
+        this.pauseRound = pauseRound;
+        this.disposeRound = disposeRound;
+        this.contentType = contentType;
+        this.lobbyKey = "celebrity".equals(contentType) ? "celebrity" : "movie";
+        this.steps = steps;
     }
 
     /** Opens the tour on a random playable movie. */
     static void start() {
+        start("movie");
+    }
+
+    /** Opens the tour for {@code "movie"} or {@code "celebrity"}. */
+    static void start(String contentType) {
+        if ("celebrity".equals(contentType)) {
+            startCelebrity();
+        } else {
+            startMovie();
+        }
+    }
+
+    private static void startMovie() {
         List<GameDao.MovieInfo> movies;
         try {
             movies = GameDao.loadPlayableMovies("movie");
@@ -133,7 +186,8 @@ final class HowToPlay {
                     HowToPlay.class.getResource("/fxml/MainApp/Play.fxml"));
             Parent root = loader.load();
             MoviePlay play = loader.getController();
-            HowToPlay tour = new HowToPlay(root, play);
+            HowToPlay tour = new HowToPlay(root, play::pauseVideo, play::dispose,
+                    "movie", MOVIE_STEPS);
 
             play.setListener(new MoviePlay.RoundListener() {
                 @Override
@@ -152,6 +206,64 @@ final class HowToPlay {
             tour.mount();
         } catch (Exception e) {
             throw new IllegalStateException("Could not open the how-to-play tour", e);
+        }
+    }
+
+    private static void startCelebrity() {
+        List<GameDao.MovieInfo> celebrities;
+        try {
+            celebrities = GameDao.loadPlayableCelebrities();
+        } catch (Exception e) {
+            celebrities = List.of();
+        }
+        if (celebrities.isEmpty()) {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION,
+                    "No playable celebrities yet - add celebrity content first.");
+            alert.setHeaderText(null);
+            alert.showAndWait();
+            return;
+        }
+
+        GameDao.MovieInfo celebrity = celebrities.get(new Random().nextInt(celebrities.size()));
+
+        List<String> titles;
+        try {
+            titles = new ArrayList<>(GameDao.loadChoiceTitles("celebrity", 20));
+        } catch (Exception e) {
+            titles = new ArrayList<>();
+        }
+        titles.removeIf(title -> title.equalsIgnoreCase(celebrity.title()));
+        Collections.shuffle(titles);
+        List<String> wrong = new ArrayList<>(titles.subList(0, Math.min(3, titles.size())));
+        List<String> suggestions = new ArrayList<>(titles);
+        suggestions.add(celebrity.title());
+        Collections.sort(suggestions);
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    HowToPlay.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
+            Parent root = loader.load();
+            CelebrityPlay play = loader.getController();
+            HowToPlay tour = new HowToPlay(root, play::pauseRound, play::dispose,
+                    "celebrity", CELEBRITY_STEPS);
+
+            play.setListener(new CelebrityPlay.RoundListener() {
+                @Override
+                public void onLeave() {
+                    tour.exit();
+                }
+            });
+            play.setGuessImage(PosterStore.load(celebrity.posterFile(), 900));
+            // roundId 0: this demo never touches the database.
+            play.startRound(new CelebrityPlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
+                    celebrity.hints(), wrong, suggestions, celebrity.title(),
+                    celebrity.contentId(), 300, 0));
+            play.skipCountdown();
+
+            Navigator.show(root, "tutorial");
+            tour.mount();
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not open the celebrity how-to-play tour", e);
         }
     }
 
@@ -196,19 +308,19 @@ final class HowToPlay {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox actions = new HBox(10, skipButton, spacer, backButton, nextButton);
-        actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        actions.setAlignment(Pos.CENTER_LEFT);
 
         content.getChildren().setAll(stepLabel, titleLabel, bodyLabel, actions);
     }
 
     private void showStep(int step) {
-        index = Math.max(0, Math.min(step, STEPS.size() - 1));
-        Step current = STEPS.get(index);
-        stepLabel.setText("STEP " + (index + 1) + " OF " + STEPS.size());
+        index = Math.max(0, Math.min(step, steps.size() - 1));
+        Step current = steps.get(index);
+        stepLabel.setText("STEP " + (index + 1) + " OF " + steps.size());
         titleLabel.setText(current.title());
         bodyLabel.setText(current.body());
         backButton.setDisable(index == 0);
-        nextButton.setText(index == STEPS.size() - 1 ? "Finish" : "Next");
+        nextButton.setText(index == steps.size() - 1 ? "Finish" : "Next");
 
         highlight(current.target());
         Node target = root.lookup(current.target());
@@ -246,9 +358,9 @@ final class HowToPlay {
     }
 
     private void next() {
-        // Do not let the clip keep running while the tour moves on.
-        play.pauseVideo();
-        if (index >= STEPS.size() - 1) {
+        // Do not let the round keep running while the tour moves on.
+        pauseRound.run();
+        if (index >= steps.size() - 1) {
             finish();
         } else {
             showStep(index + 1);
@@ -314,7 +426,7 @@ final class HowToPlay {
 
     private void startMatch() {
         cleanup();
-        GameHost.openSetup();
+        GameHost.openSetup(contentType);
     }
 
     private void exit() {
@@ -335,8 +447,8 @@ final class HowToPlay {
             stack.getChildren().remove(finalOverlay);
             finalOverlay = null;
         }
-        play.dispose();
+        disposeRound.run();
         Navigator.clear("tutorial");
-        Navigator.go("movie");
+        Navigator.go(lobbyKey);
     }
 }

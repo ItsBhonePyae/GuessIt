@@ -147,8 +147,10 @@ public class ResultController {
             default -> "broken_file";
         };
         try {
+            // A celebrity round has no scene; scene_id 0 would break its foreign key.
+            Integer sceneId = first.sceneId() > 0 ? first.sceneId() : null;
             GameDao.insertReport(userId > 0 ? userId : GameDao.currentUserId(),
-                    first.contentId(), first.sceneId(), key, text.trim());
+                    first.contentId(), sceneId, key, text.trim());
             Alert alert = new Alert(Alert.AlertType.INFORMATION, "Report sent. Thank you!");
             ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
             alert.showAndWait();

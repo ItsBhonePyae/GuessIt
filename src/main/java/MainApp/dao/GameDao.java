@@ -39,11 +39,26 @@ public final class GameDao {
         }
     }
 
-    /** A movie the player can be shown, with its ordered scenes and hints. */
+    /**
+     * One playable content row: a movie with its ordered scenes and hints, or
+     * a celebrity (no scenes) with the stored photo in {@code posterFile}.
+     */
     public record MovieInfo(int contentId, String title, String genre,
-                            List<SceneInfo> scenes, List<String> hints) {
+                            List<SceneInfo> scenes, List<String> hints,
+                            String posterFile) {
+        /** Keeps the old five-argument shape used by tests and movie callers. */
+        public MovieInfo(int contentId, String title, String genre,
+                         List<SceneInfo> scenes, List<String> hints) {
+            this(contentId, title, genre, scenes, hints, null);
+        }
+
         public SceneInfo sceneAt(int index) {
             return scenes.get(Math.max(0, Math.min(index, scenes.size() - 1)));
+        }
+
+        /** A celebrity round has no video scenes, only a photo. */
+        public boolean hasScenes() {
+            return !scenes.isEmpty();
         }
     }
 
@@ -90,13 +105,40 @@ public final class GameDao {
                     String title = rs.getString("title");
                     String genre = rs.getString("genre_name");
                     movies.add(new MovieInfo(id, title, genre,
-                            loadScenes(c, id), loadHints(c, id)));
+                            loadScenes(c, id), loadHints(c, id), null));
                 }
             }
         } catch (SQLException e) {
             System.err.println("Could not load movies: " + e.getMessage());
         }
         return movies;
+    }
+
+    /**
+     * Celebrities that are active and have a stored photo. They have no
+     * scenes, so the round screen shows {@code poster_file} instead of video.
+     */
+    public static List<MovieInfo> loadPlayableCelebrities() {
+        String sql = """
+                SELECT c.content_id, c.title, c.poster_file
+                  FROM content c
+                 WHERE c.content_type = 'celebrity' AND c.is_active = 1
+                   AND c.poster_file IS NOT NULL AND c.poster_file <> ''
+                 ORDER BY c.title
+                """;
+        List<MovieInfo> celebrities = new ArrayList<>();
+        try (Connection c = DBUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                int id = rs.getInt("content_id");
+                celebrities.add(new MovieInfo(id, rs.getString("title"), null,
+                        List.of(), loadHints(c, id), rs.getString("poster_file")));
+            }
+        } catch (SQLException e) {
+            System.err.println("Could not load celebrities: " + e.getMessage());
+        }
+        return celebrities;
     }
 
     private static List<SceneInfo> loadScenes(Connection c, int contentId) throws SQLException {
@@ -224,18 +266,20 @@ public final class GameDao {
     //  Match / round log
     // ------------------------------------------------------------------
 
-    public static long startMatch(int userId, String mode, int totalRounds) throws SQLException {
+    public static long startMatch(int userId, String mode, int totalRounds, String contentType)
+            throws SQLException {
         String sql = """
                 INSERT INTO game_match
                     (user_id, content_type, answer_mode, game_status, total_rounds,
                      correct_rounds, total_score, total_exp_earned, hints_used, best_streak)
-                VALUES (?, 'movie', ?, 'in_progress', ?, 0, 0, 0, 0, 0)
+                VALUES (?, ?, ?, 'in_progress', ?, 0, 0, 0, 0, 0)
                 """;
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setInt(1, userId);
-            ps.setString(2, mode);
-            ps.setInt(3, totalRounds);
+            ps.setString(2, contentType);
+            ps.setString(3, mode);
+            ps.setInt(4, totalRounds);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) return keys.getLong(1);
@@ -257,7 +301,8 @@ public final class GameDao {
             ps.setLong(1, matchId);
             ps.setInt(2, roundNumber);
             ps.setInt(3, contentId);
-            ps.setInt(4, sceneId);
+            // A celebrity round has no scene; scene_id has a foreign key.
+            if (sceneId > 0) ps.setInt(4, sceneId); else ps.setNull(4, Types.INTEGER);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) return keys.getLong(1);
@@ -278,7 +323,8 @@ public final class GameDao {
                 """;
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, sceneId);
+            // A celebrity round has no scene; scene_id has a foreign key.
+            if (sceneId > 0) ps.setInt(1, sceneId); else ps.setNull(1, Types.INTEGER);
             ps.setInt(2, scenesViewed);
             ps.setInt(3, hintsUsed);
             ps.setBoolean(4, correct);

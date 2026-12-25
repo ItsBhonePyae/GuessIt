@@ -120,6 +120,74 @@ public final class TmdbClient {
                 decimal(row.get("vote_average")));
     }
 
+    /** Searches people (celebrities) by name, same pattern as {@link #search(String)}. */
+    public static List<TmdbCelebrity> searchCelebrities(String query) throws IOException {
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        String url = "/search/person?query=" + encode(query.trim())
+                + "&page=1&include_adult=false&language=" + encode(TmdbConfig.language());
+        Map<String, Object> root = object(url, SEARCH_TTL);
+
+        List<TmdbCelebrity> people = new ArrayList<>();
+        for (Object item : list(root.get("results"))) {
+            Map<String, Object> row = map(item);
+            int id = integer(row.get("id"));
+            if (id <= 0) {
+                continue;
+            }
+            // known_for is a list of movie/TV objects; keep their titles.
+            List<String> knownFor = new ArrayList<>();
+            for (Object known : list(row.get("known_for"))) {
+                Map<String, Object> entry = map(known);
+                String title = text(entry.get("title"));
+                if (title.isBlank()) {
+                    title = text(entry.get("name"));
+                }
+                if (!title.isBlank()) {
+                    knownFor.add(title);
+                }
+            }
+            people.add(new TmdbCelebrity(
+                    id,
+                    text(row.get("name")),
+                    text(row.get("original_name")),
+                    text(row.get("known_for_department")),
+                    text(row.get("profile_path")),
+                    String.join(", ", knownFor),
+                    "",   // people have no original language
+                    "",   // birthday / birth place / biography come from the details call
+                    "",
+                    ""));
+        }
+        return people;
+    }
+
+    /** Full record for one person: adds birthday, place of birth and biography. */
+    public static TmdbCelebrity celebrityDetails(int personId) throws IOException {
+        Map<String, Object> row = object("/person/" + personId + "?language="
+                + encode(TmdbConfig.language()), DETAIL_TTL);
+
+        String alias = "";
+        for (Object value : list(row.get("also_known_as"))) {
+            alias = text(value);
+            if (!alias.isBlank()) {
+                break;
+            }
+        }
+        return new TmdbCelebrity(
+                integer(row.get("id")),
+                text(row.get("name")),
+                alias.isBlank() ? text(row.get("name")) : alias,
+                text(row.get("known_for_department")),
+                text(row.get("profile_path")),
+                "",   // known_for is only in the search response
+                "",
+                text(row.get("birthday")),
+                text(row.get("place_of_birth")),
+                text(row.get("biography")));
+    }
+
     /** Poster URL on TMDB's own CDN. */
     public static String imageUrl(String size, String posterPath) {
         String path = posterPath != null && posterPath.startsWith("/")

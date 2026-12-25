@@ -199,6 +199,7 @@ public class MenuCardsController {
         setUpCard(movieCard, 0, "view-3d-cinema-theatre-room.jpg");
         setUpCard(songCard, 1,
                 "beautiful-shot-live-concert-performance-with-yellow-light-show-big-crowd-cheering.jpg");
+        // Celebrity is playable now, so its artwork is not dimmed/blurred.
         setUpCard(celebrityCard, 2, "red-carpet-luxury-hotel.jpg");
 
         dots[0] = dot1; dots[1] = dot2; dots[2] = dot3;
@@ -231,7 +232,8 @@ public class MenuCardsController {
 
     @FXML void openCelebrity(MouseEvent event) {
         if (isClick(event)) {
-            announceLocked(celebrityCard);
+            Navigator.clear("celebrity");
+            Navigator.go("celebrity");
         }
     }
 
@@ -263,7 +265,8 @@ public class MenuCardsController {
         card.setClip(clip);
         card.setCache(true);
         card.setCacheHint(CacheHint.SPEED);
-        addPoster(card, posterName, index > 0);
+        // Only the song card is still locked, so only it gets the soft-focus art.
+        addPoster(card, posterName, index == 1);
         addBorder(card);
 
         card.setOnKeyPressed(event -> {
@@ -271,8 +274,11 @@ public class MenuCardsController {
                 if (index == 0) {
                     Navigator.clear("movie");
                     Navigator.go("movie");
+                } else if (index == 2) {
+                    Navigator.clear("celebrity");
+                    Navigator.go("celebrity");
                 } else {
-                    announceLocked(index == 1 ? songCard : celebrityCard);
+                    announceLocked(songCard);
                 }
                 event.consume();
             }

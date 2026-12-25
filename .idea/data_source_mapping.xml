@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/ForgetPasswordController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/GameMenuController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/LoginController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/MenuController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/OtpController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+    <file url="file://$PROJECT_DIR$/src/main/java/Controller/RegisterController.java" value="1e74281d-5116-43df-9830-8d66c928a84a" />
+  </component>
+</project>

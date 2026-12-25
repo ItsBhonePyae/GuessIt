@@ -1,0 +1,308 @@
+
+/* =========================================
+   MAIN BACKGROUND
+========================================= */
+
+.root {
+    -fx-background-color: #160a0b;
+}
+
+
+/* =========================================
+   MAIN OTP CARD
+========================================= */
+
+.otp-card {
+    -fx-background-color: linear-gradient(
+            to bottom,
+            #312520 0%,
+            #241615 65%,
+            #550108 100%
+    );
+
+    -fx-background-radius: 30px;
+
+    -fx-border-color: rgba(245, 183, 10, 0.45);
+    -fx-border-radius: 30px;
+    -fx-border-width: 1.5px;
+
+    -fx-effect: dropshadow(
+            gaussian,
+            rgba(0, 0, 0, 0.72),
+            32,
+            0.2,
+            0,
+            10
+    );
+}
+
+
+/* =========================================
+   EMAIL ICON
+========================================= */
+
+.email-circle {
+    -fx-fill: #312520;
+
+    -fx-stroke: #f5b70a;
+    -fx-stroke-width: 2px;
+}
+
+.email-icon {
+    -fx-font-size: 40px;
+    -fx-text-fill: #f5b70a;
+}
+
+.notification-dot {
+    -fx-fill: #df2531;
+
+    -fx-stroke: #312520;
+    -fx-stroke-width: 1.5px;
+}
+
+
+/* =========================================
+   TITLE
+========================================= */
+
+.title-label {
+    -fx-font-size: 36px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #ffffff;
+}
+
+
+/* =========================================
+   DESCRIPTION
+========================================= */
+
+.description-label {
+    -fx-font-size: 22px;
+
+    -fx-text-fill: rgba(255, 255, 255, 0.8);
+}
+
+
+/* =========================================
+   EMAIL ADDRESS
+========================================= */
+
+.email-label {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #f5b70a;
+
+    -fx-background-color: #312520;
+
+    -fx-border-color: rgba(245, 183, 10, 0.5);
+    -fx-border-width: 1px;
+
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+
+    -fx-padding: 8px 15px;
+}
+
+
+/* =========================================
+   MOVIE FILMSTRIP
+========================================= */
+
+.filmstrip-roll {
+    -fx-background-color: linear-gradient(
+            to bottom,
+            #d8c7a8 0%,
+            #c9b18a 50%,
+            #bda783 100%
+    );
+
+    -fx-background-radius: 10px;
+
+    -fx-border-color: #f5b70a;
+    -fx-border-width: 2px;
+    -fx-border-radius: 10px;
+
+    -fx-padding: 12px 15px;
+
+    -fx-effect: dropshadow(
+            gaussian,
+            rgba(0, 0, 0, 0.78),
+            20,
+            0.25,
+            0,
+            6
+    );
+}
+
+
+/* =========================================
+   FILM PERFORATIONS
+========================================= */
+
+.sprocket-hole {
+    -fx-background-color: #312520;
+
+    -fx-border-color: rgba(49, 37, 32, 0.85);
+    -fx-border-width: 1px;
+
+    -fx-background-radius: 3px;
+    -fx-border-radius: 3px;
+
+    -fx-min-width: 10px;
+    -fx-max-width: 10px;
+
+    -fx-min-height: 7px;
+    -fx-max-height: 7px;
+}
+
+
+/* =========================================
+   OTP TEXTFIELDS
+========================================= */
+
+.otp-field {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #1b1210;
+    -fx-alignment: center;
+
+    -fx-background-color: linear-gradient(
+            to bottom,
+            #f6eedc 0%,
+            #e4d4b7 100%
+    );
+
+    -fx-background-radius: 5px;
+
+    -fx-border-color: rgba(245, 183, 10, 0.65);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 5px;
+
+    -fx-padding: 5px;
+}
+
+
+/* OTP Hover */
+
+.otp-field:hover {
+    -fx-border-color: #f5b70a;
+
+    -fx-background-color: #fff8e8;
+}
+
+
+/* OTP Focus */
+
+.otp-field:focused {
+    -fx-background-color: #550108;
+
+    -fx-text-fill: #f5b70a;
+
+    -fx-border-color: #f5b70a;
+    -fx-border-width: 2.5px;
+    -fx-border-radius: 5px;
+
+    -fx-effect: dropshadow(
+            gaussian,
+            rgba(245, 183, 10, 0.55),
+            14,
+            0.25,
+            0,
+            0
+    );
+}
+
+
+/* =========================================
+   VERIFY BUTTON
+========================================= */
+
+.verify-button {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #000000;
+
+    -fx-background-color: linear-gradient(
+            to bottom,
+            #ffd13b 0%,
+            #f5b70a 100%
+    );
+
+    -fx-background-radius: 18px;
+
+    -fx-border-color: #f5b70a;
+    -fx-border-radius: 18px;
+    -fx-border-width: 1.5px;
+
+    -fx-cursor: hand;
+
+    -fx-effect: dropshadow(
+            gaussian,
+            rgba(245, 183, 10, 0.32),
+            14,
+            0.15,
+            0,
+            4
+    );
+}
+
+
+/* Verify Hover */
+
+.verify-button:hover {
+    -fx-background-color: #ffe066;
+
+    -fx-border-color: #ffffff;
+}
+
+
+/* Verify Pressed */
+
+.verify-button:pressed {
+    -fx-background-color: #550108;
+
+    -fx-text-fill: #f5b70a;
+
+    -fx-border-color: #f5b70a;
+}
+
+
+/* =========================================
+   RESEND SECTION
+========================================= */
+
+.resend-label {
+    -fx-font-size: 17px;
+
+    -fx-text-fill: rgba(255, 255, 255, 0.75);
+}
+
+
+/* Countdown */
+
+.countdown-label {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #f5b70a;
+}
+
+
+/* Resend Hyperlink */
+
+.resend-link {
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+
+    -fx-text-fill: #f5b70a;
+
+    -fx-underline: true;
+}
+
+.resend-link:hover {
+    -fx-text-fill: #df2531;
+}
