@@ -1212,7 +1212,11 @@ public class MainMenuController implements PageLifecycle {
                             Navigator.go("song");
                         });
                 addModeItem(card, modeIcon("/assets/icons/celebrity-mode.png"), "Celebrity",
-                        "Guess the star", true, () -> lockedNotice("Celebrity"));
+                        "Guess the star", false, () -> {
+                            hideModePopover();
+                            Navigator.clear("celebrity");
+                            Navigator.go("celebrity");
+                        });
             }
         }
         return card;
@@ -1377,6 +1381,7 @@ public class MainMenuController implements PageLifecycle {
                 Navigator.clear("cards");
                 Navigator.clear("movie");
                 Navigator.clear("song");
+                Navigator.clear("celebrity");
                 Navigator.go("login");
             }
 

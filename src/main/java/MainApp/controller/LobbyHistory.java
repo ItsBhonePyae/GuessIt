@@ -110,7 +110,8 @@ final class LobbyHistory {
         this.detailSubtitle = detailSubtitle;
         this.contentType = contentType == null || contentType.isBlank()
                 ? "movie" : contentType.trim().toLowerCase(Locale.ROOT);
-        this.unknownTitle = "song".equals(this.contentType) ? "Unknown song" : "Unknown movie";
+        this.unknownTitle = "song".equals(this.contentType) ? "Unknown song"
+                : "celebrity".equals(this.contentType) ? "Unknown celebrity" : "Unknown movie";
         installHorizontalGlide();
     }
 

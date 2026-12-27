@@ -294,7 +294,7 @@ public final class GoogleAuthService {
             if (Session.signedIn()) {
                 AuthLogout.run();
             }
-            for (String page : new String[]{"menu", "cards", "movie", "song",
+            for (String page : new String[]{"menu", "cards", "movie", "song", "celebrity",
                     "admin", "play", "result"}) {
                 Navigator.clear(page);
             }

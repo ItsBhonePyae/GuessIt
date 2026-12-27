@@ -2,6 +2,7 @@ package MainApp.controller;
 
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
+import MainApp.util.AuthDialogs;
 import MainApp.util.Navigator;
 import MainApp.util.PlayerTheme;
 import MainApp.util.Session;
@@ -237,8 +238,6 @@ public class SettingsController {
         String current = PlayerTheme.current().id();
         if (pendingThemeId != null && !pendingThemeId.equals(current)) {
             PlayerTheme.select(pendingThemeId);
-            Toast.show(Navigator.stage(), "Theme saved",
-                    Toast.Kind.SUCCESS, Feather.CHECK);
         }
         User user = Session.user();
         if (user != null) {
@@ -246,6 +245,7 @@ public class SettingsController {
             SoundSettings.setVolume(user.id(), soundVolume);
         }
         TrailerBackground.applySettings();
+        AuthDialogs.showInfo("Settings", "Settings saved successfully.");
         if (stage != null) stage.close();
     }
 

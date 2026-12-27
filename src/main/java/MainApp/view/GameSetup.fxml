@@ -30,7 +30,7 @@
             <VBox spacing="6.0">
                <children>
                   <Label styleClass="setup-title" text="Start a match" />
-                  <Label styleClass="setup-sub" text="One movie per round. Choose your rounds, timer and answer mode." wrapText="true" />
+                  <Label fx:id="subtitleLabel" styleClass="setup-sub" text="One movie per round. Choose your rounds, timer and answer mode." wrapText="true" />
                </children>
             </VBox>
 

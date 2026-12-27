@@ -29,6 +29,7 @@ public class GameSetupController {
     @FXML private ToggleButton domesticToggle;
     @FXML private ToggleGroup categoryGroup;
     @FXML private Label lblAvailable;
+    @FXML private Label subtitleLabel;
     @FXML private Label errorLabel;
     @FXML private Button startButton;
 
@@ -43,7 +44,11 @@ public class GameSetupController {
         this.host = host;
         this.counts.clear();
         this.counts.putAll(counts);
-        this.contentType = "song".equalsIgnoreCase(contentType) ? "song" : "movie";
+        this.contentType = "song".equalsIgnoreCase(contentType) ? "song"
+                : "celebrity".equalsIgnoreCase(contentType) ? "celebrity" : "movie";
+        if (subtitleLabel != null) {
+            subtitleLabel.setText("One " + contentType + " per round. Choose your rounds, timer and answer mode.");
+        }
         secondsBox.setItems(javafx.collections.FXCollections.observableArrayList(30, 45, 60, 90, 120));
         secondsBox.setValue(60);
         choiceToggle.setSelected(true);
@@ -69,9 +74,8 @@ public class GameSetupController {
     private void applyCategory() {
         category = selectedCategory();
         int available = counts.getOrDefault(category, 0);
-        boolean song = "song".equals(contentType);
         String suffix = "all".equals(category) ? "" : " · " + categoryLabel(category);
-        lblAvailable.setText(available + (song ? " playable songs" : " playable movies") + suffix);
+        lblAvailable.setText(available + " playable " + plural() + suffix);
         roundsSpinner.setValueFactory(
                 new SpinnerValueFactory.IntegerSpinnerValueFactory(
                         1, Math.max(1, Math.min(10, available)),
@@ -100,12 +104,19 @@ public class GameSetupController {
         };
     }
 
+    private String plural() {
+        return switch (contentType) {
+            case "song" -> "songs";
+            case "celebrity" -> "celebrities";
+            default -> "movies";
+        };
+    }
+
     private void showEmptyAlert() {
-        boolean song = "song".equals(contentType);
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("No " + categoryLabel(category) + " assets yet");
         alert.setHeaderText(null);
-        alert.setContentText("There are no " + (song ? "songs" : "movies")
+        alert.setContentText("There are no " + plural()
                 + " in the " + categoryLabel(category)
                 + " category yet. We will add these later.");
         ModalPositioning.configureDialog(alert, stage);

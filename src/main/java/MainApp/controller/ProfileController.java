@@ -201,6 +201,7 @@ public class ProfileController {
             Navigator.clear("cards");
             Navigator.clear("movie");
             Navigator.clear("song");
+            Navigator.clear("celebrity");
             Navigator.clear("admin");
             Navigator.go("login");
         });

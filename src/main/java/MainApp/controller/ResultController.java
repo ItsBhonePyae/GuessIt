@@ -64,7 +64,8 @@ public class ResultController implements PageLifecycle {
         if (lblResultTitle != null) {
             lblResultTitle.setText(challenge ? "Daily Challenge complete" : "Match complete");
         }
-        lblTitleColumn.setText(challenge ? "Content" : song ? "Song" : "Movie");
+        boolean celebrity = host != null && "celebrity".equals(host.contentType());
+        lblTitleColumn.setText(challenge ? "Content" : song ? "Song" : celebrity ? "Celebrity" : "Movie");
         if (btnPlayAgain != null) {
             btnPlayAgain.setVisible(!challenge);
             btnPlayAgain.setManaged(!challenge);

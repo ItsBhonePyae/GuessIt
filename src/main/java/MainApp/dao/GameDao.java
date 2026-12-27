@@ -75,6 +75,7 @@ public final class GameDao {
     /** Same catalogue, optionally limited to international or domestic content. */
     public static List<MovieInfo> loadPlayableMovies(String contentType, String category) {
         boolean filtered = isCategory(category);
+        boolean celebrity = "celebrity".equalsIgnoreCase(contentType);
         String sql = """
                 SELECT c.content_id, c.title, c.poster_file,
                        (SELECT g.genre_name
@@ -83,9 +84,10 @@ public final class GameDao {
                          ORDER BY g.genre_id LIMIT 1) AS genre_name
                   FROM content c
                  WHERE c.content_type = ? AND c.is_active = 1
-                   AND EXISTS (SELECT 1 FROM scene s
-                                WHERE s.content_id = c.content_id AND s.is_active = 1)
-                """ + (filtered ? " AND c.category = ? " : "")
+                """ + (celebrity
+                        ? " AND c.poster_file IS NOT NULL AND c.poster_file <> '' "
+                        : " AND EXISTS (SELECT 1 FROM scene s WHERE s.content_id = c.content_id AND s.is_active = 1) ")
+                + (filtered ? " AND c.category = ? " : "")
                 + " ORDER BY c.title";
         List<MovieInfo> movies = new ArrayList<>();
         try (Connection c = DBUtil.getConnection();
@@ -112,13 +114,15 @@ public final class GameDao {
     /** How many playable items one category has, without loading their scenes. */
     public static int countPlayableMovies(String contentType, String category) {
         boolean filtered = isCategory(category);
+        boolean celebrity = "celebrity".equalsIgnoreCase(contentType);
         String sql = """
                 SELECT COUNT(*)
                   FROM content c
                  WHERE c.content_type = ? AND c.is_active = 1
-                   AND EXISTS (SELECT 1 FROM scene s
-                                WHERE s.content_id = c.content_id AND s.is_active = 1)
-                """ + (filtered ? " AND c.category = ? " : "");
+                """ + (celebrity
+                        ? " AND c.poster_file IS NOT NULL AND c.poster_file <> '' "
+                        : " AND EXISTS (SELECT 1 FROM scene s WHERE s.content_id = c.content_id AND s.is_active = 1) ")
+                + (filtered ? " AND c.category = ? " : "");
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, contentType);
@@ -281,7 +285,7 @@ public final class GameDao {
                 try (PreparedStatement ps = c.prepareStatement(sql,
                         Statement.RETURN_GENERATED_KEYS)) {
                     ps.setInt(1, userId);
-                    ps.setString(2, "song".equalsIgnoreCase(contentType) ? "song" : "movie");
+                    ps.setString(2, normalizeContentType(contentType));
                     ps.setString(3, mode);
                     ps.setInt(4, totalRounds);
                     ps.setLong(5, sessionId);
@@ -303,6 +307,12 @@ public final class GameDao {
             }
         }
         throw new SQLException("Could not create the match row");
+    }
+
+    private static String normalizeContentType(String contentType) {
+        if ("song".equalsIgnoreCase(contentType)) return "song";
+        if ("celebrity".equalsIgnoreCase(contentType)) return "celebrity";
+        return "movie";
     }
 
     /** A user_session row of type 'match'; its token is opaque and never reused. */
@@ -404,7 +414,7 @@ public final class GameDao {
             ps.setLong(1, matchId);
             ps.setInt(2, roundNumber);
             ps.setInt(3, contentId);
-            ps.setInt(4, sceneId);
+            if (sceneId > 0) ps.setInt(4, sceneId); else ps.setNull(4, Types.INTEGER);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) return keys.getLong(1);
@@ -445,7 +455,7 @@ public final class GameDao {
                 """;
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, sceneId);
+            if (sceneId > 0) ps.setInt(1, sceneId); else ps.setNull(1, Types.INTEGER);
             ps.setInt(2, scenesViewed);
             ps.setInt(3, hintsUsed);
             ps.setBoolean(4, correct);

@@ -103,7 +103,7 @@ public final class Navigator {
             return;
         }
         if (!"menu".equals(page) && !"cards".equals(page) && !"movie".equals(page)
-                && !"song".equals(page)
+                && !"song".equals(page) && !"celebrity".equals(page)
                 && !"admin".equals(page)
                 && !"play".equals(page) && !"result".equals(page)) {
             showAuth("login");
@@ -125,6 +125,7 @@ public final class Navigator {
             case "admin" -> "AdminShell.fxml";
             case "movie" -> "MovieLobby.fxml";
             case "song" -> "SongLobby.fxml";
+            case "celebrity" -> "CelebrityLobby.fxml";
             case "play" -> "Play.fxml";
             case "result" -> "Result.fxml";
             default -> throw new IllegalArgumentException("Unknown page: " + page);
@@ -330,7 +331,7 @@ public final class Navigator {
     /** Pages that show the shared trailer backdrop. */
     private static boolean isTrailerPage(String key) {
         return "menu".equals(key) || "cards".equals(key) || isAuth(key)
-                || "movie".equals(key) || "song".equals(key);
+                || "movie".equals(key) || "song".equals(key) || "celebrity".equals(key);
     }
 
     private static void showAuth(String key) {

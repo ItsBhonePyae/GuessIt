@@ -475,8 +475,11 @@ public final class PlayerTopBar {
                             Navigator.go("song");
                         });
                 addModeItem(card, modeIcon("/assets/icons/celebrity-mode.png"),
-                        "Celebrity", "Guess the star", true,
-                        () -> lockedNotice("Celebrity"));
+                        "Celebrity", "Guess the star", false, () -> {
+                            hideModePopover();
+                            Navigator.clear("celebrity");
+                            Navigator.go("celebrity");
+                        });
             }
         }
         return card;
@@ -596,6 +599,7 @@ public final class PlayerTopBar {
                 Navigator.clear("cards");
                 Navigator.clear("movie");
                 Navigator.clear("song");
+                Navigator.clear("celebrity");
                 Navigator.go("login");
             }
 

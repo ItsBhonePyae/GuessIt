@@ -12,6 +12,7 @@ import java.sql.SQLException;
  * <pre>
  * game_match.genre_id          dropped (a match can cover many genres)
  * game_match.resume_state      serialized progress of an unfinished match
+ * game_match.content_type      widened to include celebrity rounds
  * user_session.session_type    'remember_me' or 'match'
  * </pre>
  */
@@ -34,6 +35,7 @@ public final class GameSchema {
             addColumn(connection, "game_match", "resume_state", "TEXT NULL");
             addColumn(connection, "user_session", "session_type",
                     "ENUM('remember_me','match') NOT NULL DEFAULT 'remember_me'");
+            widenMatchContentType(connection);
             ready = true;
         }
     }
@@ -90,4 +92,24 @@ public final class GameSchema {
             }
         }
     }
-}
+
+    /** Allows celebrity matches in the game_match content_type enum. */
+    private static void widenMatchContentType(Connection connection) throws SQLException {
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT COLUMN_TYPE FROM information_schema.COLUMNS "
+                        + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'game_match' "
+                        + "AND COLUMN_NAME = 'content_type'");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                String type = rs.getString(1);
+                if (type != null && type.toLowerCase().contains("celebrity")) {
+                    return;
+                }
+            }
+        }
+        try (PreparedStatement ps = connection.prepareStatement(
+                "ALTER TABLE game_match MODIFY COLUMN content_type "
+                        + "ENUM('movie','song','celebrity') NOT NULL")) {
+            ps.executeUpdate();
+        }
+    }}

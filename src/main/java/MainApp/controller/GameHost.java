@@ -64,6 +64,7 @@ public final class GameHost {
     private int streak;
     private int bestStreak;
     private MoviePlay currentRound;
+    private CelebrityPlay currentCelebrityRound;
     private String contentType = "movie";
     private boolean dailyChallenge;
     private LocalDate challengeDay;
@@ -79,7 +80,7 @@ public final class GameHost {
             Parent root = loader.load();
             GameSetupController controller = loader.getController();
             GameHost host = new GameHost();
-            host.contentType = "song".equalsIgnoreCase(type) ? "song" : "movie";
+            host.contentType = normalizeContentType(type);
             java.util.Map<String, Integer> counts = new java.util.LinkedHashMap<>();
             for (String category : new String[]{"all", "international", "domestic"}) {
                 counts.put(category, GameDao.countPlayableMovies(host.contentType, category));
@@ -250,14 +251,42 @@ public final class GameHost {
                         movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId());
             }
 
+            List<String> suggestions = new ArrayList<>(choiceTitlesFor(roundType));
+            suggestions.add(movie.title());
+            Collections.sort(suggestions);
+
+            if ("celebrity".equals(roundType)) {
+                FXMLLoader loader = new FXMLLoader(
+                        GameHost.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
+                Parent root = loader.load();
+                CelebrityPlay play = loader.getController();
+                play.setListener(new CelebrityPlay.RoundListener() {
+                    @Override
+                    public void onLeave() {
+                        abandon();
+                    }
+
+                    @Override
+                    public void onRoundComplete(GameRoundResult result) {
+                        completeRound(result);
+                    }
+                });
+                play.setGuessImage(MainApp.tmdb.PosterStore.load(movie.posterFile(), 900));
+                play.startRound(new CelebrityPlay.RoundConfig(roundId, roundIndex + 1,
+                        totalRounds, mode, movie.hints(), pickChoices(movie, roundType),
+                        suggestions, movie.title(), movie.contentId(), secondsPerRound,
+                        streak));
+                currentCelebrityRound = play;
+                persistResume();
+                Navigator.show(root, "play", play);
+                return;
+            }
+
             List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
             for (GameDao.SceneInfo scene : movie.scenes()) {
                 scenes.add(new MoviePlay.SceneEntry(
                         scene.sceneId(), MediaPath.resolve(scene.filePath())));
             }
-            List<String> suggestions = new ArrayList<>(choiceTitlesFor(roundType));
-            suggestions.add(movie.title());
-            Collections.sort(suggestions);
 
             FXMLLoader loader = new FXMLLoader(
                     GameHost.class.getResource("/fxml/MainApp/Play.fxml"));
@@ -529,7 +558,7 @@ public final class GameHost {
     public static boolean resumeMatch(GameDao.ResumableMatch saved) {
         try {
             GameHost host = new GameHost();
-            host.contentType = "song".equalsIgnoreCase(saved.contentType()) ? "song" : "movie";
+            host.contentType = normalizeContentType(saved.contentType());
             host.matchId = saved.matchId();
             host.userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
             host.restoreState(saved.resumeState());
@@ -612,7 +641,7 @@ public final class GameHost {
                 GameDao.MovieInfo movie = byId.get(Integer.parseInt(id.trim()));
                 if (movie != null) {
                     deck.add(movie);
-                    roundTypes.add("song".equals(contentType) ? "song" : "movie");
+                    roundTypes.add(contentType);
                 }
             }
         }
@@ -639,9 +668,15 @@ public final class GameHost {
         Navigator.go(lobbyKey());
     }
 
-    /** Content mode of the finished match: {@code movie} or {@code song}. */
+    /** Content mode of the finished match: {@code movie}, {@code song} or {@code celebrity}. */
     public String contentType() {
-        return "song".equals(contentType) ? "song" : "movie";
+        return normalizeContentType(contentType);
+    }
+
+    private static String normalizeContentType(String type) {
+        if ("song".equalsIgnoreCase(type)) return "song";
+        if ("celebrity".equalsIgnoreCase(type)) return "celebrity";
+        return "movie";
     }
 
     public boolean isDailyChallenge() {
@@ -662,7 +697,7 @@ public final class GameHost {
         if (dailyChallenge) {
             return "menu";
         }
-        return "song".equals(contentType) ? "song" : "movie";
+        return normalizeContentType(contentType);
     }
 
     private void abandon() {
@@ -684,6 +719,10 @@ public final class GameHost {
         if (currentRound != null) {
             currentRound.dispose();
             currentRound = null;
+        }
+        if (currentCelebrityRound != null) {
+            currentCelebrityRound.dispose();
+            currentCelebrityRound = null;
         }
     }
 }

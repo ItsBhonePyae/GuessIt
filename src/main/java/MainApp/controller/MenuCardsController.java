@@ -267,6 +267,14 @@ public class MenuCardsController implements PageLifecycle {
         }
         pageVisible = true;
         leavingToMenu = false;
+        // Every visit from the landing page starts the carousel on the first
+        // card instead of resuming on whichever card was opened last.
+        stopMotion();
+        rewinding = false;
+        pos = 0;
+        target = 0;
+        velocity = 0;
+        page = 0;
         if (cards != null) {
             for (StackPane card : cards) {
                 card.setCache(true);
@@ -278,6 +286,7 @@ public class MenuCardsController implements PageLifecycle {
             shine.play();
         }
         applyLayout();
+        applyPosition();
         if (dotActive != null) {
             updateDots(false);
         }
@@ -507,7 +516,8 @@ public class MenuCardsController implements PageLifecycle {
 
     @FXML void openCelebrity(MouseEvent event) {
         if (isClick(event)) {
-            announceLocked(celebrityCard);
+            Navigator.clear("celebrity");
+            Navigator.go("celebrity");
         }
     }
 
@@ -529,7 +539,7 @@ public class MenuCardsController implements PageLifecycle {
         card.setClip(clip);
         card.setCache(true);
         card.setCacheHint(CacheHint.SPEED);
-        addPoster(card, posterName, index == 2);
+        addPoster(card, posterName, false);
         addBorder(card);
 
         card.setOnKeyPressed(event -> {
@@ -541,7 +551,8 @@ public class MenuCardsController implements PageLifecycle {
                     Navigator.clear("song");
                     Navigator.go("song");
                 } else {
-                    announceLocked(celebrityCard);
+                    Navigator.clear("celebrity");
+                    Navigator.go("celebrity");
                 }
                 event.consume();
             }
