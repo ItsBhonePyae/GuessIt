@@ -259,7 +259,6 @@
 
 .menu-copy { -fx-font-size: 13px; -fx-text-fill: #d8d2c6; }
 .menu-details { -fx-font-size: 12px; -fx-line-spacing: 2px; -fx-text-fill: #cfc8bb; }
-.menu-open { -fx-font-size: 13px; -fx-font-weight: 600; -fx-text-fill: #ffffff; }
 .menu-soon { -fx-font-size: 12px; -fx-font-weight: 600; -fx-text-fill: #cfc8bb; }
 
 .dot {

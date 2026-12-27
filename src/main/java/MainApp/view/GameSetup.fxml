@@ -61,7 +61,7 @@
             <VBox spacing="8.0">
                <children>
                   <Label styleClass="setup-section" text="ROUNDS" />
-                  <HBox alignment="CENTER" maxWidth="Infinity" spacing="4.0" styleClass="rounds-stepper">
+                  <HBox alignment="CENTER" maxWidth="200.0" minWidth="200.0" prefWidth="200.0" spacing="4.0" styleClass="rounds-stepper">
                      <children>
                         <Button fx:id="roundsPrevButton" mnemonicParsing="false" onAction="#onRoundsPrev" styleClass="rounds-step-button" />
                         <TextField fx:id="roundsField" alignment="CENTER" maxWidth="Infinity" prefWidth="56.0" styleClass="rounds-value" HBox.hgrow="ALWAYS" />

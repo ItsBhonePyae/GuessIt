@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
@@ -17,7 +18,7 @@
 <?import javafx.scene.shape.Line?>
 <?import javafx.scene.shape.SVGPath?>
 
-<StackPane minHeight="720.0" minWidth="960.0" prefHeight="800.0" prefWidth="1280.0" styleClass="root" stylesheets="@MoviePlay.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.CelebrityPlay">
+<StackPane fx:id="pageRoot" minHeight="720.0" minWidth="960.0" prefHeight="800.0" prefWidth="1280.0" styleClass="root" stylesheets="@MoviePlay.css" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="MainApp.controller.CelebrityPlay">
     <children>
         <BorderPane fx:id="rootPane">
 
@@ -56,8 +57,10 @@
                         </VBox>
                     </center>
                     <right>
-                        <HBox alignment="CENTER_RIGHT" prefWidth="320.0" BorderPane.alignment="CENTER">
+                        <HBox alignment="CENTER_RIGHT" prefWidth="320.0" spacing="10.0" BorderPane.alignment="CENTER">
                             <children>
+                                <Label styleClass="vol-label" text="VOL" />
+                                <Slider fx:id="volumeSlider" max="100.0" maxWidth="80.0" minWidth="80.0" prefWidth="80.0" styleClass="volume-slider" value="60.0" />
                                 <Label fx:id="lblTimer" styleClass="Timer" text="1:00" />
                             </children>
                             <padding>

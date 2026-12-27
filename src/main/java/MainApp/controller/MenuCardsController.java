@@ -93,6 +93,15 @@ public class MenuCardsController implements PageLifecycle {
     private static final double MAX_CARD_WIDTH = 1000;
     private static final double MIN_CARD_WIDTH = 520;
     private static final double SIDE_PEEK = 120;
+    private static final Interpolator REVEAL_EASE =
+            Interpolator.SPLINE(0.22, 1.0, 0.36, 1.0);
+    private static final double REVEAL_CAROUSEL_OFFSET = 420;
+    private static final double REVEAL_ACTIONS_OFFSET = 36;
+    private static final double REVEAL_HOME_OFFSET = 28;
+    private static final double REVEAL_CAROUSEL_MS = 420;
+    private static final double REVEAL_ACTIONS_MS = 320;
+    private static final double REVEAL_HOME_DELAY_MS = 320;
+    private static final double REVEAL_HOME_MS = 320;
     private static final String POSTER_DIR = "/assets/card posters/";
     private static final double WHEEL_PX_PER_NOTCH = 230;
     private static final double TRACKPAD_GAIN = 1.6;
@@ -366,8 +375,8 @@ public class MenuCardsController implements PageLifecycle {
     }
 
     /**
-     * Slides the card carousel in from the right (and eases the home button
-     * in) after the landing page.
+     * Slides the card carousel and header actions in from the right, then
+     * brings the home button in after them.
      */
     private void revealPageFromRight() {
         stopHomeReveal();
@@ -375,62 +384,107 @@ public class MenuCardsController implements PageLifecycle {
         if (menuScroll == null) {
             return;
         }
-        Node actions = headerActions != null ? headerActions : homeButton;
         if (!fromLanding) {
-            menuScroll.setTranslateX(0);
-            if (actions != null) {
-                actions.setTranslateX(0);
-                actions.setOpacity(1);
-            }
+            resetRevealNodes();
             return;
         }
 
-        menuScroll.setTranslateX(420);
-        TranslateTransition carousel = new TranslateTransition(Duration.millis(380), menuScroll);
-        carousel.setFromX(420);
+        menuScroll.setTranslateX(REVEAL_CAROUSEL_OFFSET);
+        TranslateTransition carousel = new TranslateTransition(
+                Duration.millis(REVEAL_CAROUSEL_MS), menuScroll);
+        carousel.setFromX(REVEAL_CAROUSEL_OFFSET);
         carousel.setToX(0);
-        carousel.setInterpolator(Interpolator.EASE_OUT);
+        carousel.setInterpolator(REVEAL_EASE);
 
         List<Animation> parts = new ArrayList<>();
         parts.add(carousel);
-        if (actions != null) {
-            actions.setOpacity(0);
-            actions.setTranslateX(36);
-            TranslateTransition actionsSlide =
-                    new TranslateTransition(Duration.millis(320), actions);
-            actionsSlide.setFromX(36);
-            actionsSlide.setToX(0);
-            actionsSlide.setInterpolator(Interpolator.EASE_OUT);
-            FadeTransition actionsFade = new FadeTransition(Duration.millis(280), actions);
-            actionsFade.setFromValue(0);
-            actionsFade.setToValue(1);
-            parts.add(actionsSlide);
-            parts.add(actionsFade);
+
+        List<Node> actions = new ArrayList<>();
+        if (headerActions != null) {
+            for (Node child : headerActions.getChildren()) {
+                if (child != homeButton) {
+                    actions.add(child);
+                }
+            }
         }
+        int index = 0;
+        for (Node action : actions) {
+            action.setOpacity(0);
+            action.setTranslateX(REVEAL_ACTIONS_OFFSET);
+            Duration delay = Duration.millis(16L * index++);
+            TranslateTransition slide =
+                    new TranslateTransition(Duration.millis(REVEAL_ACTIONS_MS), action);
+            slide.setFromX(REVEAL_ACTIONS_OFFSET);
+            slide.setToX(0);
+            slide.setInterpolator(REVEAL_EASE);
+            slide.setDelay(delay);
+            FadeTransition fade =
+                    new FadeTransition(Duration.millis(REVEAL_ACTIONS_MS - 60), action);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+            fade.setDelay(delay);
+            parts.add(slide);
+            parts.add(fade);
+        }
+
+        if (homeButton != null) {
+            homeButton.setOpacity(0);
+            homeButton.setTranslateX(REVEAL_HOME_OFFSET);
+            Duration delay = Duration.millis(REVEAL_HOME_DELAY_MS);
+            TranslateTransition homeSlide =
+                    new TranslateTransition(Duration.millis(REVEAL_HOME_MS), homeButton);
+            homeSlide.setFromX(REVEAL_HOME_OFFSET);
+            homeSlide.setToX(0);
+            homeSlide.setInterpolator(REVEAL_EASE);
+            homeSlide.setDelay(delay);
+            FadeTransition homeFade =
+                    new FadeTransition(Duration.millis(REVEAL_HOME_MS - 60), homeButton);
+            homeFade.setFromValue(0);
+            homeFade.setToValue(1);
+            homeFade.setInterpolator(Interpolator.EASE_OUT);
+            homeFade.setDelay(delay);
+            parts.add(homeSlide);
+            parts.add(homeFade);
+        }
+
         homeReveal = new ParallelTransition(parts.toArray(new Animation[0]));
         homeReveal.setOnFinished(event -> {
-            if (menuScroll != null) {
-                menuScroll.setTranslateX(0);
-            }
-            if (actions != null) {
-                actions.setTranslateX(0);
-                actions.setOpacity(1);
-            }
+            resetRevealNodes();
             homeReveal = null;
         });
         homeReveal.play();
     }
 
+    private void resetRevealNodes() {
+        if (menuScroll != null) {
+            menuScroll.setTranslateX(0);
+        }
+        if (headerActions != null) {
+            headerActions.setTranslateX(0);
+            headerActions.setOpacity(1);
+            for (Node child : headerActions.getChildren()) {
+                child.setTranslateX(0);
+                child.setOpacity(1);
+            }
+        }
+        if (homeButton != null) {
+            homeButton.setTranslateX(0);
+            homeButton.setOpacity(1);
+        }
+    }
+
     private void stopHomeReveal() {
         rewinding = false;
-        if (homeRewind != null) {
+        if (homeRewind != null && homeRewind.getStatus() == Animation.Status.RUNNING) {
             homeRewind.stop();
-            homeRewind = null;
         }
-        if (homeReveal != null) {
+        homeRewind = null;
+        if (homeReveal != null && homeReveal.getStatus() == Animation.Status.RUNNING) {
             homeReveal.stop();
-            homeReveal = null;
         }
+        homeReveal = null;
+        resetRevealNodes();
     }
 
     @Override

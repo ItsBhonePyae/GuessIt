@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
@@ -45,8 +46,8 @@ import java.util.stream.Stream;
  * <p>One VLC player and one {@link ImageView} live for the whole session: a page
  * simply hosts them with {@link #attach(StackPane)}, so moving from the login
  * page to the landing page re-parents the very same video and playback
- * continues exactly where it stopped. The playlist advances to the next trailer
- * the moment the current one finishes (no fades, no restart), the picture is
+ * continues exactly where it stopped. One of the available trailers is picked
+ * at random once per run and loops for the whole session, the picture is
  * dimmed for a cinema feel and the audio is kept deliberately gentle.</p>
  */
 public final class TrailerBackground {
@@ -149,6 +150,10 @@ public final class TrailerBackground {
         }
         if (playlist.isEmpty()) {
             playlist = discover();
+            if (!playlist.isEmpty()) {
+                // Pick one trailer for this run; it loops until the app closes.
+                index = ThreadLocalRandom.current().nextInt(playlist.size());
+            }
         }
         if (playlist.isEmpty()) {
             return;
@@ -345,9 +350,9 @@ public final class TrailerBackground {
 
             @Override
             public void finished(MediaPlayer mp) {
-                // Straight to the next trailer, but never from inside VLC's
+                // Replay the chosen trailer, but never from inside VLC's
                 // event callback: calling back into libvlc there can hang the
-                // player, which made the playlist stop after a clip.
+                // player, which made the backdrop stop after a clip.
                 Platform.runLater(() -> {
                     if (shuttingDown || suspended || !visible) {
                         return;
@@ -366,6 +371,7 @@ public final class TrailerBackground {
                         if (shuttingDown || suspended) {
                             return;
                         }
+                        index = (index + 1) % playlist.size();
                         advance();
                     });
                 }
@@ -448,14 +454,14 @@ public final class TrailerBackground {
         if (shuttingDown || playlist.isEmpty()) {
             return;
         }
-        // Stamp first: a watchdog tick landing right after must not skip a clip.
+        // Stamp first: a watchdog tick landing right after must not replay twice.
         lastPlayNanos = System.nanoTime();
         resumeMs = 0;
-        index = (index + 1) % playlist.size();
+        // Loop the same randomly chosen trailer instead of moving to another.
         playCurrent();
     }
 
-    /** Rolls to the next trailer when the player sits idle after a clip. */
+    /** Restarts the chosen trailer when the player sits idle after a clip. */
     private static void checkLoop() {
         EmbeddedMediaPlayer mp = player;
         if (mp == null || shuttingDown || !started || !visible || suspended) {

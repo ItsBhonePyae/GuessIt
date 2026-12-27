@@ -1,5 +1,6 @@
 package MainApp.controller;
 
+import MainApp.dao.DailyChallengeDao;
 import MainApp.dao.GCoinDao;
 import MainApp.model.User;
 import MainApp.util.AuthLogout;
@@ -46,6 +47,7 @@ import org.kordamp.ikonli.feather.Feather;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.net.URL;
+import java.time.LocalDateTime;
 import java.util.Locale;
 
 /**
@@ -92,6 +94,9 @@ public final class PlayerTopBar {
     private Node accountPopoverRoot;
     private ParallelTransition accountPopoverTransition;
 
+    private StackPane challengeModalOverlay;
+    private ParallelTransition challengeModalTransition;
+
     private final Popup accountPopover = new Popup();
     private final NotificationPopover notificationPopover;
 
@@ -119,6 +124,10 @@ public final class PlayerTopBar {
         setUpModeTrigger(parts.navSingleplayer(), "single");
         setUpModeTrigger(parts.navMultiplayer(), "multiplayer");
         setUpModeTrigger(parts.navParty(), "party");
+        if (pageRoot != null) {
+            pageRoot.layoutBoundsProperty().addListener((obs, old, value) ->
+                    positionModePopover(modePopoverTrigger));
+        }
 
         Button account = parts.accountButton();
         if (account != null) {
@@ -243,13 +252,15 @@ public final class PlayerTopBar {
 
     /** Releases popup windows and timers when the page is disposed. */
     public void dispose() {
-        hideTransientPopovers();
+        onPageHidden();
     }
 
+    /** Closes every menu, popover and overlay opened from the top bar. */
     private void hideTransientPopovers() {
         hideModePopover();
         hideAccountPopover();
         hideNotificationPopover();
+        hideDailyChallengeModal();
     }
 
     private void updateAccountChip() {
@@ -491,10 +502,16 @@ public final class PlayerTopBar {
                         () -> lockedNotice("Join with Code"));
             }
             default -> {
+                DailyChallengeDao.State daily = loadDailyChallengeState();
+                String dailySubtitle = daily.available()
+                        ? "New challenge every day"
+                        : Session.signedIn()
+                                ? "Unlocks in " + hoursPhrase(daily.hoursUntilReset(LocalDateTime.now()))
+                                : "Sign in to play";
                 addModeItem(card, modeIcon("/assets/icons/daily-challenge.png"),
-                        "Daily Games", "New challenge every day", false, () -> {
+                        "Daily Games", dailySubtitle, false, () -> {
                             hideModePopover();
-                            info("Daily Games are coming soon.");
+                            openDailyChallenge();
                         });
                 addModeItem(card, modeIcon("/assets/icons/movie-mode.png"),
                         "Movie Mode", "Guess from iconic films", false, () -> {
@@ -591,6 +608,146 @@ public final class PlayerTopBar {
     private void lockedNotice(String name) {
         hideModePopover();
         info(name + " is coming soon.");
+    }
+
+    // ------------------------------------------------------- daily challenge
+
+    private static DailyChallengeDao.State loadDailyChallengeState() {
+        if (!Session.signedIn()) {
+            return new DailyChallengeDao.State(DailyChallengeDao.currentChallengeDay(),
+                    false, DailyChallengeDao.nextReset(LocalDateTime.now()));
+        }
+        try {
+            return DailyChallengeDao.load(Session.userId());
+        } catch (Exception e) {
+            return new DailyChallengeDao.State(DailyChallengeDao.currentChallengeDay(),
+                    false, DailyChallengeDao.nextReset(LocalDateTime.now()));
+        }
+    }
+
+    private static String hoursPhrase(long hours) {
+        return hours + (hours == 1 ? " hr" : " hrs");
+    }
+
+    /**
+     * Daily Challenge entry point shared by every page with the top bar:
+     * checks availability, shows the confirmation modal and starts the match.
+     */
+    public void openDailyChallenge() {
+        if (!(pageRoot instanceof Pane host)) {
+            return;
+        }
+        hideModePopover();
+        if (!Session.signedIn()) {
+            info("Sign in to play the Daily Challenge.");
+            return;
+        }
+        DailyChallengeDao.State state;
+        try {
+            state = DailyChallengeDao.load(Session.userId());
+        } catch (Exception e) {
+            info("Could not check today's Daily Challenge. Please try again.");
+            return;
+        }
+        if (!state.available()) {
+            info("Daily Challenge complete. Unlocks in "
+                    + hoursPhrase(state.hoursUntilReset(LocalDateTime.now())) + ".");
+            return;
+        }
+
+        hideTransientPopovers();
+
+        StackPane overlay = new StackPane();
+        overlay.getStyleClass().add("daily-modal-overlay");
+        overlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        overlay.setOnMouseClicked(event -> {
+            if (event.getTarget() == overlay) {
+                hideDailyChallengeModal();
+            }
+        });
+
+        VBox card = new VBox(12);
+        card.getStyleClass().add("daily-modal-card");
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setMaxWidth(430);
+        card.setPrefWidth(430);
+        card.setMaxHeight(Region.USE_PREF_SIZE);
+
+        Label kicker = new Label("DAILY CHALLENGE");
+        kicker.getStyleClass().add("daily-modal-kicker");
+        Label title = new Label("Start today's challenge?");
+        title.getStyleClass().add("daily-modal-title");
+        Label body = new Label("You'll play today's mixed challenge match. "
+                + "Complete every round to finish the Daily Challenge.");
+        body.getStyleClass().add("daily-modal-text");
+        body.setWrapText(true);
+        Label reset = new Label("A new challenge unlocks every day at 6:00 AM.");
+        reset.getStyleClass().add("daily-modal-note");
+        reset.setWrapText(true);
+
+        Button cancel = new Button("Not now");
+        cancel.getStyleClass().add("daily-modal-cancel");
+        cancel.setOnAction(event -> hideDailyChallengeModal());
+        Button start = new Button("Start Challenge");
+        start.getStyleClass().add("daily-modal-start");
+        start.setOnAction(event -> {
+            hideDailyChallengeModal();
+            startDailyChallenge();
+        });
+        HBox actions = new HBox(10, cancel, start);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        VBox.setMargin(actions, new Insets(8, 0, 0, 0));
+
+        card.getChildren().addAll(kicker, title, body, reset, actions);
+        overlay.getChildren().add(card);
+        challengeModalOverlay = overlay;
+        host.getChildren().add(overlay);
+
+        overlay.setOpacity(0);
+        card.setTranslateY(22);
+        FadeTransition fade = new FadeTransition(Duration.millis(180), overlay);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        fade.setInterpolator(Interpolator.EASE_OUT);
+        TranslateTransition slide = new TranslateTransition(Duration.millis(220), card);
+        slide.setFromY(22);
+        slide.setToY(0);
+        slide.setInterpolator(Interpolator.EASE_OUT);
+        challengeModalTransition = new ParallelTransition(fade, slide);
+        challengeModalTransition.setOnFinished(event -> {
+            if (challengeModalOverlay == overlay) {
+                overlay.setOpacity(1);
+                card.setTranslateY(0);
+            }
+        });
+        challengeModalTransition.play();
+    }
+
+    private void startDailyChallenge() {
+        try {
+            DailyChallengeDao.State state = DailyChallengeDao.load(Session.userId());
+            if (!state.available()) {
+                return;
+            }
+            GameHost.startDailyChallenge();
+        } catch (Exception e) {
+            info(e.getMessage() == null
+                    ? "Could not start the Daily Challenge. Please try again."
+                    : e.getMessage());
+        }
+    }
+
+    private void hideDailyChallengeModal() {
+        if (challengeModalTransition != null) {
+            challengeModalTransition.stop();
+            challengeModalTransition = null;
+        }
+        if (challengeModalOverlay != null) {
+            if (pageRoot instanceof Pane host) {
+                host.getChildren().remove(challengeModalOverlay);
+            }
+            challengeModalOverlay = null;
+        }
     }
 
     // ------------------------------------------------------- account popover

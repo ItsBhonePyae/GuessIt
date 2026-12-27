@@ -11,7 +11,7 @@
 <?import javafx.scene.layout.VBox?>
 
 <StackPane fx:controller="MainApp.controller.SettingsController"
-           prefHeight="670.0" prefWidth="620.0" styleClass="settings-modal-root"
+           prefHeight="610.0" prefWidth="620.0" styleClass="settings-modal-root"
            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
     <children>
         <VBox fx:id="settingsRoot" maxWidth="540.0" spacing="20.0" styleClass="profile-modal-card">
@@ -34,13 +34,6 @@
                     </children>
                 </HBox>
                 <Separator />
-                <VBox spacing="5.0">
-                    <children>
-                        <Label styleClass="profile-section-title" text="ACCOUNT" />
-                        <Label fx:id="accountEmail" styleClass="settings-account-email"
-                               text="email@example.com" />
-                    </children>
-                </VBox>
                 <VBox spacing="8.0">
                     <children>
                         <Label styleClass="profile-section-title" text="APPEARANCE" />

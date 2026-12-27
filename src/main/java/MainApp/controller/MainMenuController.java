@@ -4,19 +4,13 @@ import MainApp.dao.DailyChallengeDao;
 import MainApp.dao.GCoinDao;
 import MainApp.dao.StreakDao;
 import MainApp.model.User;
-import MainApp.util.AuthLogout;
-import MainApp.util.Branding;
 import MainApp.util.EnvConfig;
 import MainApp.util.GCoin;
 import MainApp.util.Icons;
-import MainApp.util.Levels;
 import MainApp.util.Navigator;
-import MainApp.util.PlayerNotifications;
-import MainApp.util.PlayerTheme;
 import MainApp.util.RewardClaimAnimation;
 import MainApp.util.TrailerBackground;
 import MainApp.util.ModalPositioning;
-import MainApp.util.NotificationPopover;
 import MainApp.util.PageLifecycle;
 import MainApp.util.Session;
 import javafx.animation.Animation;
@@ -24,22 +18,15 @@ import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.ParallelTransition;
-import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
-import javafx.scene.control.ProgressBar;
-import javafx.scene.control.Tooltip;
 import javafx.scene.Node;
-import javafx.scene.effect.GaussianBlur;
-import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.image.Image;
@@ -53,20 +40,14 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.transform.Scale;
-import javafx.stage.Popup;
 import javafx.stage.Window;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.awt.Desktop;
 import java.net.URI;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -77,7 +58,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
-import java.util.stream.Stream;
 
 /** Landing menu with account and settings, both backed by real user_tbl fields. */
 public class MainMenuController implements PageLifecycle {
@@ -120,17 +100,7 @@ public class MainMenuController implements PageLifecycle {
     private ParallelTransition pageOutro;
     private boolean leaving;
     private boolean introWaitingForStage;
-    private VBox modePopover;
-    private Button modePopoverTrigger;
-    private String modePopoverKey;
-    private ParallelTransition modePopoverTransition;
-    private PauseTransition modePopoverHideTimer;
-    private PauseTransition notificationHideTimer;
-    private PauseTransition accountHideTimer;
-    private Node notificationPopoverRoot;
-    private Node accountPopoverRoot;
-    private static final double MODE_POPOVER_WIDTH = 300;
-    private static final double ACCOUNT_POPOVER_WIDTH = 264;
+    private PlayerTopBar topBar;
     private static final String FLAME_PATH =
             "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 "
                     + ".5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 "
@@ -148,14 +118,20 @@ public class MainMenuController implements PageLifecycle {
     private DailyChallengeDao.State challengeState =
             new DailyChallengeDao.State(DailyChallengeDao.currentChallengeDay(),
                     false, LocalDateTime.now().plusHours(1));
-    private StackPane challengeModalOverlay;
-    private ParallelTransition challengeModalTransition;
 
 
     @FXML
     void initialize() {
-        notificationPopover = new NotificationPopover(menuRoot);
-        Branding.install(brandLogo);
+        // Same shared top bar as the Game Cards and lobby pages: brand, modes,
+        // wallet, account, notifications, settings and home.
+        topBar = PlayerTopBar.install(menuRoot, new PlayerTopBar.Parts(
+                brandLogo, navSingleplayer, navMultiplayer, navParty,
+                btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
+                topCoinIcon, lblCoinBalance,
+                btnNotifications, notificationDot, btnSetting, null),
+                () -> {
+                    // The landing page has no home button.
+                });
         if (menuHero != null) {
             // The hero's transparent box overlaps the top area; without this
             // it swallows clicks meant for the streak/daily cards behind it.
@@ -171,12 +147,6 @@ public class MainMenuController implements PageLifecycle {
         if (menuFooter != null) {
             menuFooter.heightProperty().addListener((obs, old, value) -> updateHeroScale());
         }
-        if (topCoinIcon != null) {
-            topCoinIcon.setImage(GCoin.image());
-            if (topCoinIcon.getParent() != null) {
-                Tooltip.install(topCoinIcon.getParent(), new Tooltip("G-Coin"));
-            }
-        }
         if (coinBoxIcon != null) {
             coinBoxIcon.setImage(GCoin.image());
         }
@@ -184,8 +154,6 @@ public class MainMenuController implements PageLifecycle {
             // Claim clicks must not bubble to the streak widget and open it.
             coinClaimBox.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> event.consume());
         }
-        updateAccountChip();
-        btnSetting.setVisible(Session.signedIn());
         if (dailyChallengeCard != null) {
             // The whole card is the button; wire it here so every part of the
             // box (icon, text, padding) activates it, mouse or keyboard.
@@ -198,68 +166,23 @@ public class MainMenuController implements PageLifecycle {
                 }
             });
         }
-        if (btnAccount != null) {
-            btnAccount.hoverProperty().addListener((obs, wasHovered, hovered) -> {
-                if (hovered) {
-                    cancelAccountHide();
-                    showAccountPopover();
-                } else {
-                    scheduleAccountHide();
-                }
-            });
-        }
-        if (btnNotifications != null) {
-            btnNotifications.setVisible(Session.signedIn());
-            btnNotifications.setManaged(Session.signedIn());
-            btnNotifications.hoverProperty().addListener((obs, wasHovered, hovered) -> {
-                if (hovered) {
-                    cancelNotificationHide();
-                    showNotificationPopover();
-                } else {
-                    scheduleNotificationHide();
-                }
-            });
-        }
-        updateNotificationDot();
         updateStreakWidget();
         loadDailyChallengeIcon();
         updateDailyChallengeCard();
         lblFooterInfo.setText("©2026 GuessIt");
-        setUpModeTrigger(navSingleplayer, "single");
-        setUpModeTrigger(navMultiplayer, "multiplayer");
-        setUpModeTrigger(navParty, "party");
-        if (menuRoot != null) {
-            menuRoot.widthProperty().addListener((obs, old, value) -> positionModePopover(modePopoverTrigger));
-            menuRoot.heightProperty().addListener((obs, old, value) -> positionModePopover(modePopoverTrigger));
-        }
-    }
-
-    private void setUpModeTrigger(Button trigger, String mode) {
-        if (trigger == null) {
-            return;
-        }
-        boolean locked = !"single".equals(mode);
-        FontIcon icon = Icons.of(locked ? Feather.LOCK : Feather.CHEVRON_DOWN, locked ? 13 : 15);
-        trigger.setGraphic(icon);
-        trigger.setContentDisplay(ContentDisplay.RIGHT);
-        trigger.setGraphicTextGap(5);
-        trigger.setOnMouseEntered(event -> {
-            cancelModePopoverHide();
-            showModePopover(mode, trigger);
-        });
-        trigger.setOnMouseExited(event -> scheduleModePopoverHide());
     }
 
     @Override
     public void onPageShown() {
         TrailerBackground.attach(posterStage);
-        updateAccountChip();
+        if (topBar != null) {
+            topBar.onPageShown();
+        }
         streakWidgetDay = LocalDate.now();
         updateStreakWidget();
         updateDailyChallengeCard();
         startStreakDayRollover();
         updateHeroScale();
-        updateNotificationDot();
         leaving = false;
         playPageIntro();
     }
@@ -454,48 +377,6 @@ public class MainMenuController implements PageLifecycle {
         streakDayRollover.play();
     }
 
-    /** Fills the top-bar account chip with the player's avatar, name and level. */
-    private void updateAccountChip() {
-        if (lblAccountName == null || lblAccountLevel == null || accountAvatar == null) {
-            return;
-        }
-        User user = Session.user();
-        if (user == null) {
-            lblAccountName.setText("Account");
-            lblAccountLevel.setText("Sign in");
-            accountAvatar.getChildren().clear();
-            if (lblCoinBalance != null) {
-                lblCoinBalance.setText("0");
-            }
-            return;
-        }
-        lblAccountName.setText(user.username());
-        lblAccountLevel.setText("Level " + Levels.levelFor(user.totalExp()));
-        lblAccountLevel.setVisible(true);
-        lblAccountLevel.setManaged(true);
-        accountAvatar.getChildren().clear();
-        AvatarPicker.fillAccountAvatar(accountAvatar, user.id(), user.username(),
-                "menu-account-avatar-letter", 38, Levels.levelFor(user.totalExp()));
-        updateCoinBalance();
-    }
-
-    /** Refreshes the top-bar G-Coin wallet chip from the database. */
-    private void updateCoinBalance() {
-        if (lblCoinBalance == null) {
-            return;
-        }
-        User user = Session.user();
-        int balance = 0;
-        if (user != null) {
-            try {
-                balance = GCoinDao.balance(user.id());
-            } catch (Exception ignored) {
-                // Keep the last rendered value on a database hiccup.
-            }
-        }
-        lblCoinBalance.setText(GCoin.format(balance));
-    }
-
     /**
      * Keeps the headline + Choose Game mode block centered and fully visible:
      * when the window is smaller than the hero's preferred size, scale it
@@ -556,17 +437,10 @@ public class MainMenuController implements PageLifecycle {
             streakDayRollover.stop();
             streakDayRollover = null;
         }
-        hideModePopover();
-        hideStreakOverlay();
-        hideDailyChallengeModal();
-        cancelNotificationHide();
-        notificationPopoverRoot = null;
-        accountPopoverRoot = null;
-        hideAccountPopover();
-        if (notificationPopover != null) {
-            notificationPopover.hide();
+        if (topBar != null) {
+            topBar.onPageHidden();
         }
-        accountPopover.getContent().clear();
+        hideStreakOverlay();
     }
 
     // ------------------------------------------------------------- daily streak
@@ -691,7 +565,9 @@ public class MainMenuController implements PageLifecycle {
             int amount = claimed.getAsInt();
             dailyCoinState = GCoinDao.dailyState(user.id(), data.currentStreak());
             renderDailyCoinBox();
-            updateCoinBalance();
+            if (topBar != null) {
+                topBar.refresh();
+            }
             String title = "+" + GCoin.format(amount)
                     + (amount == 1 ? " G-coin Claimed!" : " G-coins Claimed!");
             String message = "Daily login reward - come back after 6:00 AM for another claim.";
@@ -722,14 +598,10 @@ public class MainMenuController implements PageLifecycle {
         if (menuRoot == null) {
             return;
         }
-        hideModePopover();
-        cancelNotificationHide();
-        if (notificationPopover != null) {
-            notificationPopover.hide();
+        if (topBar != null) {
+            topBar.onPageHidden();
         }
-        hideAccountPopover();
         hideStreakOverlay();
-        hideDailyChallengeModal();
 
         StreakDao.StreakData data = loadStreakData();
         streakData = data;
@@ -1042,410 +914,21 @@ public class MainMenuController implements PageLifecycle {
         if (menuRoot == null) {
             return;
         }
-        hideModePopover();
-        if (!Session.signedIn()) {
-            info("Sign in to play the Daily Challenge.");
-            return;
+        updateDailyChallengeCard();
+        if (topBar != null) {
+            topBar.openDailyChallenge();
         }
-        try {
-            challengeState = DailyChallengeDao.load(Session.userId());
-        } catch (Exception e) {
-            info("Could not check today's Daily Challenge. Please try again.");
-            return;
-        }
-        renderDailyChallengeCard();
-        if (!challengeState.available()) {
-            info("Daily Challenge complete. Unlocks in "
-                    + hoursPhrase(challengeState.hoursUntilReset(LocalDateTime.now())) + ".");
-            return;
-        }
-
-        cancelNotificationHide();
-        if (notificationPopover != null) {
-            notificationPopover.hide();
-        }
-        hideAccountPopover();
-        hideStreakOverlay();
-        hideDailyChallengeModal();
-
-        StackPane overlay = new StackPane();
-        overlay.getStyleClass().add("daily-modal-overlay");
-        overlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
-        overlay.setOnMouseClicked(event -> {
-            if (event.getTarget() == overlay) {
-                hideDailyChallengeModal();
-            }
-        });
-
-        VBox card = new VBox(12);
-        card.getStyleClass().add("daily-modal-card");
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setMaxWidth(430);
-        card.setPrefWidth(430);
-        card.setMaxHeight(Region.USE_PREF_SIZE);
-
-        Label kicker = new Label("DAILY CHALLENGE");
-        kicker.getStyleClass().add("daily-modal-kicker");
-        Label title = new Label("Start today's challenge?");
-        title.getStyleClass().add("daily-modal-title");
-        Label body = new Label("You'll play today's mixed challenge match. "
-                + "Complete every round to finish the Daily Challenge.");
-        body.getStyleClass().add("daily-modal-text");
-        body.setWrapText(true);
-        Label reset = new Label("A new challenge unlocks every day at 6:00 AM.");
-        reset.getStyleClass().add("daily-modal-note");
-        reset.setWrapText(true);
-
-        Button cancel = new Button("Not now");
-        cancel.getStyleClass().add("daily-modal-cancel");
-        cancel.setOnAction(event -> hideDailyChallengeModal());
-        Button start = new Button("Start Challenge");
-        start.getStyleClass().add("daily-modal-start");
-        start.setOnAction(event -> {
-            hideDailyChallengeModal();
-            startDailyChallengeFromModal();
-        });
-        HBox actions = new HBox(10, cancel, start);
-        actions.setAlignment(Pos.CENTER_RIGHT);
-        VBox.setMargin(actions, new Insets(8, 0, 0, 0));
-
-        card.getChildren().addAll(kicker, title, body, reset, actions);
-        overlay.getChildren().add(card);
-        challengeModalOverlay = overlay;
-        menuRoot.getChildren().add(overlay);
-
-        overlay.setOpacity(0);
-        card.setTranslateY(22);
-        FadeTransition fade = new FadeTransition(Duration.millis(180), overlay);
-        fade.setFromValue(0);
-        fade.setToValue(1);
-        fade.setInterpolator(Interpolator.EASE_OUT);
-        TranslateTransition slide = new TranslateTransition(Duration.millis(220), card);
-        slide.setFromY(22);
-        slide.setToY(0);
-        slide.setInterpolator(Interpolator.EASE_OUT);
-        challengeModalTransition = new ParallelTransition(fade, slide);
-        challengeModalTransition.setOnFinished(event -> {
-            if (challengeModalOverlay == overlay) {
-                overlay.setOpacity(1);
-                card.setTranslateY(0);
-            }
-        });
-        challengeModalTransition.play();
     }
 
     private static String hoursPhrase(long hours) {
         return hours + (hours == 1 ? " hr" : " hrs");
     }
 
-    private void startDailyChallengeFromModal() {
-        try {
-            DailyChallengeDao.State state = DailyChallengeDao.load(Session.userId());
-            challengeState = state;
-            if (!state.available()) {
-                renderDailyChallengeCard();
-                return;
-            }
-            GameHost.startDailyChallenge();
-        } catch (Exception e) {
-            info(e.getMessage() == null
-                    ? "Could not start the Daily Challenge. Please try again."
-                    : e.getMessage());
-        }
-    }
-
-    private void hideDailyChallengeModal() {
-        if (challengeModalTransition != null) {
-            challengeModalTransition.stop();
-            challengeModalTransition = null;
-        }
-        if (challengeModalOverlay != null) {
-            if (menuRoot != null) {
-                menuRoot.getChildren().remove(challengeModalOverlay);
-            }
-            challengeModalOverlay = null;
-        }
-    }
-
-    @FXML
-    void showSingleplayerMenu(ActionEvent event) {
-        showModePopover("single", navSingleplayer);
-    }
-
-    @FXML
-    void showMultiplayerMenu(ActionEvent event) {
-        showModePopover("multiplayer", navMultiplayer);
-    }
-
-    @FXML
-    void showPartyMenu(ActionEvent event) {
-        showModePopover("party", navParty);
-    }
-
-    private void showModePopover(String mode, Button trigger) {
-        if (menuRoot == null || trigger == null || trigger.getScene() == null) {
-            return;
-        }
-        if (modePopover != null && menuPopoverVisible() && mode.equals(modePopoverKey)) {
-            positionModePopover(trigger);
-            return;
-        }
-        hideModePopover();
-        cancelModePopoverHide();
-
-        VBox card = buildModePopover(mode);
-        card.getStyleClass().add("mode-popover");
-        card.setMinWidth(MODE_POPOVER_WIDTH);
-        card.setPrefWidth(MODE_POPOVER_WIDTH);
-        card.setMaxWidth(MODE_POPOVER_WIDTH);
-        card.setMaxHeight(Region.USE_PREF_SIZE);
-        card.setOnMouseEntered(event -> cancelModePopoverHide());
-        card.setOnMouseExited(event -> scheduleModePopoverHide());
-
-        modePopover = card;
-        modePopoverKey = mode;
-        modePopoverTrigger = trigger;
-        StackPane.setAlignment(card, Pos.TOP_LEFT);
-        menuRoot.getChildren().add(card);
-
-        Bounds target = modePopoverPosition(trigger);
-        double finalX = target.getMinX();
-        double finalY = target.getMinY();
-        card.setOpacity(0);
-        card.setTranslateX(finalX);
-        card.setTranslateY(finalY - 16);
-
-        FadeTransition fade = new FadeTransition(Duration.millis(160), card);
-        fade.setFromValue(0);
-        fade.setToValue(1);
-        fade.setInterpolator(Interpolator.EASE_OUT);
-        TranslateTransition slide = new TranslateTransition(Duration.millis(200), card);
-        slide.setFromY(finalY - 16);
-        slide.setToY(finalY);
-        slide.setInterpolator(Interpolator.EASE_OUT);
-        modePopoverTransition = new ParallelTransition(fade, slide);
-        modePopoverTransition.setOnFinished(event -> {
-            if (modePopover == card) {
-                card.setOpacity(1);
-                card.setTranslateY(finalY);
-            }
-        });
-        modePopoverTransition.play();
-    }
-
-    private boolean menuPopoverVisible() {
-        return modePopover != null && modePopover.getParent() != null;
-    }
-
-    private void positionModePopover(Button trigger) {
-        if (modePopover == null || trigger == null) {
-            return;
-        }
-        Bounds target = modePopoverPosition(trigger);
-        modePopover.setTranslateX(target.getMinX());
-        modePopover.setTranslateY(target.getMinY());
-    }
-
-    private Bounds modePopoverPosition(Button trigger) {
-        Bounds triggerBounds = trigger.localToScene(trigger.getBoundsInLocal());
-        Bounds local = menuRoot.sceneToLocal(triggerBounds);
-        double x = local.getMinX();
-        double y = local.getMaxY() + 8;
-        double maxX = Math.max(12, menuRoot.getWidth() - MODE_POPOVER_WIDTH - 12);
-        x = Math.max(12, Math.min(x, maxX));
-        double maxY = Math.max(62, menuRoot.getHeight() - 120);
-        y = Math.min(y, maxY);
-        return new javafx.geometry.BoundingBox(x, y, 0, 0);
-    }
-
-    private void scheduleModePopoverHide() {
-        if (modePopoverHideTimer == null) {
-            modePopoverHideTimer = new PauseTransition(Duration.millis(180));
-            modePopoverHideTimer.setOnFinished(event -> hideModePopover());
-        }
-        modePopoverHideTimer.playFromStart();
-    }
-
-    private void cancelModePopoverHide() {
-        if (modePopoverHideTimer != null) {
-            modePopoverHideTimer.stop();
-        }
-    }
-
-    private void hideModePopover() {
-        cancelModePopoverHide();
-        if (modePopoverTransition != null) {
-            modePopoverTransition.stop();
-            modePopoverTransition = null;
-        }
-        if (modePopover != null) {
-            if (menuRoot != null) {
-                menuRoot.getChildren().remove(modePopover);
-            }
-            modePopover = null;
-        }
-        modePopoverKey = null;
-        modePopoverTrigger = null;
-    }
-
-    private VBox buildModePopover(String mode) {
-        boolean lockedMenu = !"single".equals(mode);
-        VBox card = new VBox(2);
-        card.setPadding(new Insets(8));
-        if (lockedMenu) {
-            card.getStyleClass().add("mode-popover-locked");
-        }
-
-        HBox header = new HBox(8);
-        header.setAlignment(Pos.CENTER_LEFT);
-        header.getStyleClass().add("mode-popover-header");
-        Label title = new Label(switch (mode) {
-            case "multiplayer" -> "MULTIPLAYER";
-            case "party" -> "PARTY";
-            default -> "SINGLEPLAYER";
-        });
-        title.getStyleClass().add("mode-popover-title");
-        Region headerSpacer = new Region();
-        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
-        header.getChildren().addAll(title, headerSpacer);
-        if (lockedMenu) {
-            HBox lockPill = new HBox(4);
-            lockPill.setAlignment(Pos.CENTER);
-            lockPill.getStyleClass().add("mode-popover-lock-pill");
-            FontIcon lockIcon = Icons.of(Feather.LOCK, 9);
-            lockIcon.getStyleClass().add("mode-popover-lock-icon");
-            Label lockLabel = new Label("LOCKED");
-            lockLabel.getStyleClass().add("mode-popover-lock-text");
-            lockPill.getChildren().addAll(lockIcon, lockLabel);
-            header.getChildren().add(lockPill);
-        }
-        card.getChildren().add(header);
-
-        switch (mode) {
-            case "multiplayer" -> {
-                addModeItem(card, modeIcon("/assets/icons/duel-mode.png"), "Duels", "1v1 head-to-head",
-                        true, () -> lockedNotice("Duels"));
-                addModeItem(card, modeIcon("/assets/icons/team-duel-mode.png"), "Team Duels",
-                        "2v2 squad battles", true, () -> lockedNotice("Team Duels"));
-            }
-            case "party" -> {
-                addModeItem(card, modeIcon("/assets/icons/party-room.png"), "Private Party",
-                        "Host a private room", true, () -> lockedNotice("Private Party"));
-                addModeItem(card, modeIcon("/assets/icons/join-code.png"), "Join with Code",
-                        "Enter a room code", true, () -> lockedNotice("Join with Code"));
-            }
-            default -> {
-                if (Session.signedIn()) {
-                    updateDailyChallengeCard();
-                }
-                String dailySubtitle = challengeState.available()
-                        ? "New challenge every day"
-                        : "Unlocks in " + hoursPhrase(
-                                challengeState.hoursUntilReset(LocalDateTime.now()));
-                addModeItem(card, modeIcon("/assets/icons/daily-challenge.png"), "Daily Games",
-                        dailySubtitle, false, () -> {
-                            hideModePopover();
-                            onDailyChallengeClicked();
-                        });
-                addModeItem(card, modeIcon("/assets/icons/movie-mode.png"), "Movie Mode",
-                        "Guess from iconic films", false, () -> {
-                            hideModePopover();
-                            Navigator.clear("movie");
-                            Navigator.go("movie");
-                        });
-                addModeItem(card, modeIcon("/assets/icons/song-mode.png"), "Song Mode",
-                        "Name that tune", false, () -> {
-                            hideModePopover();
-                            Navigator.clear("song");
-                            Navigator.go("song");
-                        });
-                addModeItem(card, modeIcon("/assets/icons/celebrity-mode.png"), "Celebrity",
-                        "Guess the star", false, () -> {
-                            hideModePopover();
-                            Navigator.clear("celebrity");
-                            Navigator.go("celebrity");
-                        });
-            }
-        }
-        return card;
-    }
-
-    private void addModeItem(VBox card, Feather icon, String title, String subtitle,
-                             boolean locked, Runnable action) {
-        FontIcon glyph = Icons.of(icon, 16);
-        glyph.getStyleClass().add("mode-popover-item-icon");
-        if (locked) {
-            glyph.getStyleClass().add("mode-popover-item-icon-locked");
-        }
-        addModeItem(card, glyph, title, subtitle, locked, action);
-    }
-
-    private StackPane modeIcon(String resource) {
-        URL url = getClass().getResource(resource);
-        ImageView view = new ImageView(url == null ? null : new Image(url.toExternalForm(), 56, 56, true, true));
-        view.setFitWidth(56);
-        view.setFitHeight(56);
-        view.setPreserveRatio(true);
-        view.setSmooth(true);
-        Rectangle clip = new Rectangle(56, 56);
-        clip.setArcWidth(14);
-        clip.setArcHeight(14);
-        view.setClip(clip);
-        StackPane holder = new StackPane(view);
-        holder.setMinSize(56, 56);
-        holder.setPrefSize(56, 56);
-        holder.setMaxSize(56, 56);
-        holder.getStyleClass().add("mode-popover-duel-icon");
-        return holder;
-    }
-
-    private void addModeItem(VBox card, Node graphic, String title, String subtitle,
-                             boolean locked, Runnable action) {
-        boolean duel = graphic.getStyleClass().contains("mode-popover-duel-icon");
-        Label titleLabel = new Label(title);
-        titleLabel.getStyleClass().add("mode-popover-item-title");
-        Label subLabel = new Label(subtitle);
-        subLabel.getStyleClass().add("mode-popover-item-sub");
-        VBox text = new VBox(1, titleLabel, subLabel);
-        text.setAlignment(Pos.CENTER_LEFT);
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox box = new HBox(12, graphic, text, spacer);
-        box.setAlignment(Pos.CENTER_LEFT);
-        box.setPrefWidth(264);
-        if (duel) {
-            box.setPrefHeight(68);
-        }
-        if (locked) {
-            FontIcon lock = Icons.of(Feather.LOCK, 12);
-            lock.getStyleClass().add("mode-popover-item-lock");
-            box.getChildren().add(lock);
-        }
-
-        Button item = new Button();
-        item.setGraphic(box);
-        item.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-        item.setAlignment(Pos.CENTER_LEFT);
-        item.setMaxWidth(Double.MAX_VALUE);
-        item.getStyleClass().add("mode-popover-item");
-        if (locked) {
-            item.getStyleClass().add("mode-popover-item-locked");
-        }
-        if (duel) {
-            item.getStyleClass().add("mode-popover-item-duel");
-        }
-        item.setOnAction(event -> action.run());
-        card.getChildren().add(item);
-    }
-
-    private void lockedNotice(String name) {
-        hideModePopover();
-        info(name + " is coming soon.");
-    }
-
     @FXML
     void goToGameSelection(ActionEvent event) {
-        hideModePopover();
+        if (topBar != null) {
+            topBar.onPageHidden();
+        }
         playPageOutro(() -> Navigator.go("cards"));
     }
 
@@ -1468,246 +951,10 @@ public class MainMenuController implements PageLifecycle {
         info("Could not open your browser.\nJoin our Discord here:\n" + invite);
     }
 
-    @FXML
-    void viewProfile(ActionEvent event) {
-        if (!Session.signedIn()) {
-            Navigator.clear("login");
-            Navigator.go("login");
-            return;
-        }
-        updateAccountChip();
-        showAccountPopover();
-    }
-
-    @FXML
-    void viewSetting(ActionEvent event) {
-        User user = Session.user();
-        if (user == null) {
-            info("Sign in to manage account settings.");
-            return;
-        }
-        SettingsDialog.show();
-    }
-
-    private ParallelTransition accountPopoverTransition;
-
-    private void showAccountPopover() {
-        if (accountPopover.isShowing()) {
-            return;
-        }
-        User user = Session.user();
-        if (user == null) {
-            return;
-        }
-        // The chip may be stale after an edit made from the profile modal.
-        updateAccountChip();
-
-        VBox content = AccountMenuPopover.build(new AccountMenuPopover.Actions() {
-            @Override
-            public void openProfile() {
-                hideAccountPopover();
-                ProfileViewDialog.show();
-            }
-
-            @Override
-            public void openSettings() {
-                hideAccountPopover();
-                SettingsDialog.show();
-            }
-
-            @Override
-            public void openAccount() {
-                hideAccountPopover();
-                ProfileDialog.show();
-            }
-
-            @Override
-            public void signOut() {
-                hideAccountPopover();
-                AuthLogout.run();
-                Navigator.clear("menu");
-                Navigator.clear("cards");
-                Navigator.clear("movie");
-                Navigator.clear("song");
-                Navigator.clear("celebrity");
-                Navigator.go("login");
-            }
-
-            @Override
-            public void comingSoon(String label) {
-                hideAccountPopover();
-                info(label + " is coming soon.");
-            }
-        });
-        content.getStyleClass().add("account-popover");
-        content.setPrefWidth(ACCOUNT_POPOVER_WIDTH);
-        Region cardBg = new Region();
-        cardBg.getStyleClass().add("account-popover-bg");
-        cardBg.setMouseTransparent(true);
-        StackPane shell = new StackPane(cardBg, content);
-        shell.setPadding(new Insets(12));
-        shell.getStylesheets().setAll(MainMenuController.class
-                .getResource("/fxml/MainApp/AppTheme.css").toExternalForm());
-        // The popover is its own window, so it does not inherit the theme
-        // tokens from the main scene; apply the current palette to it.
-        PlayerTheme.apply(shell);
-
-        accountPopover.getContent().setAll(shell);
-        shell.setOpacity(0);
-        shell.setTranslateY(-28);
-        accountPopoverRoot = shell;
-        shell.hoverProperty().addListener((obs, wasHovered, hovered) -> {
-            if (hovered) {
-                cancelAccountHide();
-            } else {
-                scheduleAccountHide();
-            }
-        });
-        Bounds bounds = btnAccount.localToScreen(btnAccount.getBoundsInLocal());
-        if (bounds != null) {
-            accountPopover.show(btnAccount, bounds.getMaxX() - ACCOUNT_POPOVER_WIDTH - 12,
-                    bounds.getMaxY() + 8 - 12);
-            // The popup's own scene root also picks up the .root background;
-            // keep it transparent so only the rounded card is visible.
-            if (shell.getScene() != null) {
-                shell.getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
-                Node popupRoot = shell.getScene().getRoot();
-                String style = popupRoot.getStyle() == null ? "" : popupRoot.getStyle();
-                popupRoot.setStyle(style + " -fx-background-color: transparent;");
-            }
-            FadeTransition fade = new FadeTransition(Duration.millis(180), shell);
-            fade.setFromValue(0);
-            fade.setToValue(1);
-            fade.setInterpolator(Interpolator.EASE_OUT);
-            TranslateTransition slide = new TranslateTransition(Duration.millis(230), shell);
-            slide.setFromY(-28);
-            slide.setToY(0);
-            slide.setInterpolator(Interpolator.EASE_OUT);
-            accountPopoverTransition = new ParallelTransition(fade, slide);
-            accountPopoverTransition.setOnFinished(event -> {
-                if (accountPopover.isShowing()) {
-                    shell.setOpacity(1);
-                    shell.setTranslateY(0);
-                }
-            });
-            accountPopoverTransition.play();
-        }
-    }
-
-    private void scheduleAccountHide() {
-        if (accountHideTimer == null) {
-            accountHideTimer = new PauseTransition(Duration.millis(160));
-            accountHideTimer.setOnFinished(event -> {
-                if ((btnAccount != null && btnAccount.isHover())
-                        || (accountPopoverRoot != null && accountPopoverRoot.isHover())) {
-                    return;
-                }
-                if (accountPopover.isShowing()) {
-                    hideAccountPopover();
-                }
-            });
-        }
-        accountHideTimer.playFromStart();
-    }
-
-    private void cancelAccountHide() {
-        if (accountHideTimer != null) {
-            accountHideTimer.stop();
-        }
-    }
-
-    private void hideAccountPopover() {
-        cancelAccountHide();
-        accountPopoverRoot = null;
-        if (accountPopoverTransition != null) {
-            accountPopoverTransition.stop();
-            accountPopoverTransition = null;
-        }
-        accountPopover.hide();
-    }
-
-    @FXML
-    void viewNotifications(ActionEvent event) {
-        if (!Session.signedIn()) {
-            Navigator.clear("login");
-            Navigator.go("login");
-            return;
-        }
-        showNotificationPopover();
-    }
-
-    /** Opens the notification popover (hover/click); never toggles it closed. */
-    private void showNotificationPopover() {
-        if (!Session.signedIn() || btnNotifications == null
-                || notificationPopover == null || notificationPopover.isShowing()) {
-            return;
-        }
-        String error = notificationPopover.show(btnNotifications, this::updateNotificationDot);
-        if (error != null) {
-            info("Could not open notifications: " + error);
-            return;
-        }
-        Node content = notificationPopover.content();
-        if (content != null) {
-            notificationPopoverRoot = content;
-            content.hoverProperty().addListener((obs, wasHovered, hovered) -> {
-                if (hovered) {
-                    cancelNotificationHide();
-                } else {
-                    scheduleNotificationHide();
-                }
-            });
-        }
-    }
-
-    private void scheduleNotificationHide() {
-        if (notificationHideTimer == null) {
-            notificationHideTimer = new PauseTransition(Duration.millis(160));
-            notificationHideTimer.setOnFinished(event -> {
-                if ((btnNotifications != null && btnNotifications.isHover())
-                        || (notificationPopoverRoot != null
-                        && notificationPopoverRoot.isHover())) {
-                    return;
-                }
-                notificationPopoverRoot = null;
-                if (notificationPopover != null) {
-                    notificationPopover.hide();
-                }
-            });
-        }
-        notificationHideTimer.playFromStart();
-    }
-
-    private void cancelNotificationHide() {
-        if (notificationHideTimer != null) {
-            notificationHideTimer.stop();
-        }
-    }
-
-    /** Shows the red dot on the bell while the player has unread notifications. */
-    private void updateNotificationDot() {
-        if (notificationDot == null) {
-            return;
-        }
-        try {
-            notificationDot.setVisible(PlayerNotifications.hasUnread());
-        } catch (Exception e) {
-            notificationDot.setVisible(false);
-        }
-    }
-
     private static void info(String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION, message);
         ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
         alert.showAndWait();
     }
 
-    private final Popup accountPopover = new Popup();
-    private NotificationPopover notificationPopover;
-
-    {
-        accountPopover.setAutoHide(true);
-        accountPopover.setAutoFix(true);
-        accountPopover.setHideOnEscape(true);
-    }
 }

@@ -46,14 +46,11 @@
                             </HBox.margin>
                             <children>
                                 <Button fx:id="navSingleplayer" mnemonicParsing="false"
-                                        onAction="#showSingleplayerMenu" styleClass="menu-nav-button"
-                                        text="Singleplayer" />
+                                        styleClass="menu-nav-button" text="Singleplayer" />
                                 <Button fx:id="navMultiplayer" mnemonicParsing="false"
-                                        onAction="#showMultiplayerMenu" styleClass="menu-nav-button, menu-nav-locked"
-                                        text="Multiplayer" />
+                                        styleClass="menu-nav-button, menu-nav-locked" text="Multiplayer" />
                                 <Button fx:id="navParty" mnemonicParsing="false"
-                                        onAction="#showPartyMenu" styleClass="menu-nav-button, menu-nav-locked"
-                                        text="Party" />
+                                        styleClass="menu-nav-button, menu-nav-locked" text="Party" />
                             </children>
                         </HBox>
                         <Region HBox.hgrow="ALWAYS" />
@@ -69,8 +66,7 @@
                                     </children>
                                 </HBox>
                                 <Button fx:id="btnAccount" contentDisplay="GRAPHIC_ONLY"
-                                        mnemonicParsing="false" onAction="#viewProfile"
-                                        styleClass="menu-account-button">
+                                        mnemonicParsing="false" styleClass="menu-account-button">
                                     <graphic>
                                         <HBox alignment="CENTER_LEFT" spacing="9.0"
                                               styleClass="menu-account-chip">
@@ -95,7 +91,7 @@
                                     </graphic>
                                 </Button>
                                 <Button fx:id="btnNotifications" contentDisplay="GRAPHIC_ONLY"
-                                        mnemonicParsing="false" onAction="#viewNotifications"
+                                        mnemonicParsing="false"
                                         styleClass="menu-icon-button, menu-bell">
                                     <graphic>
                                         <StackPane>
@@ -110,7 +106,7 @@
                                     </graphic>
                                 </Button>
                                 <Button fx:id="btnSetting" contentDisplay="GRAPHIC_ONLY"
-                                        mnemonicParsing="false" onAction="#viewSetting"
+                                        mnemonicParsing="false"
                                         styleClass="menu-icon-button">
                                     <graphic>
                                         <SVGPath content="M19.4 13a7.8 7.8 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3h-4l-.4 3a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.8 7.8 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.4 3h4l.4-3a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"

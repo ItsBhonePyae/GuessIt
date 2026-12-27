@@ -1,5 +1,6 @@
 package MainApp.controller;
 
+import MainApp.util.CelebrityPlayMusic;
 import MainApp.util.PageLifecycle;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -22,6 +23,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.effect.GaussianBlur;
@@ -117,6 +119,8 @@ public class CelebrityPlay implements PageLifecycle {
     @FXML private HBox searchBox;
     @FXML private TextField searchField;
     @FXML private ListView<String> suggestionList;
+    @FXML private StackPane pageRoot;
+    @FXML private Slider volumeSlider;
 
     // ------------------------------------------------------------------
     //  State
@@ -157,6 +161,17 @@ public class CelebrityPlay implements PageLifecycle {
     // ==================================================================
     @FXML
     public void initialize() {
+        // Scoped class so Celebrity Play buttons can follow the app theme
+        // without changing the Movie Play layout.
+        if (pageRoot != null && !pageRoot.getStyleClass().contains("celebrity-play")) {
+            pageRoot.getStyleClass().add("celebrity-play");
+        }
+        // Background lofi music volume (shared across the rounds of a match).
+        if (volumeSlider != null) {
+            volumeSlider.setValue(CelebrityPlayMusic.volume());
+            volumeSlider.valueProperty().addListener((o, oldValue, newValue) ->
+                    CelebrityPlayMusic.setVolume(newValue.intValue()));
+        }
         // Background picture for this screen.
         bgImage.setImage(new Image(getClass().getResource(
                 "/assets/backgrounds/Gemini_Generated_Image.jpeg").toExternalForm()));
@@ -700,7 +715,8 @@ public class CelebrityPlay implements PageLifecycle {
             }
         }
         Collections.shuffle(options);
-        while (options.size() > 3) options.remove(options.size() - 1);
+        // Six answer buttons in total: five shuffled distractors plus the answer.
+        while (options.size() > 5) options.remove(options.size() - 1);
         if (!answerTitle.isBlank()) options.add(answerTitle);
         Collections.shuffle(options);
 

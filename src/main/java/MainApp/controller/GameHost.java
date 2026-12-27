@@ -7,6 +7,7 @@ import MainApp.dao.StreakDao;
 import MainApp.model.MatchConfig;
 import MainApp.model.User;
 import MainApp.tmdb.TmdbClient;
+import MainApp.util.CelebrityPlayMusic;
 import MainApp.util.Levels;
 import MainApp.util.MediaPath;
 import MainApp.util.ModalPositioning;
@@ -280,6 +281,9 @@ public final class GameHost {
                         streak));
                 currentCelebrityRound = play;
                 persistResume();
+                // Lofi background music runs for the whole celebrity match and
+                // carries over to the next round; it is stopped when the match ends.
+                CelebrityPlayMusic.start();
                 Navigator.show(root, "play", play);
                 return;
             }
@@ -474,6 +478,8 @@ public final class GameHost {
     }
 
     private void showResult() {
+        // The match is over: the celebrity background music ends here.
+        CelebrityPlayMusic.stop();
         int seconds = (int) ((System.nanoTime() - startedAt) / 1_000_000_000L);
         int coinsEarned = 0;
         try {
@@ -673,6 +679,7 @@ public final class GameHost {
     }
 
     public void done() {
+        CelebrityPlayMusic.stop();
         Navigator.clear(lobbyKey());
         Navigator.clear("play");
         Navigator.clear("result");
@@ -712,6 +719,7 @@ public final class GameHost {
     }
 
     private void abandon() {
+        CelebrityPlayMusic.stop();
         if (matchId != 0) {
             try {
                 GameDao.abandonMatch(matchId);

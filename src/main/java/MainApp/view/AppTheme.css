@@ -1368,7 +1368,6 @@
     -fx-background-color: transparent;
     -fx-background: transparent;
 }
-.settings-account-email { -fx-text-fill: -pt-text; -fx-font-size: 13px; }
 .password-reset-root { -fx-background-color: transparent; -fx-background: transparent; }
 .password-reset-card {
     -fx-background-color: -pt-surface;

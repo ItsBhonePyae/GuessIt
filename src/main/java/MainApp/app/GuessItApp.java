@@ -5,6 +5,7 @@ import MainApp.model.User;
 import MainApp.util.AppFonts;
 import MainApp.util.AuthDialogs;
 import MainApp.util.Branding;
+import MainApp.util.CelebrityPlayMusic;
 import MainApp.util.MediaMetadataUtil;
 import MainApp.util.Navigator;
 import MainApp.util.Session;
@@ -78,6 +79,7 @@ public class GuessItApp extends Application {
     }
 
     private static void shutdownResources() {
+        CelebrityPlayMusic.shutdown();
         TrailerBackground.shutdown();
         MediaMetadataUtil.shutdown();
     }

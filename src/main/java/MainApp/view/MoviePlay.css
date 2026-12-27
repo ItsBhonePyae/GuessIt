@@ -1180,3 +1180,106 @@
 
 .player-dark .answer-close,
 .player-dark .answer-close:hover { -fx-text-fill: #FFFFFF; }
+
+/* ===================== Celebrity Play: buttons follow the app theme ===================== */
+/* Solely scoped to the celebrity round screen (PlayCelebrity.fxml), so the
+   Movie Play controls keep their own look. Colours come from the -pt-* theme
+   tokens, matching the landing menu and profile buttons. */
+.celebrity-play .accent-button {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 10;
+    -fx-border-color: -pt-primary;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 22;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 8, 0.04, 0, 2);
+}
+.celebrity-play .accent-button:hover {
+    -fx-background-color: -pt-primary-hover;
+    -fx-border-color: -pt-primary-hover;
+    -fx-text-fill: -pt-on-primary;
+}
+.celebrity-play .accent-button:pressed {
+    -fx-background-color: -pt-primary-hover;
+    -fx-border-color: -pt-primary-hover;
+    -fx-text-fill: -pt-on-primary;
+    -fx-effect: none;
+}
+.celebrity-play .accent-button:disabled {
+    -fx-background-color: -pt-surface-2;
+    -fx-border-color: -pt-border;
+    -fx-text-fill: -pt-muted;
+    -fx-opacity: 0.75;
+    -fx-effect: none;
+}
+
+.celebrity-play .rect-button,
+.celebrity-play .skip-text-button {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 10;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 10 18;
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8px;
+}
+.celebrity-play .rect-button:hover,
+.celebrity-play .skip-text-button:hover {
+    -fx-background-color: -pt-surface;
+    -fx-border-color: -pt-primary;
+    -fx-text-fill: -pt-text;
+}
+.celebrity-play .rect-button:pressed,
+.celebrity-play .skip-text-button:pressed {
+    -fx-background-color: -pt-border;
+    -fx-border-color: -pt-primary;
+    -fx-text-fill: -pt-text;
+}
+.celebrity-play .rect-button:disabled,
+.celebrity-play .skip-text-button:disabled {
+    -fx-opacity: 0.45;
+}
+.celebrity-play .skip-text-icon { -fx-fill: -pt-primary; }
+.celebrity-play .skip-text-button:hover .skip-text-icon { -fx-fill: -pt-primary-hover; }
+
+.celebrity-play .danger-button {
+    -fx-background-color: #C0362C;
+    -fx-background-radius: 10;
+    -fx-border-color: #C0362C;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-text-fill: #FFFFFF;
+    -fx-effect: none;
+}
+.celebrity-play .danger-button:hover {
+    -fx-background-color: #A52A22;
+    -fx-border-color: #A52A22;
+    -fx-text-fill: #FFFFFF;
+    -fx-effect: none;
+}
+.celebrity-play .danger-button:pressed {
+    -fx-background-color: #8A1F19;
+    -fx-border-color: #8A1F19;
+    -fx-text-fill: #FFFFFF;
+}
+.celebrity-play .danger-icon { -fx-fill: #FFFFFF; }
+
+.celebrity-play .answer-choice {
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+.celebrity-play .answer-choice:hover {
+    -fx-background-color: -pt-border;
+    -fx-border-color: -pt-primary;
+}
+.celebrity-play .answer-card {
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+}
+.celebrity-play .vol-label { -fx-text-fill: -pt-muted; }

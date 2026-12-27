@@ -25,7 +25,6 @@ import java.util.List;
 /** Settings controls that persist to supported account database fields. */
 public class SettingsController {
 
-    @FXML private Label accountEmail;
     @FXML private Label statusLabel;
     @FXML private Label errorLabel;
     @FXML private ToggleButton twoFactorToggle;
@@ -56,7 +55,6 @@ public class SettingsController {
             return;
         }
 
-        accountEmail.setText(user.email());
         setUpSound(user.id());
         try {
             twoFactorEnabled = AuthDao.twoFactorEnabled(user.id());

@@ -33,6 +33,7 @@ public final class EasterEggViewer {
             return;
         }
         Stage owner = Navigator.stage();
+        boolean ownerWasFullScreen = owner != null && owner.isFullScreen();
         try {
             FXMLLoader loader = new FXMLLoader(
                     EasterEggViewer.class.getResource("/fxml/MainApp/EasterEggViewer.fxml"));
@@ -70,7 +71,7 @@ public final class EasterEggViewer {
             });
             ModalPositioning.configureModal(dialog, scene, owner);
 
-            controller.init(egg, dialog);
+            controller.init(egg, dialog, ownerWasFullScreen);
             openStage = dialog;
             // Free the audio output for the clip; the backdrop resumes after.
             TrailerBackground.suspend();
@@ -83,6 +84,13 @@ public final class EasterEggViewer {
         } finally {
             TrailerBackground.restore();
             openStage = null;
+            // Going fullscreen in the viewer can knock the owner window out of
+            // fullscreen on Windows; put the app back the way the player left it.
+            if (ownerWasFullScreen && owner != null && owner.isShowing()
+                    && !owner.isFullScreen()) {
+                owner.setFullScreen(true);
+                owner.toFront();
+            }
         }
     }
 }

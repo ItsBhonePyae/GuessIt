@@ -76,6 +76,7 @@ public final class EasterEggViewerController {
 
     private EasterEggDao.EasterEgg egg;
     private Stage stage;
+    private boolean ownerWasFullScreen;
 
     private MediaPlayerFactory factory;
     private EmbeddedMediaPlayer mediaPlayer;
@@ -202,11 +203,17 @@ public final class EasterEggViewerController {
         }
     }
 
-    void init(EasterEggDao.EasterEgg egg, Stage stage) {
+    void init(EasterEggDao.EasterEgg egg, Stage stage, boolean ownerWasFullScreen) {
         this.egg = egg;
         this.stage = stage;
+        this.ownerWasFullScreen = ownerWasFullScreen;
         stage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
-        stage.fullScreenProperty().addListener((obs, was, is) -> updateFullscreenUi(is));
+        stage.fullScreenProperty().addListener((obs, was, is) -> {
+            updateFullscreenUi(is);
+            if (was && !is) {
+                restoreOwnerFullscreen();
+            }
+        });
         stage.showingProperty().addListener((obs, was, showing) -> {
             if (showing) {
                 startPlayback();
@@ -446,6 +453,28 @@ public final class EasterEggViewerController {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Going fullscreen in the viewer makes Windows drop the owner window out
+     * of fullscreen. Put the app back to fullscreen as soon as the viewer
+     * leaves fullscreen, keeping the still-open viewer on top.
+     */
+    private void restoreOwnerFullscreen() {
+        Stage viewer = stage;
+        if (!ownerWasFullScreen || viewer == null
+                || !(viewer.getOwner() instanceof Stage owner)
+                || !owner.isShowing() || owner.isFullScreen()) {
+            return;
+        }
+        Platform.runLater(() -> {
+            if (owner.isShowing() && !owner.isFullScreen()) {
+                owner.setFullScreen(true);
+            }
+            if (!disposed && viewer.isShowing()) {
+                viewer.toFront();
+            }
+        });
     }
 
     private void updateFullscreenUi(boolean fullscreen) {
