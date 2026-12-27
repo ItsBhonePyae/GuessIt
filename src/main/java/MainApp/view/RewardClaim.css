@@ -1,0 +1,45 @@
+/* Reward claim celebration overlay (confetti + reward art + labels). */
+
+.reward-claim-overlay {
+    -fx-background-color: transparent;
+}
+.reward-claim-backdrop {
+    -fx-background-color: rgba(6, 7, 10, 0.58);
+}
+.reward-claim-confetti {
+    -fx-background-color: transparent;
+}
+/* No box/background around the claimed reward: just its PNG and labels. */
+.reward-claim-showcase {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+.reward-claim-rewards {
+    -fx-background-color: transparent;
+}
+.reward-claim-reward {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.62), 18, 0.25, 0, 8);
+}
+.reward-claim-kicker {
+    -fx-text-fill: #E9C866;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 0 0 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.85), 8, 0.35, 0, 2);
+}
+.reward-claim-title {
+    -fx-text-fill: #FFF6DD;
+    -fx-font-family: "Arial Narrow";
+    -fx-font-size: 27px;
+    -fx-font-weight: bold;
+    -fx-text-alignment: center;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.85), 10, 0.4, 0, 3);
+}
+.reward-claim-message {
+    -fx-text-fill: #E3DCCB;
+    -fx-font-size: 12.5px;
+    -fx-text-alignment: center;
+    -fx-line-spacing: 2;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.85), 8, 0.35, 0, 2);
+}

@@ -1,8 +1,8 @@
 package MainApp.controller;
 
 import MainApp.admin.util.ThemeManager;
-import MainApp.util.Anim;
 import MainApp.util.AvatarImages;
+import MainApp.util.Icons;
 import MainApp.util.ModalPositioning;
 import MainApp.util.Theme;
 import javafx.geometry.Insets;
@@ -16,17 +16,21 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
-import javafx.stage.WindowEvent;
+import org.kordamp.ikonli.feather.Feather;
 
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
@@ -74,7 +78,7 @@ public final class AvatarCropDialog {
         clip.setCenterY(VIEW / 2);
         viewport.setClip(clip);
 
-        Circle ring = new Circle(VIEW / 2 - 1);
+        Circle ring = new Circle(VIEW / 2 - 1.5);
         ring.getStyleClass().add("avatar-crop-ring");
         ring.setMouseTransparent(true);
 
@@ -104,8 +108,9 @@ public final class AvatarCropDialog {
 
         Slider zoomSlider = new Slider(MIN_ZOOM, MAX_ZOOM, 1);
         zoomSlider.getStyleClass().add("avatar-crop-slider");
-        zoomSlider.setPrefWidth(190);
-        zoomSlider.setMaxWidth(Double.MAX_VALUE);
+        zoomSlider.setMinWidth(124);
+        zoomSlider.setPrefWidth(124);
+        zoomSlider.setMaxWidth(124);
         zoomSlider.setBlockIncrement(0.1);
         zoomSlider.valueProperty().addListener((observable, before, after) -> {
             double oldZoom = zoom[0];
@@ -149,37 +154,63 @@ public final class AvatarCropDialog {
         });
         layout.run();
 
+        final Stage stage = new Stage(StageStyle.TRANSPARENT);
+
         Label title = new Label("Adjust your picture");
         title.getStyleClass().add("avatar-crop-title");
-        Label hint = new Label("Drag the picture to move it and scroll or slide to zoom.");
+        Label hint = new Label("Drag to reposition. Scroll or slide to zoom.");
         hint.getStyleClass().add("avatar-crop-hint");
         hint.setWrapText(true);
-        hint.setMaxWidth(VIEW);
+        VBox titleBox = new VBox(3, title, hint);
+        titleBox.setMaxWidth(VIEW - 42);
+        HBox.setHgrow(titleBox, Priority.ALWAYS);
+
+        Button close = new Button();
+        close.getStyleClass().add("avatar-crop-close");
+        close.setGraphic(Icons.of(Feather.X, 16));
+        close.setFocusTraversable(false);
+        close.setAccessibleText("Close");
+        close.setOnAction(event -> stage.close());
+
+        HBox header = new HBox(8, titleBox, close);
+        header.setAlignment(Pos.TOP_LEFT);
+        header.setMinWidth(VIEW);
+        header.setPrefWidth(VIEW);
+        header.setMaxWidth(VIEW);
+        header.setCursor(Cursor.MOVE);
+        final double[] dragOffset = {0, 0};
+        header.setOnMousePressed(event -> {
+            dragOffset[0] = stage.getX() - event.getScreenX();
+            dragOffset[1] = stage.getY() - event.getScreenY();
+        });
+        header.setOnMouseDragged(event -> {
+            stage.setX(event.getScreenX() + dragOffset[0]);
+            stage.setY(event.getScreenY() + dragOffset[1]);
+        });
+
         Label zoomLabel = new Label("Zoom");
-        zoomLabel.getStyleClass().add("avatar-crop-hint");
+        zoomLabel.getStyleClass().add("avatar-crop-zoom-label");
         Label zoomValue = new Label("100%");
         zoomValue.getStyleClass().add("avatar-crop-value");
+        zoomValue.setAlignment(Pos.CENTER);
         zoomSlider.valueProperty().addListener((observable, before, after) ->
                 zoomValue.setText(Math.round(after.doubleValue() * 100) + "%"));
         Region zoomSpacer = new Region();
         HBox.setHgrow(zoomSpacer, Priority.ALWAYS);
-        HBox zoomHeader = new HBox(zoomLabel, zoomSpacer, zoomValue);
-        zoomHeader.setAlignment(Pos.CENTER_LEFT);
-        zoomHeader.setMinWidth(VIEW);
-        zoomHeader.setPrefWidth(VIEW);
-        zoomHeader.setMaxWidth(VIEW);
-        zoomSlider.setMaxWidth(Double.MAX_VALUE);
-        VBox zoomBox = new VBox(8, zoomHeader, zoomSlider);
+        HBox zoomBox = new HBox(10, zoomLabel, zoomSlider, zoomSpacer, zoomValue);
+        zoomBox.getStyleClass().add("avatar-crop-zoom-panel");
+        zoomBox.setAlignment(Pos.CENTER_LEFT);
         zoomBox.setMinWidth(VIEW);
         zoomBox.setPrefWidth(VIEW);
         zoomBox.setMaxWidth(VIEW);
 
         final BufferedImage[] result = {null};
-        final Stage stage = new Stage();
         Button cancel = new Button("Cancel");
         cancel.getStyleClass().add("avatar-crop-cancel");
+        cancel.setCancelButton(true);
         Button save = new Button("Use picture");
         save.getStyleClass().add("avatar-crop-save");
+        save.setDefaultButton(true);
         HBox actions = new HBox(10, cancel, save);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.setMinWidth(VIEW);
@@ -198,11 +229,15 @@ public final class AvatarCropDialog {
             stage.close();
         });
 
-        VBox root = new VBox(12, title, hint, frame, zoomBox, actions);
+        VBox card = new VBox(14, header, frame, zoomBox, actions);
+        card.getStyleClass().add("avatar-crop-card");
+        card.setAlignment(Pos.CENTER);
+
+        StackPane root = new StackPane(card);
         root.getStyleClass().add("avatar-crop-root");
-        root.setAlignment(Pos.CENTER);
-        root.setPadding(new Insets(20));
-        Scene scene = new Scene(root);
+        root.setPadding(new Insets(22));
+        root.setBackground(null);
+        Scene scene = new Scene(root, Color.TRANSPARENT);
         String pickerCss = AvatarCropDialog.class
                 .getResource("/fxml/MainApp/AvatarPicker.css").toExternalForm();
         if (ThemeManager.isAdminScene(owner == null ? null : owner.getScene())) {
@@ -213,18 +248,19 @@ public final class AvatarCropDialog {
             Theme.apply(scene);
             scene.getStylesheets().add(pickerCss);
         }
-        stage.setScene(scene);
-        stage.setTitle("Adjust profile picture");
-        stage.setResizable(false);
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                event.consume();
+                stage.close();
+            }
+        });
+
         if (owner != null) {
             stage.initOwner(owner);
         }
         stage.initModality(Modality.APPLICATION_MODAL);
-        stage.setOnShown(event -> {
-            ModalPositioning.centerOnOwner(stage, owner);
-            Anim.slideIn(root, 26);
-        });
-        stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(root));
+        stage.setTitle("Adjust profile picture");
+        ModalPositioning.configureModal(stage, scene, owner);
         stage.showAndWait();
         return result[0];
     }

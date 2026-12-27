@@ -98,7 +98,7 @@ public final class AdminModalHost {
         overlay.getChildren().setAll(backdrop, modal);
         overlay.setVisible(true);
         modal.requestFocus();
-        Anim.slideIn(modal, 26);
+        Anim.modalIn(modal);
     }
 
     public static void hide() {
@@ -110,7 +110,7 @@ public final class AdminModalHost {
             currentModal = previousModals.pop();
             overlay.getChildren().setAll(backdrop, currentModal);
             currentModal.requestFocus();
-            Anim.slideIn(currentModal, 0);
+            Anim.modalIn(currentModal);
             return;
         }
 

@@ -479,6 +479,20 @@
     -fx-stroke-line-join: round;
 }
 .menu-icon-button:hover .menu-top-icon { -fx-stroke: #ffffff; }
+.menu-coin-chip {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+.menu-coin-value {
+    -fx-text-fill: #FFE08A;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+}
+.menu-coin-icon {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 5, 0.2, 0, 1);
+}
 .menu-account-button {
     -fx-background-color: transparent;
     -fx-background-radius: 8;
@@ -573,6 +587,60 @@
 }
 .menu-streak-flame {
     -fx-fill: linear-gradient(from 0% 100% to 0% 0%, #C0392B 0%, #D9772A 45%, #E8B84A 100%);
+}
+/* Daily login G-Coin claim box inside the streak widget (violet themed). */
+.menu-coin-box {
+    -fx-background-color: linear-gradient(to right, #2A1B4A 0%, #3C2665 100%);
+    -fx-background-radius: 12;
+    -fx-border-color: #7C5BC7;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 10 12 10 12;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, #000000, 14, 0.25, 0, 4);
+}
+.menu-coin-box:hover {
+    -fx-border-color: #A78BFA;
+}
+.menu-coin-box-claimed {
+    -fx-background-color: linear-gradient(to right, #221738 0%, #2E1E4E 100%);
+    -fx-border-color: #5D478F;
+    -fx-cursor: default;
+}
+.menu-coin-box-icon {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 5, 0.2, 0, 1);
+}
+.menu-coin-box-amount {
+    -fx-text-fill: #F3ECFF;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.menu-coin-claim-button {
+    -fx-background-color: #8B5CF6;
+    -fx-background-radius: 8;
+    -fx-border-color: #B79CFF;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 5 12 5 12;
+    -fx-cursor: hand;
+}
+.menu-coin-claim-button:hover {
+    -fx-background-color: #A78BFA;
+    -fx-border-color: #D6C8FF;
+}
+.menu-coin-claim-button-locked,
+.menu-coin-claim-button-locked:disabled {
+    -fx-background-color: rgba(139, 92, 246, 0.22);
+    -fx-border-color: rgba(183, 156, 255, 0.35);
+    -fx-text-fill: #C9BBEA;
+    -fx-opacity: 1;
+    -fx-cursor: default;
+}
+.menu-coin-claim-button:disabled {
+    -fx-opacity: 0.85;
 }
 
 .menu-daily-card {
@@ -1025,14 +1093,6 @@
     -fx-background-color: rgba(224, 91, 79, 0.14);
     -fx-text-fill: #F27366;
 }
-.profile-menu-badge {
-    -fx-background-color: #E8324A;
-    -fx-background-radius: 4;
-    -fx-text-fill: #FFFFFF;
-    -fx-font-size: 8px;
-    -fx-font-weight: bold;
-    -fx-padding: 2 5 2 5;
-}
 .profile-menu-icon { -fx-icon-color: -pt-muted; }
 .profile-menu-item:hover .profile-menu-icon { -fx-icon-color: -pt-text; }
 .profile-menu-separator {
@@ -1196,6 +1256,37 @@
     -fx-border-color: -pt-primary;
     -fx-border-width: 2;
     -fx-padding: 1;
+}
+/* Avatar border choices in the profile editor; only owned borders are shown. */
+.border-tile {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 10;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 2 10 6 10;
+    -fx-cursor: hand;
+}
+.border-tile:hover { -fx-border-color: -pt-muted; }
+.border-tile-selected {
+    -fx-border-color: -pt-primary;
+    -fx-border-width: 2;
+    -fx-padding: 1 9 5 9;
+}
+.border-tile-preview {
+    -fx-background-color: rgba(255, 255, 255, 0.10);
+    -fx-background-radius: 999;
+    -fx-alignment: center;
+}
+.border-tile-name {
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+}
+.border-tile-letter {
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
 }
 .profile-field-label { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
 .profile-field {
@@ -1413,10 +1504,10 @@
 .guessit-dialog-pane {
     -fx-background-color: -pt-surface;
     -fx-background-insets: 44;
-    -fx-background-radius: 60;
+    -fx-background-radius: 18;
     -fx-border-color: -pt-border;
     -fx-border-insets: 44;
-    -fx-border-radius: 60;
+    -fx-border-radius: 18;
     -fx-border-width: 1;
     -fx-padding: 66 68 62 68;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 30, 0.14, 0, 10);
@@ -1632,8 +1723,8 @@
     -fx-border-width: 0;
 }
 .notification-heading {
-    -fx-text-fill: -pt-text;
-    -fx-font-size: 17px;
+    -fx-text-fill: #F5F5F5;
+    -fx-font-size: 18px;
     -fx-font-weight: bold;
 }
 .notification-close {
@@ -1643,8 +1734,8 @@
     -fx-cursor: hand;
 }
 .notification-close:hover { -fx-background-color: -pt-surface-2; }
-.notification-close .ikonli-font-icon { -fx-icon-color: -pt-muted; }
-.notification-close:hover .ikonli-font-icon { -fx-icon-color: -pt-icon-hover; }
+.notification-close .ikonli-font-icon { -fx-icon-color: #CFCFCF; }
+.notification-close:hover .ikonli-font-icon { -fx-icon-color: #FFFFFF; }
 .player-notification-popover .notification-list {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
@@ -1707,25 +1798,31 @@
     -fx-opacity: 0;
 }
 .notification-empty {
-    -fx-text-fill: -pt-muted;
-    -fx-font-size: 12px;
+    -fx-text-fill: #D4D4D4;
+    -fx-font-size: 13px;
     -fx-padding: 8 4;
 }
 .notification-item {
-    -fx-background-color: -pt-surface-2;
+    -fx-background-color: #3A3A3A;
     -fx-background-radius: 8;
-    -fx-border-color: -pt-border;
+    -fx-border-color: #555555;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 12;
 }
 .notification-item-title {
-    -fx-text-fill: -pt-text;
+    -fx-text-fill: #FAFAFA;
     -fx-font-weight: bold;
-    -fx-font-size: 12.5px;
+    -fx-font-size: 14px;
 }
-.notification-item-message { -fx-text-fill: -pt-muted; -fx-font-size: 11.5px; }
-.notification-item-time { -fx-text-fill: -pt-muted; -fx-font-size: 10px; }
+.notification-item-message {
+    -fx-text-fill: #E4E4E4;
+    -fx-font-size: 13px;
+}
+.notification-item-time {
+    -fx-text-fill: #C2C2C2;
+    -fx-font-size: 11px;
+}
 .notification-item-delete {
     -fx-background-color: transparent;
     -fx-background-radius: 5;
@@ -1733,20 +1830,23 @@
     -fx-cursor: hand;
 }
 .notification-item-delete:hover { -fx-background-color: -pt-surface; }
-.notification-item-delete .ikonli-font-icon { -fx-icon-color: -pt-muted; }
+.notification-item-delete .ikonli-font-icon { -fx-icon-color: #C4C4C4; }
 .notification-item-delete:hover .ikonli-font-icon { -fx-icon-color: -pt-error; }
-.notification-status { -fx-text-fill: -pt-muted; -fx-font-size: 11px; }
+.notification-status {
+    -fx-text-fill: #D4D4D4;
+    -fx-font-size: 12px;
+}
 .notification-popover-button {
-    -fx-background-color: -pt-surface-2;
+    -fx-background-color: #3A3A3A;
     -fx-background-radius: 6;
-    -fx-border-color: -pt-border;
+    -fx-border-color: #555555;
     -fx-border-radius: 6;
-    -fx-text-fill: -pt-text;
-    -fx-font-size: 11px;
-    -fx-padding: 7 10;
+    -fx-text-fill: #F0F0F0;
+    -fx-font-size: 12px;
+    -fx-padding: 7 11;
     -fx-cursor: hand;
 }
-.notification-popover-button:hover { -fx-background-color: -pt-border; }
+.notification-popover-button:hover { -fx-background-color: #4A4A4A; }
 .notification-popover-button:disabled { -fx-opacity: 0.45; }
 
 /* Shared skeleton loading placeholders */

@@ -503,9 +503,10 @@ public class AddAssetDialogController {
         stage.setResizable(false);
         stage.sizeToScene();
         ModalPositioning.blurOwnerUntilHidden(stage, owner);
+        Anim.prepareModal(root);
         stage.setOnShown(event -> {
             centerOnOwner();
-            Anim.slideIn(root, 26);
+            Anim.modalIn(root);
             // Keep the form at the top instead of scrolling to the focused field.
             if (formScroll != null) {
                 formScroll.setVvalue(0);

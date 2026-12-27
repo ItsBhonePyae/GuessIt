@@ -2,7 +2,6 @@ package MainApp.controller;
 
 import MainApp.dao.AuthDao;
 import MainApp.model.User;
-import MainApp.util.AuthDialogs;
 import MainApp.util.Navigator;
 import MainApp.util.PlayerTheme;
 import MainApp.util.Session;
@@ -245,8 +244,8 @@ public class SettingsController {
             SoundSettings.setVolume(user.id(), soundVolume);
         }
         TrailerBackground.applySettings();
-        AuthDialogs.showInfo("Settings", "Settings saved successfully.");
         if (stage != null) stage.close();
+        Toast.success(Navigator.stage(), "Settings saved successfully");
     }
 
     private void showTwoFactorState() {

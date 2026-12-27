@@ -111,6 +111,7 @@ public class EmailVerificationController {
             controller.dialog = dialog;
             controller.begin(user, purpose, recipientEmail, activateEmailOnVerify);
             javafx.scene.Node slideTarget = ModalPositioning.slideTarget(content);
+            Anim.prepareModal(slideTarget);
             dialog.setOnHidden(event -> {
                 controller.stopTimer();
                 Anim.cancelSlideIn(slideTarget);
@@ -124,7 +125,7 @@ public class EmailVerificationController {
                     ModalPositioning.blurOwnerUntilHidden(stage, owner);
                     ModalPositioning.centerOnOwner(stage, owner);
                 }
-                Anim.slideIn(slideTarget, 26);
+                Anim.modalIn(slideTarget);
             });
             return dialog.showAndWait().orElse(false);
         } catch (IOException e) {

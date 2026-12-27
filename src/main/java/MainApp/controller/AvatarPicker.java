@@ -2,6 +2,7 @@ package MainApp.controller;
 
 import MainApp.dao.AvatarDao;
 import MainApp.model.AvatarOption;
+import MainApp.util.AvatarBorders;
 import MainApp.util.AvatarImages;
 import MainApp.util.Navigator;
 import MainApp.util.Toast;
@@ -259,6 +260,15 @@ public final class AvatarPicker extends VBox {
      */
     public static void fillAccountAvatar(StackPane avatar, int userId, String username,
                                          String letterStyleClass, double size) {
+        fillAccountAvatar(avatar, userId, username, letterStyleClass, size, 0);
+    }
+
+    /**
+     * Same as above, plus the account's equipped avatar border when its level
+     * unlocks it.
+     */
+    public static void fillAccountAvatar(StackPane avatar, int userId, String username,
+                                         String letterStyleClass, double size, int level) {
         String file = null;
         try {
             AvatarOption option = AvatarDao.find(AvatarDao.userAvatarId(userId));
@@ -271,12 +281,13 @@ public final class AvatarPicker extends VBox {
         ImageView photo = preview(file, size);
         if (photo.getImage() != null) {
             avatar.getChildren().setAll(photo);
-            return;
+        } else {
+            Label letter = new Label(username == null || username.isBlank() ? "A"
+                    : username.substring(0, 1).toUpperCase(Locale.ROOT));
+            letter.getStyleClass().add(letterStyleClass);
+            avatar.getChildren().setAll(letter);
         }
-        Label letter = new Label(username == null || username.isBlank() ? "A"
-                : username.substring(0, 1).toUpperCase(Locale.ROOT));
-        letter.getStyleClass().add(letterStyleClass);
-        avatar.getChildren().setAll(letter);
+        AvatarBorders.applyToAvatar(avatar, AvatarBorders.selected(userId, level), size);
     }
 
     /** Round picture used by the profile header preview. */

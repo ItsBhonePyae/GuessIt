@@ -9,6 +9,7 @@
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -59,6 +60,15 @@
                             <Region HBox.hgrow="ALWAYS" />
                             <HBox alignment="CENTER" spacing="8.0">
                                 <children>
+                                    <HBox alignment="CENTER" spacing="8.0" styleClass="menu-coin-chip">
+                                        <children>
+                                            <ImageView fx:id="topCoinIcon" fitHeight="28.0" fitWidth="28.0"
+                                                       preserveRatio="true" smooth="true"
+                                                       styleClass="menu-coin-icon" />
+                                            <Label fx:id="lblCoinBalance" styleClass="menu-coin-value"
+                                                   text="0" />
+                                        </children>
+                                    </HBox>
                                     <Button fx:id="btnAccount" contentDisplay="GRAPHIC_ONLY"
                                             mnemonicParsing="false" styleClass="menu-account-button">
                                         <graphic>
@@ -124,80 +134,27 @@
             <center>
                 <StackPane fx:id="stage" styleClass="lobby-stage">
                     <children>
-                        <!-- poster wall kept out of the video backdrop; hidden -->
-                        <VBox fx:id="posterWall" managed="false" visible="false"
-                              alignment="CENTER_LEFT" fillWidth="false" spacing="14.0"
-                              styleClass="poster-wall" />
+                        <!-- Elliptical ring of real posters over the video backdrop. -->
+                        <Pane fx:id="posterWall" styleClass="poster-wall" />
 
-                        <Region managed="false" visible="false" styleClass="hero-shade" />
-                        <Region managed="false" visible="false" styleClass="theater-tint" />
-
-                        <VBox fx:id="heroPanel" alignment="CENTER" maxWidth="900.0" spacing="14.0"
-                              styleClass="hero-panel" StackPane.alignment="CENTER">
-                            <children>
-                                <Label fx:id="kickerLabel" alignment="CENTER" styleClass="hero-kicker"
-                                       text="SINGLEPLAYER" textAlignment="CENTER" />
-                                <Label fx:id="headingLabel" alignment="CENTER" styleClass="hero-heading"
-                                       text="Guess the movie" textAlignment="CENTER" />
-                                <Label fx:id="subtitleLabel" alignment="CENTER" maxWidth="600.0"
-                                       styleClass="hero-subtitle"
-                                       text="Watch a short clip, name the film and beat the clock. Every round hides one iconic scene."
-                                       textAlignment="CENTER" wrapText="true" />
-                                <HBox fx:id="ctaRow" alignment="CENTER" spacing="12.0">
-                                    <children>
-                                        <Button fx:id="playButton" contentDisplay="LEFT" graphicTextGap="8.0"
-                                                mnemonicParsing="false" onAction="#play" styleClass="play-btn"
-                                                text="Play now">
-                                            <graphic>
-                                                <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.58" scaleY="0.58"
-                                                         styleClass="play-btn-icon" />
-                                            </graphic>
-                                        </Button>
-                                        <Button contentDisplay="LEFT" graphicTextGap="8.0" mnemonicParsing="false"
-                                                onAction="#howTo" styleClass="ghost-btn" text="How to play">
-                                            <graphic>
-                                                <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"
-                                                         scaleX="0.58" scaleY="0.58" styleClass="icon-stroke-soft" />
-                                            </graphic>
-                                        </Button>
-                                    </children>
-                                </HBox>
-                                <Label fx:id="libraryNote" styleClass="hero-detail"
-                                       text="Loading the movie library…" />
-                            </children>
-                        </VBox>
 
                         <Label fx:id="statusLabel" maxWidth="760.0" styleClass="lobby-status" text=""
-                               wrapText="true" StackPane.alignment="BOTTOM_LEFT" />
-
-                        <!-- History page: header labels, filters and the (still empty) table body. -->
+                               wrapText="true" StackPane.alignment="BOTTOM_CENTER">
+                            <StackPane.margin>
+                                <Insets bottom="128.0" />
+                            </StackPane.margin>
+                        </Label>
+                        <!-- History view: only the scrollable history cards, no labels or panel. -->
                         <VBox fx:id="historyPage" managed="false" maxHeight="Infinity" maxWidth="Infinity"
-                              spacing="20.0" styleClass="history-page" visible="false">
-                            <padding>
-                                <Insets bottom="28.0" left="48.0" right="48.0" top="36.0" />
-                            </padding>
+                              styleClass="history-page" visible="false">
                             <children>
-                                <VBox spacing="6.0">
-                                    <children>
-                                        <Label styleClass="history-kicker" text="Recent Rounds" />
-                                        <Label styleClass="history-title" text="History" />
-                                        <Label maxWidth="640.0" styleClass="history-subtitle"
-                                               text="Example entries are shown here; each round you play is added to this list."
-                                               wrapText="true" />
-                                    </children>
-                                </VBox>
-                                <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                    <children>
-                                        <Label styleClass="history-range-tag" text="All Rounds" />
-                                    </children>
-                                </HBox>
                                 <StackPane VBox.vgrow="ALWAYS">
                                     <children>
                                         <ScrollPane fx:id="historyScroll" fitToHeight="true"
-                                                    hbarPolicy="AS_NEEDED" vbarPolicy="NEVER"
-                                                    styleClass="history-scroll">
+                                                    hbarPolicy="NEVER" pannable="true"
+                                                    vbarPolicy="NEVER" styleClass="history-scroll">
                                             <content>
-                                                <HBox fx:id="historyCards" alignment="CENTER_LEFT"
+                                                <HBox fx:id="historyCards" alignment="CENTER"
                                                       spacing="18.0" styleClass="history-cards" />
                                             </content>
                                         </ScrollPane>
@@ -210,10 +167,12 @@
 
                         <!-- Quick nav: small boxes sticking out from the left edge.
                              Hover reveals the full box; click to switch views. -->
-                        <VBox fx:id="quickNav" alignment="CENTER_LEFT" fillWidth="false" spacing="16.0"
-                              styleClass="quick-nav" StackPane.alignment="CENTER_LEFT">
+                        <VBox fx:id="quickNav" alignment="BOTTOM_LEFT" fillWidth="false"
+                              maxHeight="-Infinity" maxWidth="-Infinity" pickOnBounds="false"
+                              spacing="16.0" styleClass="quick-nav"
+                              StackPane.alignment="BOTTOM_LEFT">
                             <StackPane.margin>
-                                <Insets left="20.0" />
+                                <Insets bottom="44.0" left="20.0" />
                             </StackPane.margin>
                             <children>
                                 <Button fx:id="quickSingleplayer" alignment="CENTER_LEFT"
@@ -275,10 +234,11 @@
                         </VBox>
 
                         <!-- Match detail: opened by clicking a history card. -->
-                        <StackPane fx:id="historyDetail" managed="false" styleClass="history-detail"
+                        <StackPane fx:id="historyDetail" managed="false" maxHeight="Infinity"
+                                   maxWidth="Infinity" styleClass="history-detail"
                                    visible="false">
                             <children>
-                                <Region fx:id="historyDetailBackdrop" onMouseClicked="#closeHistoryDetail"
+                                <Region fx:id="historyDetailBackdrop" maxHeight="Infinity" maxWidth="Infinity" onMouseClicked="#closeHistoryDetail"
                                         styleClass="history-detail-backdrop" />
                                 <VBox maxHeight="560.0" maxWidth="780.0" spacing="14.0"
                                       styleClass="history-detail-card">
@@ -340,6 +300,51 @@
                     </children>
                 </StackPane>
             </center>
+            <bottom>
+                    <StackPane alignment="BOTTOM_CENTER">
+                        <!-- Long game-mode pill underneath the poster ring. -->
+                        <VBox fx:id="heroPanel" maxWidth="1180.0" spacing="0.0" styleClass="hero-panel">
+                            <StackPane.margin>
+                                <Insets bottom="44.0" left="32.0" right="32.0" />
+                            </StackPane.margin>
+                            <children>
+                                <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="lobby-pill">
+                                    <padding>
+                                        <Insets bottom="14.0" left="28.0" right="18.0" top="14.0" />
+                                    </padding>
+                                    <children>
+                                        <VBox alignment="CENTER_LEFT" minWidth="270.0" spacing="2.0">
+                                            <children>
+                                                <Label fx:id="kickerLabel" styleClass="lobby-pill-kicker" text="MOVIE MODE" />
+                                            </children>
+                                        </VBox>
+                                        <Region HBox.hgrow="ALWAYS" />
+                                        <HBox fx:id="ctaRow" alignment="CENTER_RIGHT" spacing="12.0">
+                                            <children>
+                                                <Button contentDisplay="LEFT" graphicTextGap="8.0"
+                                                        mnemonicParsing="false" onAction="#howTo"
+                                                        styleClass="lobby-howto-pill" text="How to play">
+                                                    <graphic>
+                                                        <SVGPath content="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01"
+                                                                 scaleX="0.58" scaleY="0.58" styleClass="icon-stroke-soft" />
+                                                    </graphic>
+                                                </Button>
+                                                <Button fx:id="playButton" contentDisplay="LEFT" graphicTextGap="10.0"
+                                                        mnemonicParsing="false" onAction="#play"
+                                                        styleClass="lobby-play-pill" text="Play now">
+                                                    <graphic>
+                                                        <SVGPath content="M5 3l14 9-14 9V3z" scaleX="0.68" scaleY="0.68"
+                                                                 styleClass="play-btn-icon" />
+                                                    </graphic>
+                                                </Button>
+                                            </children>
+                                        </HBox>
+                                    </children>
+                                </HBox>
+                            </children>
+                        </VBox>
+                    </StackPane>
+                </bottom>
         </BorderPane>
     </children>
 </StackPane>

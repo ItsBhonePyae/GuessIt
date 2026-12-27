@@ -2,9 +2,8 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.HBox?>
@@ -30,7 +29,7 @@
             <VBox spacing="6.0">
                <children>
                   <Label styleClass="setup-title" text="Start a match" />
-                  <Label fx:id="subtitleLabel" styleClass="setup-sub" text="One movie per round. Choose your rounds, timer and answer mode." wrapText="true" />
+                  <Label fx:id="subtitleLabel" styleClass="setup-sub" text="One movie per round, 60 seconds each. Choose your rounds, category and answer mode." wrapText="true" />
                </children>
             </VBox>
 
@@ -59,24 +58,19 @@
                </children>
             </VBox>
 
-            <HBox spacing="18.0">
+            <VBox spacing="8.0">
                <children>
-                  <VBox spacing="8.0" HBox.hgrow="ALWAYS">
+                  <Label styleClass="setup-section" text="ROUNDS" />
+                  <HBox alignment="CENTER" maxWidth="Infinity" spacing="4.0" styleClass="rounds-stepper">
                      <children>
-                        <Label styleClass="setup-section" text="ROUNDS" />
-                        <Spinner fx:id="roundsSpinner" prefWidth="160.0" />
+                        <Button fx:id="roundsPrevButton" mnemonicParsing="false" onAction="#onRoundsPrev" styleClass="rounds-step-button" />
+                        <TextField fx:id="roundsField" alignment="CENTER" maxWidth="Infinity" prefWidth="56.0" styleClass="rounds-value" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="roundsNextButton" mnemonicParsing="false" onAction="#onRoundsNext" styleClass="rounds-step-button" />
                      </children>
-                  </VBox>
-                  <VBox spacing="8.0" HBox.hgrow="ALWAYS">
-                     <children>
-                        <Label styleClass="setup-section" text="SECONDS PER ROUND" />
-                        <ComboBox fx:id="secondsBox" prefWidth="180.0" />
-                     </children>
-                  </VBox>
+                  </HBox>
                </children>
-            </HBox>
+            </VBox>
 
-            <Label fx:id="lblAvailable" styleClass="setup-note" text="Loading catalogue…" wrapText="true" />
             <Label fx:id="errorLabel" styleClass="report-error" wrapText="true" />
 
             <HBox alignment="CENTER_RIGHT" spacing="12.0">

@@ -5,12 +5,15 @@ import MainApp.dao.AvatarDao;
 import MainApp.model.AvatarOption;
 import MainApp.model.User;
 import MainApp.util.AuthLogout;
+import MainApp.util.AvatarBorders;
 import MainApp.util.Icons;
+import MainApp.util.Levels;
 import MainApp.util.Navigator;
 import MainApp.util.ProfileBanners;
 import MainApp.util.Session;
 import MainApp.util.Toast;
 import javafx.fxml.FXML;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -25,6 +28,7 @@ import javafx.stage.Stage;
 import org.kordamp.ikonli.feather.Feather;
 
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.util.List;
 import java.util.Locale;
 
 /** Profile fields and account settings backed by the existing user tables. */
@@ -33,6 +37,8 @@ public class ProfileController {
     @FXML private Label avatarLetter;
     @FXML private StackPane avatarPreview;
     @FXML private VBox avatarHost;
+    @FXML private FlowPane borderHost;
+    @FXML private Label borderHint;
     @FXML private FlowPane bannerHost;
     @FXML private Label errorLabel;
     @FXML private TextField usernameField;
@@ -42,6 +48,9 @@ public class ProfileController {
     private Stage stage;
     private AvatarPicker avatarPicker;
     private int selectedAvatarId;
+    private String selectedAvatarFile;
+    private int currentLevel;
+    private String selectedBorderId = AvatarBorders.NONE_ID;
     private String selectedBannerId;
 
     @FXML
@@ -58,6 +67,7 @@ public class ProfileController {
         usernameField.setText(user.username());
         emailField.setText(user.email());
         setUpAvatars(user.id());
+        setUpAvatarBorders(user);
         setUpBanners(user.id());
     }
 
@@ -77,10 +87,10 @@ public class ProfileController {
     private void selectAvatar(int avatarId) {
         selectedAvatarId = avatarId;
         showAvatar(avatarId);
+        renderBorderTiles();
     }
 
     private void showAvatar(int avatarId) {
-        avatarPreview.getChildren().removeIf(ImageView.class::isInstance);
         String file = null;
         try {
             AvatarOption option = AvatarDao.find(avatarId);
@@ -88,13 +98,102 @@ public class ProfileController {
         } catch (Exception ignored) {
             // The letter placeholder stays when the avatar cannot be read.
         }
-        ImageView view = AvatarPicker.preview(file, 58);
+        selectedAvatarFile = file;
+        renderAvatarPreview();
+    }
+
+    private void renderAvatarPreview() {
+        avatarPreview.getChildren().removeIf(ImageView.class::isInstance);
+        ImageView view = AvatarPicker.preview(selectedAvatarFile, 58);
         if (view.getImage() == null) {
             avatarLetter.setVisible(true);
+        } else {
+            avatarLetter.setVisible(false);
+            avatarPreview.getChildren().add(0, view);
+        }
+        AvatarBorders.applyToAvatar(avatarPreview,
+                AvatarBorders.find(selectedBorderId), 58);
+    }
+
+    /** Only borders the account has unlocked are offered in the profile editor. */
+    private void setUpAvatarBorders(User user) {
+        currentLevel = Levels.levelFor(user.totalExp());
+        AvatarBorders.Border worn = AvatarBorders.selected(user.id(), currentLevel);
+        selectedBorderId = worn == null ? AvatarBorders.NONE_ID : worn.id();
+        renderBorderTiles();
+    }
+
+    private void renderBorderTiles() {
+        if (borderHost == null) {
             return;
         }
-        avatarLetter.setVisible(false);
-        avatarPreview.getChildren().add(0, view);
+        borderHost.getChildren().clear();
+        List<AvatarBorders.Border> owned = AvatarBorders.owned(currentLevel);
+        borderHost.getChildren().add(borderTile(null));
+        for (AvatarBorders.Border border : owned) {
+            borderHost.getChildren().add(borderTile(border));
+        }
+        if (borderHint != null) {
+            borderHint.setText(owned.isEmpty()
+                    ? "No avatar borders unlocked yet. Reach Level 50 to earn your first border."
+                    : "Only borders you own are shown. Pick one or leave your avatar plain.");
+        }
+        paintBorderSelection();
+    }
+
+    private VBox borderTile(AvatarBorders.Border border) {
+        String id = border == null ? AvatarBorders.NONE_ID : border.id();
+        double avatarSize = 40;
+        // Fixed slot large enough for the fitted ring so it never collides
+        // with the label or neighbouring tiles.
+        double previewSize = 74;
+
+        StackPane avatar = new StackPane();
+        avatar.getStyleClass().add("border-tile-preview");
+        avatar.setMinSize(avatarSize, avatarSize);
+        avatar.setPrefSize(avatarSize, avatarSize);
+        avatar.setMaxSize(avatarSize, avatarSize);
+
+        ImageView photo = AvatarPicker.preview(selectedAvatarFile, avatarSize);
+        if (photo.getImage() != null) {
+            avatar.getChildren().add(photo);
+        } else {
+            Label letter = new Label(avatarLetter.getText());
+            letter.getStyleClass().add("border-tile-letter");
+            avatar.getChildren().add(letter);
+        }
+        AvatarBorders.applyToAvatar(avatar, border, avatarSize);
+
+        StackPane preview = new StackPane(avatar);
+        preview.setMinSize(previewSize, previewSize);
+        preview.setPrefSize(previewSize, previewSize);
+        preview.setMaxSize(previewSize, previewSize);
+
+        Label name = new Label(border == null ? "None" : border.name());
+        name.getStyleClass().add("border-tile-name");
+
+        VBox tile = new VBox(0, preview, name);
+        tile.setAlignment(Pos.CENTER);
+        tile.getStyleClass().add("border-tile");
+        tile.setUserData(id);
+        tile.setOnMouseClicked(event -> {
+            selectedBorderId = id;
+            paintBorderSelection();
+            renderAvatarPreview();
+        });
+        return tile;
+    }
+
+    private void paintBorderSelection() {
+        if (borderHost == null) {
+            return;
+        }
+        for (Node node : borderHost.getChildren()) {
+            node.getStyleClass().remove("border-tile-selected");
+            if (selectedBorderId != null && selectedBorderId.equals(node.getUserData())) {
+                node.getStyleClass().add("border-tile-selected");
+            }
+        }
     }
 
     /** Banner choices; the real banner catalogue will come from the reward system. */
@@ -162,6 +261,12 @@ public class ProfileController {
             }
             if (selectedAvatarId > 0) {
                 AvatarDao.setUserAvatar(user.id(), selectedAvatarId);
+            }
+            AvatarBorders.Border chosenBorder = AvatarBorders.find(selectedBorderId);
+            if (AvatarBorders.isOwned(chosenBorder, currentLevel)) {
+                AvatarBorders.select(user.id(), chosenBorder.id());
+            } else {
+                AvatarBorders.select(user.id(), AvatarBorders.NONE_ID);
             }
             if (selectedBannerId != null) {
                 ProfileBanners.select(user.id(), selectedBannerId);

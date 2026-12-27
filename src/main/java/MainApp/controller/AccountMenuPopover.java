@@ -6,7 +6,6 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.feather.Feather;
@@ -40,7 +39,7 @@ public final class AccountMenuPopover {
         menu.getStyleClass().add("profile-menu");
         menu.getChildren().addAll(
                 item("PROFILE", null, false, actions::openProfile),
-                item("ANALYTICS", badge("NEW"), false, () -> actions.comingSoon("Analytics")),
+                item("ANALYTICS", null, false, () -> actions.comingSoon("Analytics")),
                 item("ACHIEVEMENTS", null, false, () -> actions.comingSoon("Achievements")),
                 separator(),
                 item("SETTINGS", icon(Feather.SETTINGS), false, actions::openSettings),
@@ -66,12 +65,6 @@ public final class AccountMenuPopover {
         }
         item.setOnAction(event -> action.run());
         return item;
-    }
-
-    private static Label badge(String text) {
-        Label badge = new Label(text);
-        badge.getStyleClass().add("profile-menu-badge");
-        return badge;
     }
 
     private static Node icon(Feather glyph) {

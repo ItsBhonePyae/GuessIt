@@ -1,12 +1,15 @@
 package MainApp.controller;
 
 import MainApp.tmdb.PosterStore;
+import MainApp.util.GCoin;
+import MainApp.util.RewardClaimAnimation;
 import MainApp.util.Skeleton;
 import MainApp.util.PageLifecycle;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -45,19 +48,26 @@ public class ResultController implements PageLifecycle {
     private GameHost host;
     private List<GameRoundResult> results = List.of();
     private int userId;
+    private int matchScore;
+    private int coinsEarned;
+    private boolean coinRewardShown;
     private final Map<String, Image> posterCache = new HashMap<>();
     private final List<Skeleton.Shine> posterShines = new ArrayList<>();
     private final List<Animation> rowAnimations = new ArrayList<>();
     private boolean disposed;
 
     public void init(GameHost host, List<GameRoundResult> results, int totalRounds,
-                     int score, int correct, int streak, int hints, int seconds, int userId) {
+                     int score, int correct, int streak, int hints, int seconds,
+                     int userId, int coinsEarned) {
         if (disposed) {
             return;
         }
         this.host = host;
         this.results = results == null ? List.of() : List.copyOf(results);
         this.userId = userId;
+        this.matchScore = Math.max(0, score);
+        this.coinsEarned = Math.max(0, coinsEarned);
+        this.coinRewardShown = false;
 
         boolean song = host != null && "song".equals(host.contentType());
         boolean challenge = host != null && host.isDailyChallenge();
@@ -79,6 +89,24 @@ public class ResultController implements PageLifecycle {
             roundsBox.getChildren().add(row);
             animateRowIn(row, index++);
         }
+    }
+
+    @Override
+    public void onPageShown() {
+        if (disposed || coinRewardShown || coinsEarned <= 0 || rootPane == null) {
+            return;
+        }
+        coinRewardShown = true;
+        Platform.runLater(() -> {
+            if (disposed || rootPane == null) {
+                return;
+            }
+            String title = "+" + coinsEarned + (coinsEarned == 1
+                    ? " G-coin Earned!" : " G-coins Earned!");
+            String message = "From " + String.format(Locale.US, "%,d", matchScore)
+                    + " points this match.";
+            RewardClaimAnimation.play(rootPane, GCoin.image(), title, message, 150);
+        });
     }
 
     @Override

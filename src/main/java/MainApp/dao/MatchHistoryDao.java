@@ -58,6 +58,13 @@ public final class MatchHistoryDao {
                        correct_rounds, total_score, started_at, ended_at
                   FROM game_match
                  WHERE user_id = ? AND ended_at IS NOT NULL AND game_status = 'completed'
+                   AND content_type <> 'daily'
+                   AND NOT (content_type = 'movie' AND EXISTS (
+                        SELECT 1
+                          FROM game_round gr
+                          JOIN content gc ON gc.content_id = gr.content_id
+                         WHERE gr.match_id = game_match.match_id
+                           AND gc.content_type <> 'movie'))
                 """
                 + (filterType ? "   AND content_type = ?\n" : "")
                 + """

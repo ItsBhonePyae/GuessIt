@@ -1,16 +1,19 @@
 package MainApp.controller;
 
 import MainApp.dao.DailyChallengeDao;
+import MainApp.dao.GCoinDao;
 import MainApp.dao.StreakDao;
 import MainApp.model.User;
 import MainApp.util.AuthLogout;
 import MainApp.util.Branding;
 import MainApp.util.EnvConfig;
+import MainApp.util.GCoin;
 import MainApp.util.Icons;
 import MainApp.util.Levels;
 import MainApp.util.Navigator;
 import MainApp.util.PlayerNotifications;
 import MainApp.util.PlayerTheme;
+import MainApp.util.RewardClaimAnimation;
 import MainApp.util.TrailerBackground;
 import MainApp.util.ModalPositioning;
 import MainApp.util.NotificationPopover;
@@ -33,6 +36,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Tooltip;
 import javafx.scene.Node;
 import javafx.scene.effect.GaussianBlur;
 import javafx.geometry.Bounds;
@@ -41,6 +45,7 @@ import javafx.geometry.Pos;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -71,6 +76,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 
 /** Landing menu with account and settings, both backed by real user_tbl fields. */
@@ -102,6 +108,12 @@ public class MainMenuController implements PageLifecycle {
     @FXML private HBox dailyChallengeCard;
     @FXML private Label lblDailyChallengeNote;
     @FXML private ImageView dailyChallengeIcon;
+    @FXML private ImageView topCoinIcon;
+    @FXML private Label lblCoinBalance;
+    @FXML private HBox coinClaimBox;
+    @FXML private ImageView coinBoxIcon;
+    @FXML private Label lblDailyCoinAmount;
+    @FXML private Button btnClaimCoins;
     /** Scales the hero block down when the window is too short/narrow for it. */
     private final Scale heroScale = new Scale(1, 1);
     private ParallelTransition pageIntro;
@@ -132,6 +144,7 @@ public class MainMenuController implements PageLifecycle {
     private Button streakCalendarNextButton;
     private Timeline streakDayRollover;
     private LocalDate streakWidgetDay = LocalDate.now();
+    private GCoinDao.DailyState dailyCoinState;
     private DailyChallengeDao.State challengeState =
             new DailyChallengeDao.State(DailyChallengeDao.currentChallengeDay(),
                     false, LocalDateTime.now().plusHours(1));
@@ -141,6 +154,7 @@ public class MainMenuController implements PageLifecycle {
 
     @FXML
     void initialize() {
+        notificationPopover = new NotificationPopover(menuRoot);
         Branding.install(brandLogo);
         if (menuHero != null) {
             // The hero's transparent box overlaps the top area; without this
@@ -156,6 +170,19 @@ public class MainMenuController implements PageLifecycle {
         }
         if (menuFooter != null) {
             menuFooter.heightProperty().addListener((obs, old, value) -> updateHeroScale());
+        }
+        if (topCoinIcon != null) {
+            topCoinIcon.setImage(GCoin.image());
+            if (topCoinIcon.getParent() != null) {
+                Tooltip.install(topCoinIcon.getParent(), new Tooltip("G-Coin"));
+            }
+        }
+        if (coinBoxIcon != null) {
+            coinBoxIcon.setImage(GCoin.image());
+        }
+        if (coinClaimBox != null) {
+            // Claim clicks must not bubble to the streak widget and open it.
+            coinClaimBox.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> event.consume());
         }
         updateAccountChip();
         btnSetting.setVisible(Session.signedIn());
@@ -282,9 +309,10 @@ public class MainMenuController implements PageLifecycle {
             parts.add(fade(menuHeader, 0, 1, 260));
         }
         int baseDelay = fromAuth ? 70 : 0;
-        addIntroSlide(parts, streakWidget, baseDelay);
-        addIntroSlide(parts, dailyChallengeCard, baseDelay + 55);
-        addIntroSlide(parts, communityButton, baseDelay + 110);
+        addIntroSlide(parts, coinClaimBox, baseDelay);
+        addIntroSlide(parts, streakWidget, baseDelay + 55);
+        addIntroSlide(parts, dailyChallengeCard, baseDelay + 110);
+        addIntroSlide(parts, communityButton, baseDelay + 165);
         if (menuHero != null) {
             menuHero.setOpacity(0);
             parts.add(fade(menuHero, 0, 1, fromAuth ? 260 : 190));
@@ -347,9 +375,10 @@ public class MainMenuController implements PageLifecycle {
             pageOutro.stop();
         }
         List<Animation> parts = new ArrayList<>();
-        addOutroSlide(parts, streakWidget, 0);
-        addOutroSlide(parts, dailyChallengeCard, 35);
-        addOutroSlide(parts, communityButton, 70);
+        addOutroSlide(parts, coinClaimBox, 0);
+        addOutroSlide(parts, streakWidget, 35);
+        addOutroSlide(parts, dailyChallengeCard, 70);
+        addOutroSlide(parts, communityButton, 105);
         if (menuHero != null) {
             parts.add(fade(menuHero, 1, 0, 140));
         }
@@ -413,6 +442,12 @@ public class MainMenuController implements PageLifecycle {
                 } else {
                     renderDailyChallengeCard();
                 }
+                if (dailyCoinState == null || !dailyCoinState.claimDay()
+                        .equals(DailyChallengeDao.currentChallengeDay())) {
+                    updateStreakWidget();
+                } else {
+                    renderDailyCoinBox();
+                }
             }));
             streakDayRollover.setCycleCount(Timeline.INDEFINITE);
         }
@@ -429,6 +464,9 @@ public class MainMenuController implements PageLifecycle {
             lblAccountName.setText("Account");
             lblAccountLevel.setText("Sign in");
             accountAvatar.getChildren().clear();
+            if (lblCoinBalance != null) {
+                lblCoinBalance.setText("0");
+            }
             return;
         }
         lblAccountName.setText(user.username());
@@ -437,7 +475,25 @@ public class MainMenuController implements PageLifecycle {
         lblAccountLevel.setManaged(true);
         accountAvatar.getChildren().clear();
         AvatarPicker.fillAccountAvatar(accountAvatar, user.id(), user.username(),
-                "menu-account-avatar-letter", 38);
+                "menu-account-avatar-letter", 38, Levels.levelFor(user.totalExp()));
+        updateCoinBalance();
+    }
+
+    /** Refreshes the top-bar G-Coin wallet chip from the database. */
+    private void updateCoinBalance() {
+        if (lblCoinBalance == null) {
+            return;
+        }
+        User user = Session.user();
+        int balance = 0;
+        if (user != null) {
+            try {
+                balance = GCoinDao.balance(user.id());
+            } catch (Exception ignored) {
+                // Keep the last rendered value on a database hiccup.
+            }
+        }
+        lblCoinBalance.setText(GCoin.format(balance));
     }
 
     /**
@@ -507,9 +563,10 @@ public class MainMenuController implements PageLifecycle {
         notificationPopoverRoot = null;
         accountPopoverRoot = null;
         hideAccountPopover();
-        notificationPopover.hide();
+        if (notificationPopover != null) {
+            notificationPopover.hide();
+        }
         accountPopover.getContent().clear();
-        notificationPopover.getContent().clear();
     }
 
     // ------------------------------------------------------------- daily streak
@@ -567,6 +624,81 @@ public class MainMenuController implements PageLifecycle {
             day.getChildren().addAll(letter, dateBox);
             streakWeekRow.getChildren().add(day);
         }
+        updateDailyCoinBox(data);
+    }
+
+    /** Loads and paints the daily login G-Coin claim box inside the streak widget. */
+    private void updateDailyCoinBox(StreakDao.StreakData data) {
+        if (coinClaimBox == null) {
+            return;
+        }
+        int userId = Session.userId();
+        int streak = data == null ? 0 : data.currentStreak();
+        LocalDateTime now = LocalDateTime.now();
+        try {
+            dailyCoinState = GCoinDao.dailyState(userId, streak);
+        } catch (Exception e) {
+            dailyCoinState = new GCoinDao.DailyState(
+                    DailyChallengeDao.challengeDay(now), false,
+                    GCoinDao.dailyLoginCoins(streak), DailyChallengeDao.nextReset(now));
+        }
+        renderDailyCoinBox();
+    }
+
+    /** Repaints the daily coin box from the cached state without hitting the database. */
+    private void renderDailyCoinBox() {
+        if (dailyCoinState == null || lblDailyCoinAmount == null
+                || btnClaimCoins == null || coinClaimBox == null) {
+            return;
+        }
+        lblDailyCoinAmount.setText("+" + GCoin.format(dailyCoinState.amount()));
+        btnClaimCoins.getStyleClass().remove("menu-coin-claim-button-locked");
+        coinClaimBox.getStyleClass().remove("menu-coin-box-claimed");
+        if (dailyCoinState.claimed()) {
+            long hours = dailyCoinState.hoursUntilReset(LocalDateTime.now());
+            btnClaimCoins.setText("Locked \u00b7 " + hours + " hr");
+            btnClaimCoins.setDisable(true);
+            btnClaimCoins.getStyleClass().add("menu-coin-claim-button-locked");
+            coinClaimBox.getStyleClass().add("menu-coin-box-claimed");
+        } else {
+            btnClaimCoins.setText("Claim");
+            btnClaimCoins.setDisable(false);
+        }
+    }
+
+    @FXML
+    void claimDailyCoins() {
+        User user = Session.user();
+        if (user == null) {
+            info("Sign in to claim your daily G-coins.");
+            return;
+        }
+        StreakDao.StreakData data = loadStreakData();
+        streakData = data;
+        try {
+            GCoinDao.DailyState state = GCoinDao.dailyState(user.id(), data.currentStreak());
+            if (state.claimed()) {
+                dailyCoinState = state;
+                renderDailyCoinBox();
+                return;
+            }
+            OptionalInt claimed = GCoinDao.claimDaily(user.id(), data.currentStreak());
+            if (claimed.isEmpty()) {
+                dailyCoinState = GCoinDao.dailyState(user.id(), data.currentStreak());
+                renderDailyCoinBox();
+                return;
+            }
+            int amount = claimed.getAsInt();
+            dailyCoinState = GCoinDao.dailyState(user.id(), data.currentStreak());
+            renderDailyCoinBox();
+            updateCoinBalance();
+            String title = "+" + GCoin.format(amount)
+                    + (amount == 1 ? " G-coin Claimed!" : " G-coins Claimed!");
+            String message = "Daily login reward - come back after 6:00 AM for another claim.";
+            RewardClaimAnimation.play(menuRoot, GCoin.image(), title, message, 150);
+        } catch (Exception e) {
+            info("Could not claim your daily G-coins. Please try again.");
+        }
     }
 
     private StreakDao.StreakData loadStreakData() {
@@ -592,7 +724,9 @@ public class MainMenuController implements PageLifecycle {
         }
         hideModePopover();
         cancelNotificationHide();
-        notificationPopover.hide();
+        if (notificationPopover != null) {
+            notificationPopover.hide();
+        }
         hideAccountPopover();
         hideStreakOverlay();
         hideDailyChallengeModal();
@@ -895,7 +1029,8 @@ public class MainMenuController implements PageLifecycle {
         boolean available = challengeState.available();
         lblDailyChallengeNote.setText(available
                 ? "Ready to play - tap to start"
-                : "New challenge in " + challengeState.hoursUntilReset(LocalDateTime.now()) + " hr");
+                : "Unlocks in " + hoursPhrase(
+                        challengeState.hoursUntilReset(LocalDateTime.now())));
         dailyChallengeCard.getStyleClass().remove("menu-daily-card-locked");
         if (!available) {
             dailyChallengeCard.getStyleClass().add("menu-daily-card-locked");
@@ -907,6 +1042,7 @@ public class MainMenuController implements PageLifecycle {
         if (menuRoot == null) {
             return;
         }
+        hideModePopover();
         if (!Session.signedIn()) {
             info("Sign in to play the Daily Challenge.");
             return;
@@ -919,14 +1055,15 @@ public class MainMenuController implements PageLifecycle {
         }
         renderDailyChallengeCard();
         if (!challengeState.available()) {
-            info("A new Daily Challenge is ready in "
-                    + challengeState.hoursUntilReset(LocalDateTime.now()) + " hr.");
+            info("Daily Challenge complete. Unlocks in "
+                    + hoursPhrase(challengeState.hoursUntilReset(LocalDateTime.now())) + ".");
             return;
         }
 
-        hideModePopover();
         cancelNotificationHide();
-        notificationPopover.hide();
+        if (notificationPopover != null) {
+            notificationPopover.hide();
+        }
         hideAccountPopover();
         hideStreakOverlay();
         hideDailyChallengeModal();
@@ -995,6 +1132,10 @@ public class MainMenuController implements PageLifecycle {
             }
         });
         challengeModalTransition.play();
+    }
+
+    private static String hoursPhrase(long hours) {
+        return hours + (hours == 1 ? " hr" : " hrs");
     }
 
     private void startDailyChallengeFromModal() {
@@ -1194,10 +1335,17 @@ public class MainMenuController implements PageLifecycle {
                         "Enter a room code", true, () -> lockedNotice("Join with Code"));
             }
             default -> {
+                if (Session.signedIn()) {
+                    updateDailyChallengeCard();
+                }
+                String dailySubtitle = challengeState.available()
+                        ? "New challenge every day"
+                        : "Unlocks in " + hoursPhrase(
+                                challengeState.hoursUntilReset(LocalDateTime.now()));
                 addModeItem(card, modeIcon("/assets/icons/daily-challenge.png"), "Daily Games",
-                        "New challenge every day", false, () -> {
+                        dailySubtitle, false, () -> {
                             hideModePopover();
-                            info("Daily Games are coming soon.");
+                            onDailyChallengeClicked();
                         });
                 addModeItem(card, modeIcon("/assets/icons/movie-mode.png"), "Movie Mode",
                         "Guess from iconic films", false, () -> {
@@ -1491,17 +1639,16 @@ public class MainMenuController implements PageLifecycle {
     /** Opens the notification popover (hover/click); never toggles it closed. */
     private void showNotificationPopover() {
         if (!Session.signedIn() || btnNotifications == null
-                || notificationPopover.isShowing()) {
+                || notificationPopover == null || notificationPopover.isShowing()) {
             return;
         }
-        String error = NotificationPopover.show(notificationPopover, btnNotifications,
-                this::updateNotificationDot);
+        String error = notificationPopover.show(btnNotifications, this::updateNotificationDot);
         if (error != null) {
             info("Could not open notifications: " + error);
             return;
         }
-        if (!notificationPopover.getContent().isEmpty()) {
-            Node content = notificationPopover.getContent().get(0);
+        Node content = notificationPopover.content();
+        if (content != null) {
             notificationPopoverRoot = content;
             content.hoverProperty().addListener((obs, wasHovered, hovered) -> {
                 if (hovered) {
@@ -1523,7 +1670,9 @@ public class MainMenuController implements PageLifecycle {
                     return;
                 }
                 notificationPopoverRoot = null;
-                notificationPopover.hide();
+                if (notificationPopover != null) {
+                    notificationPopover.hide();
+                }
             });
         }
         notificationHideTimer.playFromStart();
@@ -1554,7 +1703,7 @@ public class MainMenuController implements PageLifecycle {
     }
 
     private final Popup accountPopover = new Popup();
-    private final Popup notificationPopover = NotificationPopover.newPopup();
+    private NotificationPopover notificationPopover;
 
     {
         accountPopover.setAutoHide(true);

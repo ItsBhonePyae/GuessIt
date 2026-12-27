@@ -668,26 +668,52 @@
     -fx-border-color: -pt-border;
     -fx-text-fill: -pt-on-primary;
 }
-.setup-card .spinner,
+.rounds-stepper {
+    -fx-background-color: -pt-surface-2;
+    -fx-background-radius: 8;
+    -fx-border-color: -pt-border;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 4;
+}
+.rounds-step-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 0;
+    -fx-min-width: 32;
+    -fx-min-height: 28;
+    -fx-pref-width: 32;
+    -fx-pref-height: 28;
+    -fx-cursor: hand;
+}
+.rounds-step-button:hover { -fx-background-color: -pt-border; }
+.rounds-step-button:pressed { -fx-background-color: -pt-primary; }
+.rounds-step-button:disabled { -fx-opacity: 0.35; }
+.rounds-step-button .ikonli-font-icon { -fx-icon-color: -pt-text; }
+.rounds-step-button:pressed .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }
+.rounds-value {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-border-width: 1;
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER;
+    -fx-padding: 4 4;
+    -fx-highlight-fill: -pt-primary;
+}
+.rounds-value:focused {
+    -fx-background-color: -pt-surface;
+    -fx-border-color: -pt-primary;
+}
 .setup-card .combo-box {
     -fx-background-color: -pt-surface-2;
     -fx-background-radius: 8;
     -fx-border-color: -pt-border;
     -fx-border-radius: 8;
     -fx-border-width: 1;
-}
-.setup-card .spinner .text-field {
-    -fx-background-color: transparent;
-    -fx-text-fill: -pt-text;
-    -fx-prompt-text-fill: -pt-muted;
-}
-.setup-card .spinner .increment-arrow-button,
-.setup-card .spinner .decrement-arrow-button {
-    -fx-background-color: transparent;
-}
-.setup-card .spinner .increment-arrow,
-.setup-card .spinner .decrement-arrow {
-    -fx-background-color: -pt-muted;
 }
 .setup-card .combo-box .list-cell {
     -fx-background-color: transparent;

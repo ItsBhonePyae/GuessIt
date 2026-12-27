@@ -18,7 +18,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
  * Small confirmation toast that slides in from the right edge of the active
- * window, stays for about a second, then slides back out.
+ * window, stays for a moment, then slides back out to the right.
  *
  * <p>Admin windows pick up the current admin palette automatically; player
  * windows use the same dark styling as the rest of the player UI.</p>

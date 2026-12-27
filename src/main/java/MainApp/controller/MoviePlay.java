@@ -246,6 +246,8 @@ public class MoviePlay implements PageLifecycle {
     private boolean countdownHold;
     private final List<Animation> transientAnimations = new ArrayList<>();
     private EventHandler<KeyEvent> escapeFilter;
+    private EventHandler<KeyEvent> spaceFilter;
+    private javafx.scene.Scene keyFilterScene;
 
     /** Throttled to ~30 fps so the playhead glides instead of stepping. */
     private final Timeline frameLoop = new Timeline(new KeyFrame(Duration.millis(33), e -> onFrame()));
@@ -363,6 +365,91 @@ public class MoviePlay implements PageLifecycle {
             event.consume();
         };
         rootPane.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, escapeFilter);
+
+        // Space toggles play/pause while the round is live. The filter sits on
+        // the Scene so it works even when nothing (or a button such as Leave)
+        // holds focus, and it stops Space from activating that button.
+        rootPane.setFocusTraversable(true);
+        spaceFilter = event -> {
+            if (event.getCode() != javafx.scene.input.KeyCode.SPACE) {
+                return;
+            }
+            if (isTypingTarget()) {
+                return;
+            }
+            if (answerOverlay.isVisible()) {
+                if (isInsideAnswerOverlay()) {
+                    // Let the answer card's own buttons / fields handle Space.
+                    return;
+                }
+                // Never let Space reach a control behind the answer card.
+                event.consume();
+                return;
+            }
+            event.consume();
+            if (event.getEventType() == javafx.scene.input.KeyEvent.KEY_PRESSED
+                    && !countdownActive
+                    && hasMedia
+                    && !roundLocked) {
+                clickPlayPause();
+            }
+        };
+        rootPane.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (oldScene != null) {
+                detachKeyFilters(oldScene);
+            }
+            if (scene != null) {
+                keyFilterScene = scene;
+                scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, spaceFilter);
+                scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, spaceFilter);
+                Platform.runLater(this::focusGameSurface);
+            }
+        });
+    }
+
+    /** Removes the scene-level Space filter when this screen leaves the stage. */
+    private void detachKeyFilters(javafx.scene.Scene scene) {
+        if (scene == null) {
+            return;
+        }
+        if (spaceFilter != null) {
+            scene.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, spaceFilter);
+            scene.removeEventFilter(javafx.scene.input.KeyEvent.KEY_RELEASED, spaceFilter);
+        }
+        if (keyFilterScene == scene) {
+            keyFilterScene = null;
+        }
+    }
+
+    /** True when the focused control is a text field (Space must type a space there). */
+    private boolean isTypingTarget() {
+        if (rootPane == null || rootPane.getScene() == null) {
+            return false;
+        }
+        return rootPane.getScene().getFocusOwner() instanceof TextInputControl;
+    }
+
+    /** True when keyboard focus is inside the answer overlay (its controls stay usable). */
+    private boolean isInsideAnswerOverlay() {
+        if (rootPane == null || rootPane.getScene() == null || answerOverlay == null) {
+            return false;
+        }
+        Node focus = rootPane.getScene().getFocusOwner();
+        for (Node node = focus; node != null; node = node.getParent()) {
+            if (node == answerOverlay) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Keeps initial focus off Leave so accidental Space/Enter cannot abandon the match. */
+    private void focusGameSurface() {
+        if (disposed || rootPane == null || rootPane.getScene() == null
+                || answerOverlay.isVisible()) {
+            return;
+        }
+        rootPane.requestFocus();
     }
 
     private void buildClapper() {
@@ -823,6 +910,10 @@ public class MoviePlay implements PageLifecycle {
             rootPane.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, escapeFilter);
             escapeFilter = null;
         }
+        if (keyFilterScene != null) {
+            detachKeyFilters(keyFilterScene);
+        }
+        spaceFilter = null;
         frameLoop.stop();
         if (roundTimer != null) roundTimer.stop();
         if (countdownTimeline != null) countdownTimeline.stop();
@@ -1278,6 +1369,7 @@ public class MoviePlay implements PageLifecycle {
             answerOverlayPausedRound = false;
             resumeRound();
         }
+        Platform.runLater(this::focusGameSurface);
     }
 
     @FXML
@@ -1368,11 +1460,21 @@ public class MoviePlay implements PageLifecycle {
         answerOverlay.setVisible(true);
         answerOverlay.setManaged(true);
         answerOverlay.setOpacity(0);
-        if (mc) {
-            Platform.runLater(this::equalizeChoiceSizes);
-        }
         fadeTo(answerOverlay, 1, 160, null);
-        if (!mc) {
+        if (mc) {
+            Platform.runLater(() -> {
+                equalizeChoiceSizes();
+                if (disposed || !answerOverlay.isVisible() || nextRoundButton.isVisible()) {
+                    return;
+                }
+                for (Node node : choiceGrid.getChildren()) {
+                    if (node instanceof Button button && !button.isDisabled()) {
+                        button.requestFocus();
+                        break;
+                    }
+                }
+            });
+        } else {
             searchField.clear();
             Platform.runLater(() -> {
                 if (!disposed) {
@@ -1708,6 +1810,11 @@ public class MoviePlay implements PageLifecycle {
         hideSuggestions();
         nextRoundButton.setVisible(true);
         nextRoundButton.setManaged(true);
+        Platform.runLater(() -> {
+            if (!disposed && nextRoundButton.isVisible() && nextRoundButton.getScene() != null) {
+                nextRoundButton.requestFocus();
+            }
+        });
     }
 
     private void updateHintButton() {

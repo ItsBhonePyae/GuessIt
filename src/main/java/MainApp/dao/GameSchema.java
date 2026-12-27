@@ -12,7 +12,7 @@ import java.sql.SQLException;
  * <pre>
  * game_match.genre_id          dropped (a match can cover many genres)
  * game_match.resume_state      serialized progress of an unfinished match
- * game_match.content_type      widened to include celebrity rounds
+ * game_match.content_type      widened to include celebrity and daily challenge rounds
  * user_session.session_type    'remember_me' or 'match'
  * </pre>
  */
@@ -93,7 +93,7 @@ public final class GameSchema {
         }
     }
 
-    /** Allows celebrity matches in the game_match content_type enum. */
+    /** Allows celebrity and daily challenge matches in the content_type enum. */
     private static void widenMatchContentType(Connection connection) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(
                 "SELECT COLUMN_TYPE FROM information_schema.COLUMNS "
@@ -102,14 +102,17 @@ public final class GameSchema {
              ResultSet rs = ps.executeQuery()) {
             if (rs.next()) {
                 String type = rs.getString(1);
-                if (type != null && type.toLowerCase().contains("celebrity")) {
-                    return;
+                if (type != null) {
+                    String lower = type.toLowerCase();
+                    if (lower.contains("celebrity") && lower.contains("daily")) {
+                        return;
+                    }
                 }
             }
         }
         try (PreparedStatement ps = connection.prepareStatement(
                 "ALTER TABLE game_match MODIFY COLUMN content_type "
-                        + "ENUM('movie','song','celebrity') NOT NULL")) {
+                        + "ENUM('movie','song','celebrity','daily') NOT NULL")) {
             ps.executeUpdate();
         }
     }}

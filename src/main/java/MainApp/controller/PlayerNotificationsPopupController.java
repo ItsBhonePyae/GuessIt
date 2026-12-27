@@ -29,10 +29,12 @@ public class PlayerNotificationsPopupController implements Initializable {
     @FXML private Button clearAllButton;
 
     private Runnable onChanged;
+    private Runnable onClose;
 
     /** Called by the landing page so the bell's red dot can refresh. */
-    public void init(Runnable onChanged) {
+    public void init(Runnable onChanged, Runnable onClose) {
         this.onChanged = onChanged;
+        this.onClose = onClose;
         refresh();
     }
 
@@ -151,9 +153,8 @@ public class PlayerNotificationsPopupController implements Initializable {
 
     @FXML
     void close() {
-        if (notificationScroll.getScene() != null
-                && notificationScroll.getScene().getWindow() != null) {
-            notificationScroll.getScene().getWindow().hide();
+        if (onClose != null) {
+            onClose.run();
         }
     }
 }

@@ -1,8 +1,10 @@
 package MainApp.controller;
 
+import MainApp.dao.GCoinDao;
 import MainApp.model.User;
 import MainApp.util.AuthLogout;
 import MainApp.util.Branding;
+import MainApp.util.GCoin;
 import MainApp.util.Icons;
 import MainApp.util.Levels;
 import MainApp.util.ModalPositioning;
@@ -27,6 +29,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
@@ -61,6 +64,8 @@ public final class PlayerTopBar {
                         StackPane accountAvatar,
                         Label accountName,
                         Label accountLevel,
+                        ImageView coinIcon,
+                        Label coinBalance,
                         Button notificationsButton,
                         Circle notificationDot,
                         Button settingsButton,
@@ -88,12 +93,13 @@ public final class PlayerTopBar {
     private ParallelTransition accountPopoverTransition;
 
     private final Popup accountPopover = new Popup();
-    private final Popup notificationPopover = NotificationPopover.newPopup();
+    private final NotificationPopover notificationPopover;
 
     private PlayerTopBar(Parent pageRoot, Parts parts, Runnable onHome) {
         this.pageRoot = pageRoot;
         this.parts = parts;
         this.onHome = onHome;
+        this.notificationPopover = new NotificationPopover(pageRoot);
     }
 
     /** Wires the shared landing top bar and refreshes it from the session. */
@@ -247,6 +253,7 @@ public final class PlayerTopBar {
     }
 
     private void updateAccountChip() {
+        updateCoinChip(Session.user());
         Label name = parts.accountName();
         Label level = parts.accountLevel();
         StackPane avatar = parts.accountAvatar();
@@ -260,13 +267,40 @@ public final class PlayerTopBar {
             avatar.getChildren().clear();
             return;
         }
+        int currentLevel = Levels.levelFor(user.totalExp());
         name.setText(user.username());
-        level.setText("Level " + Levels.levelFor(user.totalExp()));
+        level.setText("Level " + currentLevel);
         level.setVisible(true);
         level.setManaged(true);
         avatar.getChildren().clear();
         AvatarPicker.fillAccountAvatar(avatar, user.id(), user.username(),
-                "menu-account-avatar-letter", 38);
+                "menu-account-avatar-letter", 38, currentLevel);
+    }
+
+    /** Refreshes the top-bar G-Coin chip (icon + wallet amount, no text label). */
+    private void updateCoinChip(User user) {
+        ImageView icon = parts.coinIcon();
+        if (icon != null) {
+            icon.setImage(GCoin.image());
+            Node chip = icon.getParent();
+            if (chip != null && !chip.getProperties().containsKey("coinTooltip")) {
+                chip.getProperties().put("coinTooltip", Boolean.TRUE);
+                Tooltip.install(chip, new Tooltip("G-Coin"));
+            }
+        }
+        Label balance = parts.coinBalance();
+        if (balance == null) {
+            return;
+        }
+        int amount = 0;
+        if (user != null) {
+            try {
+                amount = GCoinDao.balance(user.id());
+            } catch (Exception ignored) {
+                // Keep the chip usable if the database is unavailable.
+            }
+        }
+        balance.setText(GCoin.format(amount));
     }
 
     private void updateNotificationDot() {
@@ -709,13 +743,13 @@ public final class PlayerTopBar {
                 || notificationPopover.isShowing()) {
             return;
         }
-        String error = NotificationPopover.show(notificationPopover,
-                parts.notificationsButton(), this::updateNotificationDot);
+        String error = notificationPopover.show(parts.notificationsButton(),
+                this::updateNotificationDot);
         if (error != null) {
             return;
         }
-        if (!notificationPopover.getContent().isEmpty()) {
-            Node content = notificationPopover.getContent().get(0);
+        Node content = notificationPopover.content();
+        if (content != null) {
             notificationPopoverRoot = content;
             content.hoverProperty().addListener((obs, wasHovered, hovered) -> {
                 if (hovered) {
@@ -753,7 +787,6 @@ public final class PlayerTopBar {
         cancelNotificationHide();
         notificationPopoverRoot = null;
         notificationPopover.hide();
-        notificationPopover.getContent().clear();
     }
 
     private static void info(String message) {

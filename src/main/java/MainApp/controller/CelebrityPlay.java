@@ -797,6 +797,11 @@ public class CelebrityPlay implements PageLifecycle {
         hideSuggestions();
         nextRoundButton.setVisible(true);
         nextRoundButton.setManaged(true);
+        Platform.runLater(() -> {
+            if (!disposed && nextRoundButton.isVisible() && nextRoundButton.getScene() != null) {
+                nextRoundButton.requestFocus();
+            }
+        });
     }
 
     private void updateHintButton() {

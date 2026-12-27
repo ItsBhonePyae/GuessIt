@@ -24,8 +24,9 @@
             <children>
                 <HBox alignment="CENTER_LEFT" spacing="15.0">
                     <children>
-                        <StackPane fx:id="avatarPreview" minHeight="58.0" minWidth="58.0"
-                                   styleClass="profile-avatar">
+                        <StackPane fx:id="avatarPreview" maxHeight="58.0" maxWidth="58.0"
+                                   minHeight="58.0" minWidth="58.0" prefHeight="58.0"
+                                   prefWidth="58.0" styleClass="profile-avatar">
                             <children>
                                 <Label fx:id="avatarLetter" styleClass="profile-avatar-letter"
                                        text="G" />
@@ -53,6 +54,15 @@
                                     <children>
                                         <Label styleClass="profile-section-title" text="AVATAR" />
                                         <VBox fx:id="avatarHost" />
+                                    </children>
+                                </VBox>
+
+                                <VBox spacing="8.0">
+                                    <children>
+                                        <Label styleClass="profile-section-title" text="AVATAR BORDER" />
+                                        <FlowPane fx:id="borderHost" hgap="8.0" vgap="8.0" />
+                                        <Label fx:id="borderHint" styleClass="profile-help"
+                                               wrapText="true" />
                                     </children>
                                 </VBox>
 

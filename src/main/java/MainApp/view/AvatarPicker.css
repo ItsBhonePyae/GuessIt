@@ -78,86 +78,165 @@
     -fx-background-color: #ff5c62;
 }
 
-/* Upload crop/adjust modal. Defaults match the player profile modal;
+/* Upload crop/adjust modal. The transparent stage holds a themed rounded card;
    the admin profile adds .avatar-crop-admin and uses palette tokens. */
 .avatar-crop-root {
+    -fx-background-color: transparent;
+}
+.avatar-crop-card {
     -fx-background-color: #212121;
+    -fx-background-radius: 18;
+    -fx-border-color: rgba(255, 255, 255, 0.10);
+    -fx-border-radius: 18;
+    -fx-border-width: 1;
+    -fx-padding: 22 24 24 24;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.62), 28, 0.12, 0, 12);
 }
 .avatar-crop-title {
-    -fx-text-fill: #f3efe8;
-    -fx-font-size: 18px;
+    -fx-text-fill: #F5F5F5;
+    -fx-font-size: 19px;
     -fx-font-weight: bold;
 }
 .avatar-crop-hint {
-    -fx-text-fill: #a9a9a9;
+    -fx-text-fill: #A3A3A3;
     -fx-font-size: 12px;
 }
-.avatar-crop-value {
-    -fx-text-fill: #a9a9a9;
-    -fx-font-size: 11px;
-    -fx-min-width: 38;
-    -fx-alignment: center-right;
+.avatar-crop-close {
+    -fx-background-color: transparent;
+    -fx-background-radius: 999;
+    -fx-border-color: transparent;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-pref-width: 30;
+    -fx-pref-height: 30;
+    -fx-padding: 0;
+    -fx-cursor: hand;
 }
+.avatar-crop-close .ikonli-font-icon { -fx-icon-color: #BDBDBD; }
+.avatar-crop-close:hover {
+    -fx-background-color: #353535;
+    -fx-border-color: #4A4A4A;
+}
+.avatar-crop-close:hover .ikonli-font-icon { -fx-icon-color: #FFFFFF; }
 .avatar-crop-viewport {
-    -fx-background-color: #111318;
+    -fx-background-color: #171717;
+    -fx-background-radius: 999;
 }
 .avatar-crop-ring {
     -fx-fill: transparent;
-    -fx-stroke: #c6a15b;
-    -fx-stroke-width: 2;
+    -fx-stroke: #A3E635;
+    -fx-stroke-width: 3;
+    -fx-effect: dropshadow(gaussian, rgba(163, 230, 53, 0.28), 16, 0.18, 0, 0);
+}
+.avatar-crop-zoom-panel {
+    -fx-background-color: #2C2C2C;
+    -fx-background-radius: 12;
+    -fx-border-color: #3D3D3D;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 9 12;
+}
+.avatar-crop-zoom-label {
+    -fx-text-fill: #B5B5B5;
+    -fx-font-size: 12px;
+}
+.avatar-crop-value {
+    -fx-text-fill: #F0F0F0;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-color: #353535;
+    -fx-background-radius: 999;
+    -fx-border-color: #4A4A4A;
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-min-width: 48;
+    -fx-padding: 3 9;
 }
 .avatar-crop-slider {
-    -fx-padding: 4 0 0 0;
+    -fx-padding: 0;
 }
 .avatar-crop-slider .track {
-    -fx-background-color: #4b4b4b;
+    -fx-background-color: #4A4A4A;
     -fx-background-radius: 999;
     -fx-pref-height: 4;
 }
 .avatar-crop-slider .thumb {
-    -fx-background-color: #c6a15b;
+    -fx-background-color: #A3E635;
     -fx-background-radius: 999;
-    -fx-pref-width: 14;
-    -fx-pref-height: 14;
+    -fx-pref-width: 15;
+    -fx-pref-height: 15;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 4, 0.2, 0, 1);
+}
+.avatar-crop-slider .thumb:hover {
+    -fx-background-color: #B8F04F;
+}
+.avatar-crop-slider .thumb:pressed {
+    -fx-background-color: #8CCB22;
 }
 .avatar-crop-cancel {
-    -fx-background-color: #303030;
-    -fx-border-color: #4b4b4b;
-    -fx-border-radius: 4;
-    -fx-background-radius: 4;
+    -fx-background-color: #2C2C2C;
+    -fx-border-color: #4A4A4A;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
     -fx-border-width: 1;
-    -fx-text-fill: #ededed;
+    -fx-text-fill: #E5E5E5;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
-    -fx-padding: 8 16;
+    -fx-min-width: 104;
+    -fx-padding: 10 18;
     -fx-cursor: hand;
 }
 .avatar-crop-cancel:hover {
-    -fx-background-color: #3a3a3a;
-    -fx-border-color: #777777;
+    -fx-background-color: #353535;
+    -fx-border-color: #6A6A6A;
 }
 .avatar-crop-save {
-    -fx-background-color: #c6a15b;
-    -fx-background-radius: 4;
-    -fx-text-fill: #1a1409;
+    -fx-background-color: #A3E635;
+    -fx-background-radius: 10;
+    -fx-text-fill: #16210A;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
-    -fx-padding: 8 18;
+    -fx-min-width: 128;
+    -fx-padding: 10 20;
     -fx-cursor: hand;
 }
 .avatar-crop-save:hover {
-    -fx-background-color: #d8b878;
+    -fx-background-color: #8CCB22;
 }
 
 /* Admin palette overrides: follow the base + accent chosen in Admin settings. */
-.avatar-crop-root.avatar-crop-admin {
+.avatar-crop-root.avatar-crop-admin .avatar-crop-card {
     -fx-background-color: -surface-alt;
+    -fx-border-color: -line-strong;
 }
 .avatar-crop-root.avatar-crop-admin .avatar-crop-title { -fx-text-fill: -ink; }
 .avatar-crop-root.avatar-crop-admin .avatar-crop-hint { -fx-text-fill: -ink-faint; }
-.avatar-crop-root.avatar-crop-admin .avatar-crop-value { -fx-text-fill: -ink-faint; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-close:hover {
+    -fx-background-color: -surface-hover;
+    -fx-border-color: -line-strong;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-close .ikonli-font-icon { -fx-icon-color: -ink-soft; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-close:hover .ikonli-font-icon { -fx-icon-color: -ink; }
 .avatar-crop-root.avatar-crop-admin .avatar-crop-viewport { -fx-background-color: -inset; }
-.avatar-crop-root.avatar-crop-admin .avatar-crop-ring { -fx-stroke: -accent; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-ring {
+    -fx-stroke: -accent;
+    -fx-effect: null;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-zoom-panel {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+}
+.avatar-crop-root.avatar-crop-admin .avatar-crop-zoom-label { -fx-text-fill: -ink-soft; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-value {
+    -fx-background-color: -surface-alt;
+    -fx-border-color: -line-strong;
+    -fx-text-fill: -ink;
+}
 .avatar-crop-root.avatar-crop-admin .avatar-crop-slider .track { -fx-background-color: -line-strong; }
 .avatar-crop-root.avatar-crop-admin .avatar-crop-slider .thumb { -fx-background-color: -accent; }
+.avatar-crop-root.avatar-crop-admin .avatar-crop-slider .thumb:hover { -fx-background-color: -accent-hover; }
 .avatar-crop-root.avatar-crop-admin .avatar-crop-cancel {
     -fx-background-color: -surface;
     -fx-border-color: -line-strong;
@@ -204,18 +283,36 @@
 .player-light .avatar-tile-clear:hover {
     -fx-background-color: #333333;
 }
-.avatar-crop-root.player-light {
+.player-light .avatar-crop-card {
     -fx-background-color: #FFFFFF;
+    -fx-border-color: rgba(17, 17, 17, 0.12);
 }
 .player-light .avatar-crop-title { -fx-text-fill: #111111; }
-.player-light .avatar-crop-hint,
-.player-light .avatar-crop-value { -fx-text-fill: #5E5E5E; }
+.player-light .avatar-crop-hint { -fx-text-fill: #5E5E5E; }
+.player-light .avatar-crop-close:hover {
+    -fx-background-color: #EFEFEF;
+    -fx-border-color: #D6D6D6;
+}
+.player-light .avatar-crop-close .ikonli-font-icon { -fx-icon-color: #333333; }
 .player-light .avatar-crop-viewport { -fx-background-color: #F2F2F2; }
-.player-light .avatar-crop-ring { -fx-stroke: #111111; }
+.player-light .avatar-crop-ring {
+    -fx-stroke: #111111;
+    -fx-effect: null;
+}
+.player-light .avatar-crop-zoom-panel {
+    -fx-background-color: #F7F7F7;
+    -fx-border-color: #E0E0E0;
+}
+.player-light .avatar-crop-zoom-label { -fx-text-fill: #333333; }
+.player-light .avatar-crop-value {
+    -fx-background-color: #EFEFEF;
+    -fx-border-color: #D6D6D6;
+    -fx-text-fill: #111111;
+}
 .player-light .avatar-crop-slider .track { -fx-background-color: #D6D6D6; }
 .player-light .avatar-crop-slider .thumb { -fx-background-color: #111111; }
 .player-light .avatar-crop-cancel {
-    -fx-background-color: #F2F2F2;
+    -fx-background-color: #FFFFFF;
     -fx-border-color: #D6D6D6;
     -fx-text-fill: #111111;
 }

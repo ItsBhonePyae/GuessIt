@@ -13,6 +13,9 @@ public final class SoundSettings {
 
     private static final String ENABLED = "sound.enabled.";
     private static final String VOLUME = "sound.volume.";
+    /** Last saved values, shared by the sign-in/landing backdrop before login. */
+    private static final String GLOBAL_ENABLED = "sound.enabled.current";
+    private static final String GLOBAL_VOLUME = "sound.volume.current";
     private static final Preferences PREFS =
             Preferences.userNodeForPackage(SoundSettings.class);
 
@@ -20,11 +23,19 @@ public final class SoundSettings {
     }
 
     public static boolean isEnabled(int userId) {
-        return PREFS.getBoolean(ENABLED + userId, true);
+        if (userId > 0) {
+            return PREFS.getBoolean(ENABLED + userId,
+                    PREFS.getBoolean(GLOBAL_ENABLED, true));
+        }
+        return PREFS.getBoolean(GLOBAL_ENABLED, true);
     }
 
     public static int volume(int userId) {
-        return clamp(PREFS.getInt(VOLUME + userId, DEFAULT_VOLUME));
+        if (userId > 0) {
+            return clamp(PREFS.getInt(VOLUME + userId,
+                    PREFS.getInt(GLOBAL_VOLUME, DEFAULT_VOLUME)));
+        }
+        return clamp(PREFS.getInt(GLOBAL_VOLUME, DEFAULT_VOLUME));
     }
 
     /** Volume the trailer actually plays at (0 while the sound is off). */
@@ -33,13 +44,44 @@ public final class SoundSettings {
     }
 
     public static void setEnabled(int userId, boolean enabled) {
-        PREFS.putBoolean(ENABLED + userId, enabled);
+        PREFS.putBoolean(GLOBAL_ENABLED, enabled);
+        if (userId > 0) {
+            PREFS.putBoolean(ENABLED + userId, enabled);
+        }
         flush();
     }
 
     public static void setVolume(int userId, int value) {
-        PREFS.putInt(VOLUME + userId, clamp(value));
+        int safe = clamp(value);
+        PREFS.putInt(GLOBAL_VOLUME, safe);
+        if (userId > 0) {
+            PREFS.putInt(VOLUME + userId, safe);
+        }
         flush();
+    }
+
+    /**
+     * Mirrors a signed-in account's sound settings to the shared pre-login
+     * copy so the sign-in backdrop matches the landing page after logout.
+     */
+    public static void remember(int userId) {
+        if (userId <= 0) {
+            return;
+        }
+        boolean enabled = isEnabled(userId);
+        int volume = volume(userId);
+        boolean changed = false;
+        if (PREFS.getBoolean(GLOBAL_ENABLED, true) != enabled) {
+            PREFS.putBoolean(GLOBAL_ENABLED, enabled);
+            changed = true;
+        }
+        if (PREFS.getInt(GLOBAL_VOLUME, DEFAULT_VOLUME) != volume) {
+            PREFS.putInt(GLOBAL_VOLUME, volume);
+            changed = true;
+        }
+        if (changed) {
+            flush();
+        }
     }
 
     private static int clamp(int value) {

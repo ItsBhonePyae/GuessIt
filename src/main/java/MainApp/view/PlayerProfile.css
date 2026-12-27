@@ -169,12 +169,16 @@
     -fx-text-fill: #F4F1EA;
 }
 .profile-milestones {
-    -fx-padding: 2 10 0 10;
+    /* Bottom padding leaves room for the horizontal scrollbar so the reward
+       cards are never cropped by it. */
+    -fx-padding: 0 0 16 0;
 }
 .profile-milestone-label {
     -fx-text-fill: rgba(226, 232, 240, 0.60);
     -fx-font-size: 9.5px;
     -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-padding: 0 0 1 0;
 }
 .profile-milestone-dot {
     -fx-min-width: 11;
@@ -197,14 +201,49 @@
     -fx-min-height: 2;
     -fx-pref-height: 2;
     -fx-max-height: 2;
-    -fx-min-width: 20;
     -fx-background-color: #2A2F38;
 }
 .profile-milestone-line-reached {
     -fx-background-color: #6C865E;
 }
-.profile-reward-row {
-    -fx-padding: 2 0 2 0;
+/* Horizontal, smoothly scrollable rewards track. */
+.profile-reward-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.profile-reward-scroll > .viewport { -fx-background-color: transparent; }
+.profile-reward-scroll > .corner { -fx-background-color: transparent; }
+.profile-reward-scroll .scroll-bar:horizontal {
+    -fx-background-color: transparent;
+    -fx-pref-height: 11;
+    -fx-padding: 3 0 0 0;
+}
+.profile-reward-scroll .scroll-bar:horizontal .track {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 999;
+    -fx-border-color: transparent;
+}
+.profile-reward-scroll .scroll-bar:horizontal .track-background {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 999;
+}
+.profile-reward-scroll .scroll-bar:horizontal .thumb {
+    -fx-background-color: rgba(255, 255, 255, 0.34);
+    -fx-background-radius: 999;
+}
+.profile-reward-scroll .scroll-bar:horizontal .thumb:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.55);
+}
+.profile-reward-scroll .scroll-bar:horizontal .increment-button,
+.profile-reward-scroll .scroll-bar:horizontal .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.profile-reward-scroll .scroll-bar:horizontal .increment-arrow,
+.profile-reward-scroll .scroll-bar:horizontal .decrement-arrow {
+    -fx-shape: "";
+    -fx-padding: 0;
 }
 .profile-reward-card {
     -fx-pref-width: 200;
@@ -229,23 +268,19 @@
     -fx-background-color: rgba(55, 68, 48, 0.92);
     -fx-border-color: #8EA57C;
 }
-.profile-reward-icon {
-    -fx-min-width: 34;
-    -fx-min-height: 34;
-    -fx-pref-width: 34;
-    -fx-pref-height: 34;
-    -fx-max-width: 34;
-    -fx-max-height: 34;
-    -fx-background-color: rgba(255, 255, 255, 0.08);
-    -fx-background-radius: 9;
+.profile-reward-preview {
+    -fx-min-width: 58;
+    -fx-min-height: 58;
+    -fx-pref-width: 58;
+    -fx-pref-height: 58;
+    -fx-max-width: 58;
+    -fx-max-height: 58;
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 999;
     -fx-alignment: center;
 }
-.profile-reward-icon .ikonli-font-icon { -fx-icon-color: rgba(226, 232, 240, 0.62); }
-.profile-reward-card-unlocked .profile-reward-icon {
-    -fx-background-color: rgba(201, 214, 182, 0.16);
-}
-.profile-reward-card-unlocked .profile-reward-icon .ikonli-font-icon {
-    -fx-icon-color: #C9D6B6;
+.profile-reward-card-unlocked .profile-reward-preview {
+    -fx-background-color: rgba(201, 214, 182, 0.14);
 }
 .profile-reward-title {
     -fx-text-fill: #EDE8DD;

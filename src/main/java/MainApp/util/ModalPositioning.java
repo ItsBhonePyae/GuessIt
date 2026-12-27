@@ -102,9 +102,10 @@ public final class ModalPositioning {
         dialog.setResizable(false);
         blurOwnerUntilHidden(dialog, owner);
         Node target = slideTarget(scene.getRoot());
+        Anim.prepareModal(target);
         dialog.setOnShown(event -> {
             centerOnOwner(dialog, owner);
-            Anim.slideIn(target, 26);
+            Anim.modalIn(target);
         });
         dialog.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(target));
     }
@@ -124,6 +125,7 @@ public final class ModalPositioning {
         if (!pane.getStylesheets().contains(theme)) {
             pane.getStylesheets().add(theme);
         }
+        Anim.prepareModal(pane);
         dialog.setOnShown(event -> {
             Window window = pane.getScene() == null ? null : pane.getScene().getWindow();
             if (window instanceof Stage stage) {
@@ -145,7 +147,7 @@ public final class ModalPositioning {
                 }
                 blurOwnerUntilHidden(stage, owner);
                 centerOnOwner(stage, owner);
-                Anim.slideIn(pane, 26);
+                Anim.modalIn(pane);
             }
         });
         dialog.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> Anim.cancelSlideIn(pane));

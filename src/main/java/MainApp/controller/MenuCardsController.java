@@ -61,6 +61,8 @@ public class MenuCardsController implements PageLifecycle {
     @FXML private StackPane accountAvatar;
     @FXML private Label lblAccountName;
     @FXML private Label lblAccountLevel;
+    @FXML private ImageView topCoinIcon;
+    @FXML private Label lblCoinBalance;
     @FXML private Button btnNotifications;
     @FXML private Circle notificationDot;
     @FXML private Button btnSetting;
@@ -162,6 +164,7 @@ public class MenuCardsController implements PageLifecycle {
         topBar = PlayerTopBar.install(menuRoot, new PlayerTopBar.Parts(
                 brandLogo, navSingleplayer, navMultiplayer, navParty,
                 btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
+                topCoinIcon, lblCoinBalance,
                 btnNotifications, notificationDot, btnSetting, homeButton),
                 this::goHome);
         if (scroll() == null || row() == null) {

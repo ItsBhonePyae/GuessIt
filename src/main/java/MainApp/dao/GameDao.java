@@ -312,6 +312,7 @@ public final class GameDao {
     private static String normalizeContentType(String contentType) {
         if ("song".equalsIgnoreCase(contentType)) return "song";
         if ("celebrity".equalsIgnoreCase(contentType)) return "celebrity";
+        if ("daily".equalsIgnoreCase(contentType)) return "daily";
         return "movie";
     }
 

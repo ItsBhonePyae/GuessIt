@@ -5,6 +5,7 @@ import MainApp.util.Skeleton;
 import MainApp.tmdb.PosterStore;
 import MainApp.util.Session;
 import javafx.animation.AnimationTimer;
+import javafx.beans.binding.Bindings;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.PauseTransition;
@@ -112,6 +113,15 @@ final class LobbyHistory {
                 ? "movie" : contentType.trim().toLowerCase(Locale.ROOT);
         this.unknownTitle = "song".equals(this.contentType) ? "Unknown song"
                 : "celebrity".equals(this.contentType) ? "Unknown celebrity" : "Unknown movie";
+        // Let the card rail at least span the viewport so it stays centered when
+        // there are only a few cards, while still growing wider (and scrolling)
+        // as soon as more cards than fit are added.
+        cards.minWidthProperty().bind(Bindings.createDoubleBinding(
+                () -> {
+                    javafx.geometry.Bounds viewport = scroll.getViewportBounds();
+                    return viewport == null ? 0 : viewport.getWidth();
+                },
+                scroll.viewportBoundsProperty()));
         installHorizontalGlide();
     }
 
@@ -296,30 +306,30 @@ final class LobbyHistory {
         }
     }
 
-    /** Cards rise from the bottom, one after another from left to right. */
+    /** Cards slide in from the right, one after another from left to right. */
     private static void animateIn(Node card, int index) {
-        Duration delay = Duration.millis(Math.min(index, 9) * 45.0);
+        Duration delay = Duration.millis(Math.min(index, 9) * 55.0);
         card.setOpacity(0);
-        card.setTranslateY(46);
+        card.setTranslateX(70);
 
-        FadeTransition fade = new FadeTransition(Duration.millis(220), card);
+        FadeTransition fade = new FadeTransition(Duration.millis(240), card);
         fade.setFromValue(0);
         fade.setToValue(1);
         fade.setDelay(delay);
         fade.setInterpolator(Interpolator.EASE_OUT);
 
-        TranslateTransition rise = new TranslateTransition(Duration.millis(300), card);
-        rise.setFromY(46);
-        rise.setToY(0);
-        rise.setDelay(delay);
-        rise.setInterpolator(Interpolator.EASE_OUT);
-        rise.setOnFinished(event -> {
-            card.setTranslateY(0);
+        TranslateTransition slide = new TranslateTransition(Duration.millis(380), card);
+        slide.setFromX(70);
+        slide.setToX(0);
+        slide.setDelay(delay);
+        slide.setInterpolator(Interpolator.EASE_OUT);
+        slide.setOnFinished(event -> {
+            card.setTranslateX(0);
             card.setOpacity(1);
         });
 
         fade.play();
-        rise.play();
+        slide.play();
     }
 
     private VBox matchCard(MatchHistoryDao.MatchRow match) {

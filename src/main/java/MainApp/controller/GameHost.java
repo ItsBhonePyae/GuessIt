@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import MainApp.dao.DailyChallengeDao;
+import MainApp.dao.GCoinDao;
 import MainApp.dao.GameDao;
 import MainApp.dao.StreakDao;
 import MainApp.model.MatchConfig;
@@ -187,7 +188,8 @@ public final class GameHost {
             buildGenrePools(deck);
             userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
             challengeDay = DailyChallengeDao.currentChallengeDay();
-            matchId = GameDao.startMatch(userId, mode, totalRounds, "movie");
+            // Marked as its own type so Daily Challenge runs stay out of history.
+            matchId = GameDao.startMatch(userId, mode, totalRounds, "daily");
             results.clear();
             roundIndex = 0;
             totalScore = 0;
@@ -473,6 +475,7 @@ public final class GameHost {
 
     private void showResult() {
         int seconds = (int) ((System.nanoTime() - startedAt) / 1_000_000_000L);
+        int coinsEarned = 0;
         try {
             GameDao.finishMatch(matchId, correctRounds, totalScore, totalExp,
                     hintsUsed, bestStreak, seconds);
@@ -483,6 +486,14 @@ public final class GameHost {
                 StreakDao.recordMatchPlayed(userId);
             } catch (Exception ignored) {
                 // A streak write must never block the result page or exp update.
+            }
+            // Daily Challenge matches never award G-Coins.
+            if (!dailyChallenge) {
+                try {
+                    coinsEarned = GCoinDao.addMatchCoins(userId, totalScore);
+                } catch (Exception ignored) {
+                    // A coin write must never block the result page.
+                }
             }
             User signedIn = Session.user();
             if (signedIn != null && signedIn.id() == userId) {
@@ -512,7 +523,7 @@ public final class GameHost {
             Parent root = loader.load();
             ResultController controller = loader.getController();
             controller.init(this, results, totalRounds, totalScore, correctRounds,
-                    bestStreak, hintsUsed, seconds, userId);
+                    bestStreak, hintsUsed, seconds, userId, coinsEarned);
             Navigator.show(root, "result", controller);
         } catch (IOException e) {
             throw new IllegalStateException("Could not open results", e);

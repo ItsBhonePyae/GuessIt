@@ -2,14 +2,8 @@ package MainApp.controller;
 
 import MainApp.dao.CatalogDao;
 import MainApp.model.Movie;
-import MainApp.util.AuthLogout;
-import MainApp.util.Branding;
-import MainApp.util.Icons;
-import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
 import MainApp.util.PageLifecycle;
-import MainApp.util.Skeleton;
-import MainApp.util.Session;
 import MainApp.util.TrailerBackground;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
@@ -18,63 +12,40 @@ import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
 import javafx.animation.ParallelTransition;
 import javafx.animation.PauseTransition;
-import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
-import javafx.concurrent.Task;
 import javafx.beans.value.ChangeListener;
+import javafx.concurrent.Task;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
-import javafx.scene.Scene;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Region;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.shape.SVGPath;
 import javafx.util.Duration;
-import org.kordamp.ikonli.feather.Feather;
 
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 /**
- * Movie lobby (idle screen): rows of real posters drift slowly back and forth
- * behind the hero. Layout follows {@code View/MoviePlayerDemo.fxml}, palette
- * follows {@code actualapp/fxml_view/Movie.fxml}.
+ * Movie lobby: shared chrome (top bar, left quick-nav boxes, elliptical poster
+ * ring over the trailer video, and a long game-mode pill with How to play / Play).
  */
 public class MovieLobbyController implements PageLifecycle {
 
     private static final String POSTER_DIR = "/assets/the movie posters/";
-
-    private static final double POSTER_WIDTH = 180;
-    private static final double POSTER_HEIGHT = 270;
-    private static final double POSTER_GAP = 14;
-    private static final double POSTER_RADIUS = 14;
-    private static final int MIN_ROWS = 3;
-
-    private static final String[] POSTER_TONES = {
-            "poster-a", "poster-b", "poster-c", "poster-d", "poster-e",
-            "poster-f", "poster-g", "poster-h", "poster-i", "poster-j"
-    };
 
     /** One entry: title, genre tag, poster file in assets/the movie posters. */
     private static final String[][] POSTERS = {
@@ -96,13 +67,10 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private StackPane lobbyRoot;
     @FXML private StackPane stage;
     @FXML private StackPane posterStage;
-    @FXML private VBox posterWall;
+    @FXML private Pane posterWall;
     @FXML private VBox heroPanel;
     @FXML private Label kickerLabel;
-    @FXML private Label headingLabel;
-    @FXML private Label subtitleLabel;
     @FXML private HBox ctaRow;
-    @FXML private Label libraryNote;
     @FXML private Label statusLabel;
     @FXML private VBox quickNav;
     @FXML private Button quickSingleplayer;
@@ -117,6 +85,8 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private StackPane accountAvatar;
     @FXML private Label lblAccountName;
     @FXML private Label lblAccountLevel;
+    @FXML private ImageView topCoinIcon;
+    @FXML private Label lblCoinBalance;
     @FXML private Button btnNotifications;
     @FXML private Circle notificationDot;
     @FXML private Button btnSetting;
@@ -130,28 +100,20 @@ public class MovieLobbyController implements PageLifecycle {
     @FXML private VBox historyDetailRounds;
     @FXML private Label historyDetailTitle;
     @FXML private Label historyDetailSubtitle;
-    private final List<Node> posters = new ArrayList<>();
+
     private final List<Animation> introAnimations = new ArrayList<>();
-    private final List<Timeline> rowDrifts = new ArrayList<>();
-    private final Map<String, Image> imageCache = new HashMap<>();
-    private final List<Skeleton.Shine> posterShines = new ArrayList<>();
-    private Skeleton.Shine libraryNoteShine;
     private final PauseTransition rebuildDelay = new PauseTransition(Duration.millis(160));
+    private LobbyPosterRing posterRing;
 
-    /** The trailer video is the backdrop now, so the poster wall stays dormant. */
-    private final boolean videoBackdrop = true;
-
-    /** Quick-nav geometry: collapsed icon pill vs expanded full box. */
     private static final double QUICK_COLLAPSED = 60;
     private static final double QUICK_EXPANDED = 226;
     private final Map<Button, Timeline> quickHoverTimelines = new HashMap<>();
     private final List<Animation> quickNavAnimations = new ArrayList<>();
-    private Timeline historyAnim;
+    private Animation historyAnim;
+    private Animation pageOutAnim;
 
-    private boolean introPlayed;
     private boolean historyOpen;
     private LobbyHistory historyView;
-    private Button activeQuick;
     private boolean pageVisible = true;
     private boolean disposed;
     private PlayerTopBar topBar;
@@ -170,20 +132,23 @@ public class MovieLobbyController implements PageLifecycle {
         topBar = PlayerTopBar.install(lobbyRoot, new PlayerTopBar.Parts(
                 topBrandLogo, navSingleplayer, navMultiplayer, navParty,
                 btnAccount, accountAvatar, lblAccountName, lblAccountLevel,
+                topCoinIcon, lblCoinBalance,
                 btnNotifications, notificationDot, btnSetting, homeButton),
                 this::home);
         historyView = new LobbyHistory(historyScroll, historyCards, historyEmptyLabel,
                 historyDetail, historyDetailRounds, historyDetailTitle, historyDetailSubtitle,
                 "movie");
-        posterWall.setFillWidth(false);
+        List<LobbyPosterRing.Item> items = new ArrayList<>();
+        for (String[] entry : POSTERS) {
+            items.add(new LobbyPosterRing.Item(entry[0], POSTER_DIR + entry[2]));
+        }
+        posterRing = new LobbyPosterRing(posterWall, items);
         clipQuickBoxes();
         attachQuickHover();
         setQuickActive(quickSingleplayer, true);
-        expandQuick(quickSingleplayer, quickSingleplayerLabels, true);
         clipStage();
         installResizeHandling();
-        playIntro();
-        animateQuickNavIn();
+        playPageIntro();
         loadLibrary();
         installShortcuts();
     }
@@ -200,8 +165,10 @@ public class MovieLobbyController implements PageLifecycle {
         }
         attachShortcutFilter();
         applyResponsiveHero();
-        animateQuickNavIn();
-        rebuildWall();
+        if (posterRing != null) {
+            posterRing.onShown();
+        }
+        playPageIntro();
     }
 
     @Override
@@ -211,23 +178,18 @@ public class MovieLobbyController implements PageLifecycle {
         }
         pageVisible = false;
         detachShortcutFilter();
+        stopPageOut();
         stopIntroAnimations();
-        stopDrifts();
         stopQuickAnimations();
         if (historyAnim != null) {
             historyAnim.stop();
             historyAnim = null;
         }
         rebuildDelay.stop();
-        posterWall.getChildren().clear();
-        posters.clear();
-        imageCache.clear();
-        for (Skeleton.Shine shine : posterShines) {
-            shine.dispose();
+        if (posterRing != null) {
+            posterRing.onHidden();
         }
-        posterShines.clear();
-        disposeLibraryNoteShine();
-        setHistoryOpen(false);
+        resetHistory();
         if (historyView != null) {
             historyView.onPageHidden();
         }
@@ -270,12 +232,12 @@ public class MovieLobbyController implements PageLifecycle {
             historyView = null;
         }
         stopQuickAnimations();
-        posterWall.getChildren().clear();
-        posters.clear();
-        imageCache.clear();
+        if (posterRing != null) {
+            posterRing.dispose();
+            posterRing = null;
+        }
     }
 
-    /** Keeps the oversized poster wall from bleeding over the rail. */
     private void clipStage() {
         Rectangle clip = new Rectangle();
         clip.widthProperty().bind(stage.widthProperty());
@@ -289,7 +251,6 @@ public class MovieLobbyController implements PageLifecycle {
 
     private void loadLibrary() {
         final int token = ++libraryToken;
-        showLibraryNoteSkeleton();
         if (libraryTask != null) {
             libraryTask.cancel();
         }
@@ -307,255 +268,21 @@ public class MovieLobbyController implements PageLifecycle {
             libraryTask = null;
             List<Movie> movies = task.getValue() == null ? List.of() : task.getValue();
             int count = movies.size();
-            clearLibraryNoteSkeleton(count == 0
-                    ? "The library is empty — add scenes in the admin console to play."
-                    : count + (count == 1 ? " playable movie" : " playable movies")
-                            + "  ·  5 rounds  ·  60 seconds per round");
             playButton.setDisable(count == 0);
-            statusLabel.setText("");
+            statusLabel.setText(count == 0
+                    ? "The library is empty - add scenes in the admin console to play."
+                    : "");
         });
         task.setOnFailed(event -> {
             if (token != libraryToken || disposed) {
                 return;
             }
             libraryTask = null;
-            statusLabel.setText("Could not reach the library — showing the lobby preview.");
-            clearLibraryNoteSkeleton("5 rounds  ·  60 seconds per round");
+            statusLabel.setText("Could not reach the library - showing the lobby preview.");
         });
         Thread worker = new Thread(task, "guessit-movie-lobby");
         worker.setDaemon(true);
         worker.start();
-    }
-
-    private void showLibraryNoteSkeleton() {
-        if (libraryNote == null) {
-            return;
-        }
-        disposeLibraryNoteShine();
-        StackPane holder = new StackPane(Skeleton.fill());
-        holder.setMinSize(250, 14);
-        holder.setPrefSize(250, 14);
-        holder.setMaxSize(250, 14);
-        libraryNote.setText("");
-        libraryNote.setGraphic(holder);
-        libraryNoteShine = Skeleton.shine(holder);
-    }
-
-    private void clearLibraryNoteSkeleton(String text) {
-        disposeLibraryNoteShine();
-        if (libraryNote != null) {
-            libraryNote.setGraphic(null);
-            libraryNote.setText(text);
-        }
-    }
-
-    private void disposeLibraryNoteShine() {
-        if (libraryNoteShine != null) {
-            libraryNoteShine.dispose();
-            libraryNoteShine = null;
-        }
-    }
-
-    /* ========================================================= poster wall */
-
-    /** Rebuilds the drifting rows to exactly cover the current stage size.
-     *  The trailer video replaces the poster wall, so the wall stays dormant. */
-    private void rebuildWall() {
-        if (videoBackdrop) {
-            stopDrifts();
-            posterWall.getChildren().clear();
-            posters.clear();
-            imageCache.clear();
-            return;
-        }
-        double width = stage.getWidth();
-        double height = stage.getHeight();
-        if (width <= 1 || height <= 1) {
-            return;
-        }
-
-        stopDrifts();
-        posterWall.getChildren().clear();
-        posters.clear();
-
-        int rows = Math.max(MIN_ROWS,
-                (int) Math.ceil((height + POSTER_GAP) / (POSTER_HEIGHT + POSTER_GAP)));
-        int index = 0;
-        for (int row = 0; row < rows; row++) {
-            double amplitude = 58 + (row % 4) * 12;
-            int count = (int) Math.ceil(
-                    (width + amplitude * 2 + POSTER_WIDTH) / (POSTER_WIDTH + POSTER_GAP)) + 1;
-
-            HBox rowBox = new HBox(POSTER_GAP);
-            rowBox.getStyleClass().add("poster-row");
-            rowBox.setAlignment(Pos.CENTER_LEFT);
-            for (int column = 0; column < count; column++, index++) {
-                rowBox.getChildren().add(createPoster(index, rowBox));
-            }
-            posterWall.getChildren().add(rowBox);
-
-            double contentWidth = count * (POSTER_WIDTH + POSTER_GAP) - POSTER_GAP;
-            double base = -(contentWidth - width) / 2;
-            driftRow(rowBox, base, amplitude, 30 + (row % 3) * 6, 6 + row * 3,
-                    row % 2 == 0 ? 1 : -1);
-        }
-
-        if (introPlayed) {
-            for (Node card : posters) {
-                card.setOpacity(1);
-                card.setTranslateY(0);
-                card.setScaleX(1);
-                card.setScaleY(1);
-            }
-        } else {
-            introPlayed = true;
-            animateWall();
-        }
-    }
-
-    /** One row, drifting slowly back and forth with its own phase and pace. */
-    private void driftRow(HBox row, double base, double amplitude, double seconds,
-                          double phase, int direction) {
-        double from = base - direction * amplitude;
-        double to = base + direction * amplitude;
-        row.setTranslateX(from);
-
-        Timeline drift = new Timeline(
-                new KeyFrame(Duration.ZERO, new KeyValue(row.translateXProperty(), from)),
-                new KeyFrame(Duration.seconds(seconds),
-                        new KeyValue(row.translateXProperty(), to, Interpolator.EASE_BOTH)));
-        drift.setAutoReverse(true);
-        drift.setCycleCount(Animation.INDEFINITE);
-        drift.play();
-        drift.jumpTo(Duration.seconds(phase));
-
-        // Hold still while the pointer is over the wall.
-        row.setOnMouseEntered(event -> drift.pause());
-        row.setOnMouseExited(event -> drift.play());
-        rowDrifts.add(drift);
-    }
-
-    private StackPane createPoster(int index, HBox row) {
-        String[] entry = POSTERS[index % POSTERS.length];
-
-        StackPane card = new StackPane();
-        card.getStyleClass().addAll("poster", POSTER_TONES[index % POSTER_TONES.length]);
-        card.setMinSize(POSTER_WIDTH, POSTER_HEIGHT);
-        card.setPrefSize(POSTER_WIDTH, POSTER_HEIGHT);
-        card.setMaxSize(POSTER_WIDTH, POSTER_HEIGHT);
-
-        Rectangle clip = new Rectangle(POSTER_WIDTH, POSTER_HEIGHT);
-        clip.setArcWidth(POSTER_RADIUS * 2);
-        clip.setArcHeight(POSTER_RADIUS * 2);
-        card.setClip(clip);
-
-        ImageView image = posterImage(entry[2], card);
-        Region scrim = new Region();
-        scrim.getStyleClass().add("poster-scrim");
-        scrim.setMouseTransparent(true);
-
-        Label number = new Label(String.format("%02d", index + 1));
-        number.getStyleClass().add("poster-number");
-        number.setMouseTransparent(true);
-        StackPane.setAlignment(number, Pos.TOP_LEFT);
-        StackPane.setMargin(number, new Insets(12, 0, 0, 13));
-
-        Label tag = new Label(entry[1]);
-        tag.getStyleClass().add("poster-tag");
-        Label title = new Label(entry[0]);
-        title.getStyleClass().add("poster-title");
-        title.setWrapText(true);
-        title.setMaxWidth(POSTER_WIDTH - 26);
-
-        VBox meta = new VBox(2, tag, title);
-        meta.setAlignment(Pos.BOTTOM_LEFT);
-        meta.setPadding(new Insets(13));
-        meta.setMouseTransparent(true);
-        StackPane.setAlignment(meta, Pos.BOTTOM_LEFT);
-
-        if (image != null) {
-            posterShines.add(Skeleton.attachImage(card, image, image.getImage()));
-        }
-        card.getChildren().addAll(scrim, number, meta);
-        installHover(card, row);
-        posters.add(card);
-        return card;
-    }
-
-    /** Loads (and caches) one real poster, cover-fitted to the card. */
-    private ImageView posterImage(String fileName, StackPane card) {
-        Image image = imageCache.computeIfAbsent(fileName, name -> {
-            URL url = MovieLobbyController.class.getResource(POSTER_DIR + name);
-            if (url == null) {
-                System.err.println("[GuessIt] Missing poster: " + POSTER_DIR + name);
-                return null;
-            }
-            return new Image(url.toExternalForm(), POSTER_WIDTH * 2, POSTER_HEIGHT * 2,
-                    true, true, true);
-        });
-        if (image == null) {
-            return null;
-        }
-
-        ImageView view = new ImageView(image);
-        view.setManaged(false);
-        view.setMouseTransparent(true);
-        view.setSmooth(true);
-        view.setPreserveRatio(false);
-        Runnable fit = () -> coverFit(view, image, POSTER_WIDTH, POSTER_HEIGHT);
-        image.widthProperty().addListener((observable, oldValue, newValue) -> fit.run());
-        image.heightProperty().addListener((observable, oldValue, newValue) -> fit.run());
-        fit.run();
-        return view;
-    }
-
-    private static void coverFit(ImageView view, Image image, double width, double height) {
-        double imageWidth = image.getWidth();
-        double imageHeight = image.getHeight();
-        if (imageWidth <= 0 || imageHeight <= 0 || width <= 0 || height <= 0) {
-            return;
-        }
-        double scale = Math.max(width / imageWidth, height / imageHeight);
-        double viewportWidth = width / scale;
-        double viewportHeight = height / scale;
-        view.setViewport(new Rectangle2D((imageWidth - viewportWidth) / 2,
-                (imageHeight - viewportHeight) / 2, viewportWidth, viewportHeight));
-        view.setFitWidth(width);
-        view.setFitHeight(height);
-    }
-
-    private void installHover(StackPane card, HBox row) {
-        ScaleTransition grow = new ScaleTransition(Duration.millis(190), card);
-        grow.setInterpolator(Interpolator.EASE_OUT);
-        TranslateTransition lift = new TranslateTransition(Duration.millis(190), card);
-        lift.setInterpolator(Interpolator.EASE_OUT);
-
-        card.setOnMouseEntered(event -> {
-            card.setViewOrder(-1);
-            row.setViewOrder(-1);
-            grow.stop();
-            lift.stop();
-            grow.setToX(1.045);
-            grow.setToY(1.045);
-            lift.setToY(-8);
-            grow.playFromStart();
-            lift.playFromStart();
-        });
-        card.setOnMouseExited(event -> {
-            grow.stop();
-            lift.stop();
-            grow.setToX(1);
-            grow.setToY(1);
-            lift.setToY(0);
-            grow.setOnFinished(done -> {
-                if (!card.isHover()) {
-                    card.setViewOrder(0);
-                    row.setViewOrder(0);
-                }
-            });
-            grow.playFromStart();
-            lift.playFromStart();
-        });
     }
 
     /* ======================================================== responsive */
@@ -565,7 +292,9 @@ public class MovieLobbyController implements PageLifecycle {
             if (disposed || !pageVisible) {
                 return;
             }
-            rebuildWall();
+            if (posterRing != null) {
+                posterRing.rebuild();
+            }
             applyResponsiveHero();
         });
         rebuildWidthListener = (observable, oldValue, newValue) -> {
@@ -593,116 +322,64 @@ public class MovieLobbyController implements PageLifecycle {
         });
     }
 
-    /** Scales the hero type and spacing with the stage instead of clipping it. */
     private void applyResponsiveHero() {
         double width = stage.getWidth();
         if (width <= 1) {
             return;
         }
-        double headingSize = clamp(width * 0.036, 30, 46);
-        headingLabel.setStyle("-fx-font-size: " + Math.round(headingSize) + "px;");
-        subtitleLabel.setStyle("-fx-font-size: "
-                + Math.round(clamp(width * 0.0115, 12, 14)) + "px;");
-        kickerLabel.setStyle("-fx-font-size: "
-                + clamp(width * 0.0082, 9, 10.5) + "px;");
-
-        boolean compact = width < 720;
-        subtitleLabel.setVisible(!compact);
-        subtitleLabel.setManaged(!compact);
-        heroPanel.setPadding(new Insets(0, Math.round(clamp(width * 0.05, 26, 60)), 0,
-                Math.round(clamp(width * 0.05, 26, 60))));
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
+        if (heroPanel != null) {
+            heroPanel.setMaxWidth(Math.max(420, Math.min(1180, width - 64)));
+        }
     }
 
     /* ========================================================== animations */
 
-    private void playIntro() {
-        Node[] hero = {kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote};
-        for (int i = 0; i < hero.length; i++) {
-            Node node = hero[i];
-            node.setOpacity(0);
-            node.setTranslateY(16);
+    /**
+     * Entrance choreography: the poster ring slides in from the left, the
+     * game-mode pill rises from the bottom, and the quick-nav boxes slide in
+     * from the left one after another.
+     */
+    private void playPageIntro() {
+        stopPageOut();
+        stopIntroAnimations();
+        stopQuickAnimations();
 
-            FadeTransition fade = new FadeTransition(Duration.millis(320), node);
+        if (posterWall != null) {
+            double distance = ringSlideDistance();
+            posterWall.setTranslateX(-distance);
+            Timeline ringSlide = new Timeline(new KeyFrame(Duration.millis(950),
+                    new KeyValue(posterWall.translateXProperty(), 0, Interpolator.EASE_OUT)));
+            ringSlide.setOnFinished(event -> posterWall.setTranslateX(0));
+            introAnimations.add(ringSlide);
+            ringSlide.play();
+        }
+
+        if (heroPanel != null) {
+            double from = 160;
+            heroPanel.setOpacity(0);
+            heroPanel.setTranslateY(from);
+
+            FadeTransition fade = new FadeTransition(Duration.millis(460), heroPanel);
             fade.setFromValue(0);
             fade.setToValue(1);
             fade.setInterpolator(Interpolator.EASE_OUT);
 
-            TranslateTransition rise = new TranslateTransition(Duration.millis(360), node);
-            rise.setFromY(16);
+            TranslateTransition rise = new TranslateTransition(Duration.millis(760), heroPanel);
+            rise.setFromY(from);
             rise.setToY(0);
             rise.setInterpolator(Interpolator.EASE_OUT);
 
             ParallelTransition step = new ParallelTransition(fade, rise);
-            step.setDelay(Duration.millis(60L * i));
+            step.setDelay(Duration.millis(120));
             step.setOnFinished(done -> {
-                node.setOpacity(1);
-                node.setTranslateY(0);
+                heroPanel.setOpacity(1);
+                heroPanel.setTranslateY(0);
             });
             introAnimations.add(step);
             step.play();
         }
-    }
 
-    private void animateWall() {
-        for (int i = 0; i < posters.size(); i++) {
-            Node card = posters.get(i);
-            card.setOpacity(0);
-            card.setTranslateY(26);
-            card.setScaleX(0.95);
-            card.setScaleY(0.95);
-
-            FadeTransition fade = new FadeTransition(Duration.millis(420), card);
-            fade.setFromValue(0);
-            fade.setToValue(1);
-            fade.setInterpolator(Interpolator.EASE_OUT);
-
-            TranslateTransition rise = new TranslateTransition(Duration.millis(460), card);
-            rise.setFromY(26);
-            rise.setToY(0);
-            rise.setInterpolator(Interpolator.EASE_OUT);
-
-            ScaleTransition settle = new ScaleTransition(Duration.millis(460), card);
-            settle.setFromX(0.95);
-            settle.setFromY(0.95);
-            settle.setToX(1);
-            settle.setToY(1);
-            settle.setInterpolator(Interpolator.EASE_OUT);
-
-            ParallelTransition step = new ParallelTransition(fade, rise, settle);
-            step.setDelay(Duration.millis(90L + i * 18L));
-            step.setOnFinished(done -> {
-                card.setOpacity(1);
-                card.setTranslateY(0);
-                card.setScaleX(1);
-                card.setScaleY(1);
-            });
-            introAnimations.add(step);
-            step.play();
-        }
-    }
-
-    private void stopDrifts() {
-        for (Timeline drift : rowDrifts) {
-            drift.stop();
-        }
-        rowDrifts.clear();
-    }
-
-    /** Holds the wall still while the history page covers it. */
-    private void pauseDrifts() {
-        for (Timeline drift : rowDrifts) {
-            drift.pause();
-        }
-    }
-
-    private void resumeDrifts() {
-        for (Timeline drift : rowDrifts) {
-            drift.play();
-        }
+        animateQuickNavIn();
     }
 
     private void stopIntroAnimations() {
@@ -710,11 +387,77 @@ public class MovieLobbyController implements PageLifecycle {
             step.stop();
         }
         introAnimations.clear();
-        for (Node node : new Node[]{kickerLabel, headingLabel, subtitleLabel, ctaRow, libraryNote}) {
-            if (node != null) {
-                node.setOpacity(1);
-                node.setTranslateY(0);
+        if (heroPanel != null) {
+            heroPanel.setOpacity(1);
+            heroPanel.setTranslateY(0);
+        }
+        if (posterWall != null) {
+            posterWall.setTranslateX(0);
+            posterWall.setOpacity(1);
+        }
+    }
+
+    private double ringSlideDistance() {
+        double width = stage != null ? stage.getWidth() : 0;
+        return width > 1 ? width + 140 : 1200;
+    }
+
+    /** Exit choreography: quick boxes and ring slide out left, pill drops down. */
+    private void playPageOut(Runnable after) {
+        if (pageOutAnim != null) {
+            return;
+        }
+        stopIntroAnimations();
+        stopQuickAnimations();
+
+        ParallelTransition all = new ParallelTransition();
+        for (Node box : new Node[]{quickSingleplayer, quickHistory}) {
+            if (box == null) {
+                continue;
             }
+            TranslateTransition slide = new TranslateTransition(Duration.millis(300), box);
+            slide.setToX(-420);
+            slide.setInterpolator(Interpolator.EASE_IN);
+            all.getChildren().add(slide);
+        }
+        if (heroPanel != null) {
+            TranslateTransition sink = new TranslateTransition(Duration.millis(320), heroPanel);
+            sink.setToY(160);
+            sink.setInterpolator(Interpolator.EASE_IN);
+            FadeTransition fade = new FadeTransition(Duration.millis(280), heroPanel);
+            fade.setToValue(0);
+            all.getChildren().addAll(sink, fade);
+        }
+        if (posterWall != null) {
+            TranslateTransition ringOut = new TranslateTransition(Duration.millis(360), posterWall);
+            ringOut.setToX(-ringSlideDistance());
+            ringOut.setInterpolator(Interpolator.EASE_IN);
+            all.getChildren().add(ringOut);
+        }
+        pageOutAnim = all;
+        all.setOnFinished(event -> {
+            pageOutAnim = null;
+            after.run();
+        });
+        all.play();
+    }
+
+    private void stopPageOut() {
+        if (pageOutAnim != null) {
+            pageOutAnim.stop();
+            pageOutAnim = null;
+        }
+    }
+
+    private void pauseDrifts() {
+        if (posterRing != null) {
+            posterRing.pause();
+        }
+    }
+
+    private void resumeDrifts() {
+        if (posterRing != null) {
+            posterRing.resume();
         }
     }
 
@@ -723,12 +466,11 @@ public class MovieLobbyController implements PageLifecycle {
             if (event.getCode() == KeyCode.ESCAPE) {
                 if (historyView != null && historyView.isDetailOpen()) {
                     historyView.closeDetail();
+                    event.consume();
                 } else if (historyOpen) {
                     showLobby();
-                } else {
-                    home();
+                    event.consume();
                 }
-                event.consume();
             }
         };
         shortcutSceneListener = (observable, oldScene, scene) -> {
@@ -771,7 +513,6 @@ public class MovieLobbyController implements PageLifecycle {
 
     @FXML
     void play() {
-        // The Singleplayer entry doubles as "back to the lobby" while History is open.
         if (historyOpen) {
             showSingleplayer();
             return;
@@ -784,7 +525,6 @@ public class MovieLobbyController implements PageLifecycle {
         HowToPlay.start();
     }
 
-    /** Clicking the History box slides the History page in from the left. */
     @FXML
     void history() {
         setQuickActive(quickSingleplayer, false);
@@ -795,7 +535,6 @@ public class MovieLobbyController implements PageLifecycle {
         }
     }
 
-    /** Clicking the Singleplayer box reveals the centered Singleplayer view. */
     @FXML
     void showSingleplayer() {
         if (historyOpen) {
@@ -812,47 +551,176 @@ public class MovieLobbyController implements PageLifecycle {
         }
     }
 
-    /** Slides the History page in from the left (open) or out to the left (close). */
     private void setHistoryOpen(boolean open) {
+        if (historyOpen == open) {
+            return;
+        }
         historyOpen = open;
-        heroPanel.setVisible(!open);
-        heroPanel.setManaged(!open);
-        statusLabel.setVisible(!open);
-
-        // The opaque history page hides the wall, so its drift can rest.
         if (open) {
             pauseDrifts();
-        } else {
-            resumeDrifts();
         }
         animateHistory(open);
     }
 
+    /**
+     * Opening history slides the lobby content out (ring to the left, pill to
+     * the bottom, status text fades) while the left quick-nav boxes stay put;
+     * only the history cards rail then slides in from the right. Closing
+     * reverses it: cards slide out to the right, lobby content returns.
+     */
     private void animateHistory(boolean open) {
         if (historyAnim != null) {
             historyAnim.stop();
             historyAnim = null;
         }
         if (open) {
-            historyPage.setVisible(true);
-            historyPage.setManaged(true);
-            historyPage.setOpacity(1);
-            double from = -Math.max(historyPage.getWidth(), 760);
-            historyPage.setTranslateX(from);
-            historyAnim = new Timeline(new KeyFrame(Duration.millis(300),
-                    new KeyValue(historyPage.translateXProperty(), 0, Interpolator.EASE_OUT)));
-            historyAnim.setOnFinished(event -> historyPage.setTranslateX(0));
-            historyAnim.play();
+            TranslateTransition ringOut = new TranslateTransition(Duration.millis(320), posterWall);
+            ringOut.setToX(-ringSlideDistance());
+            ringOut.setInterpolator(Interpolator.EASE_IN);
+
+            TranslateTransition pillOut = new TranslateTransition(Duration.millis(320), heroPanel);
+            pillOut.setToY(160);
+            pillOut.setInterpolator(Interpolator.EASE_IN);
+            FadeTransition pillFade = new FadeTransition(Duration.millis(260), heroPanel);
+            pillFade.setToValue(0);
+
+            FadeTransition statusFade = new FadeTransition(Duration.millis(200), statusLabel);
+            statusFade.setToValue(0);
+
+            ParallelTransition lobbyOut = new ParallelTransition(ringOut, pillOut, pillFade, statusFade);
+            lobbyOut.setOnFinished(event -> {
+                hideLobbyForHistory();
+                historyPage.setTranslateX(0);
+                historyPage.setOpacity(1);
+                historyPage.setVisible(true);
+                historyPage.setManaged(true);
+                historyScroll.setTranslateX(historySlideDistance());
+                Timeline cardsIn = new Timeline(new KeyFrame(Duration.millis(520),
+                        new KeyValue(historyScroll.translateXProperty(), 0, Interpolator.EASE_OUT)));
+                cardsIn.setOnFinished(done -> historyScroll.setTranslateX(0));
+                historyAnim = cardsIn;
+                cardsIn.play();
+            });
+            historyAnim = lobbyOut;
+            lobbyOut.play();
         } else {
-            double to = -Math.max(historyPage.getWidth(), 760);
-            historyAnim = new Timeline(new KeyFrame(Duration.millis(260),
-                    new KeyValue(historyPage.translateXProperty(), to, Interpolator.EASE_IN)));
-            historyAnim.setOnFinished(event -> {
+            Timeline cardsOut = new Timeline(new KeyFrame(Duration.millis(320),
+                    new KeyValue(historyScroll.translateXProperty(), historySlideDistance(),
+                            Interpolator.EASE_IN)));
+            cardsOut.setOnFinished(event -> {
+                historyScroll.setTranslateX(0);
                 historyPage.setTranslateX(0);
                 historyPage.setVisible(false);
                 historyPage.setManaged(false);
+                showLobbyForHistory();
             });
-            historyAnim.play();
+            historyAnim = cardsOut;
+            cardsOut.play();
+        }
+    }
+
+    private double historySlideDistance() {
+        double width = stage != null ? stage.getWidth() : 0;
+        return width > 1 ? width * 0.75 : 900;
+    }
+
+    private void hideLobbyForHistory() {
+        // Keep the pill managed (just invisible) so the bottom region keeps
+        // its height and the left quick-nav boxes stay in the same place.
+        if (heroPanel != null) {
+            heroPanel.setVisible(false);
+        }
+        if (statusLabel != null) {
+            statusLabel.setVisible(false);
+        }
+        // The ring has finished sliding out; hide it so no poster shows
+        // behind the history cards while they slide in.
+        if (posterWall != null) {
+            posterWall.setVisible(false);
+        }
+    }
+
+    private void showLobbyForHistory() {
+        if (heroPanel != null) {
+            heroPanel.setVisible(true);
+            heroPanel.setOpacity(0);
+            heroPanel.setTranslateY(160);
+        }
+        if (posterWall != null) {
+            posterWall.setVisible(true);
+            posterWall.setTranslateX(-ringSlideDistance());
+        }
+        if (statusLabel != null) {
+            statusLabel.setVisible(true);
+            statusLabel.setOpacity(0);
+        }
+        resumeDrifts();
+
+        List<Animation> parts = new ArrayList<>();
+        if (posterWall != null) {
+            Timeline ringIn = new Timeline(new KeyFrame(Duration.millis(520),
+                    new KeyValue(posterWall.translateXProperty(), 0, Interpolator.EASE_OUT)));
+            ringIn.setOnFinished(done -> posterWall.setTranslateX(0));
+            parts.add(ringIn);
+        }
+        if (heroPanel != null) {
+            FadeTransition fade = new FadeTransition(Duration.millis(360), heroPanel);
+            fade.setFromValue(0);
+            fade.setToValue(1);
+            fade.setInterpolator(Interpolator.EASE_OUT);
+            TranslateTransition rise = new TranslateTransition(Duration.millis(480), heroPanel);
+            rise.setFromY(160);
+            rise.setToY(0);
+            rise.setInterpolator(Interpolator.EASE_OUT);
+            ParallelTransition pillIn = new ParallelTransition(fade, rise);
+            pillIn.setOnFinished(done -> {
+                heroPanel.setOpacity(1);
+                heroPanel.setTranslateY(0);
+            });
+            parts.add(pillIn);
+        }
+        if (statusLabel != null) {
+            FadeTransition statusIn = new FadeTransition(Duration.millis(240), statusLabel);
+            statusIn.setFromValue(0);
+            statusIn.setToValue(1);
+            parts.add(statusIn);
+        }
+        if (parts.isEmpty()) {
+            return;
+        }
+        ParallelTransition lobbyIn = new ParallelTransition(parts.toArray(new Animation[0]));
+        historyAnim = lobbyIn;
+        lobbyIn.play();
+    }
+
+    /** Resets the history view without animating, used when the page is hidden. */
+    private void resetHistory() {
+        if (historyAnim != null) {
+            historyAnim.stop();
+            historyAnim = null;
+        }
+        historyOpen = false;
+        if (historyScroll != null) {
+            historyScroll.setTranslateX(0);
+        }
+        if (historyPage != null) {
+            historyPage.setTranslateX(0);
+            historyPage.setOpacity(1);
+            historyPage.setVisible(false);
+            historyPage.setManaged(false);
+        }
+        if (heroPanel != null) {
+            heroPanel.setVisible(true);
+            heroPanel.setOpacity(1);
+            heroPanel.setTranslateY(0);
+        }
+        if (posterWall != null) {
+            posterWall.setVisible(true);
+            posterWall.setTranslateX(0);
+        }
+        if (statusLabel != null) {
+            statusLabel.setVisible(true);
+            statusLabel.setOpacity(1);
         }
     }
 
@@ -860,7 +728,7 @@ public class MovieLobbyController implements PageLifecycle {
         setHistoryOpen(false);
     }
 
-    private static void setQuickActive(Button box, boolean active) {
+    private void setQuickActive(Button box, boolean active) {
         if (box == null) {
             return;
         }
@@ -879,34 +747,32 @@ public class MovieLobbyController implements PageLifecycle {
             Rectangle clip = new Rectangle();
             clip.widthProperty().bind(box.widthProperty());
             clip.heightProperty().bind(box.heightProperty());
+            clip.setArcWidth(32);
+            clip.setArcHeight(32);
             box.setClip(clip);
         }
     }
 
     private void attachQuickHover() {
-        hoverQuick(quickSingleplayer, quickSingleplayerLabels, () -> activeQuick == quickSingleplayer);
-        hoverQuick(quickHistory, quickHistoryLabels, () -> activeQuick == quickHistory);
+        hoverQuick(quickSingleplayer, quickSingleplayerLabels);
+        hoverQuick(quickHistory, quickHistoryLabels);
     }
 
-    private void hoverQuick(Button box, VBox labels, BooleanSupplier isActive) {
+    private void hoverQuick(Button box, VBox labels) {
         if (box == null || labels == null) {
             return;
         }
         box.setOnMouseEntered(event -> expandQuick(box, labels, false));
-        box.setOnMouseExited(event -> {
-            if (!isActive.getAsBoolean()) {
-                collapseQuick(box, labels);
-            }
-        });
+        box.setOnMouseExited(event -> collapseQuick(box, labels));
     }
 
-    private void expandQuick(Button box, VBox labels, boolean keep) {
+    private void expandQuick(Button box, VBox labels, boolean instant) {
         if (box == null) {
             return;
         }
         stopQuickTimeline(box);
-        labels.setOpacity(keep ? 1 : labels.getOpacity());
-        Timeline expand = new Timeline(new KeyFrame(Duration.millis(keep ? 0 : 170),
+        labels.setOpacity(1);
+        Timeline expand = new Timeline(new KeyFrame(Duration.millis(instant ? 0 : 170),
                 new KeyValue(box.prefWidthProperty(), QUICK_EXPANDED, Interpolator.EASE_OUT)));
         quickHoverTimelines.put(box, expand);
         expand.play();
@@ -948,7 +814,6 @@ public class MovieLobbyController implements PageLifecycle {
         }
     }
 
-    /** Intro: the two quick boxes slide in from the left, staggered. */
     private void animateQuickNavIn() {
         if (quickNav == null) {
             return;
@@ -959,15 +824,15 @@ public class MovieLobbyController implements PageLifecycle {
             Node box = boxes[i];
             box.setTranslateX(-380);
             box.setOpacity(0);
-            FadeTransition fade = new FadeTransition(Duration.millis(320), box);
+            FadeTransition fade = new FadeTransition(Duration.millis(420), box);
             fade.setFromValue(0);
             fade.setToValue(1);
-            TranslateTransition slide = new TranslateTransition(Duration.millis(420), box);
+            TranslateTransition slide = new TranslateTransition(Duration.millis(720), box);
             slide.setFromX(-380);
             slide.setToX(0);
             slide.setInterpolator(Interpolator.EASE_OUT);
             ParallelTransition step = new ParallelTransition(fade, slide);
-            step.setDelay(Duration.millis(90L * i));
+            step.setDelay(Duration.millis(120L * i));
             step.setOnFinished(done -> {
                 box.setTranslateX(0);
                 box.setOpacity(1);
@@ -977,28 +842,11 @@ public class MovieLobbyController implements PageLifecycle {
         }
     }
 
-    /** Outro used by the home button: the boxes slide out to the left. */
-    private void animateQuickNavOut(Runnable after) {
-        if (quickNav == null) {
-            after.run();
-            return;
-        }
-        ParallelTransition all = new ParallelTransition();
-        for (Node box : new Node[]{quickSingleplayer, quickHistory}) {
-            if (box == null) {
-                continue;
-            }
-            TranslateTransition slide = new TranslateTransition(Duration.millis(300), box);
-            slide.setToX(-420);
-            slide.setInterpolator(Interpolator.EASE_IN);
-            all.getChildren().add(slide);
-        }
-        all.setOnFinished(event -> after.run());
-        all.play();
-    }
-
     @FXML
     void home() {
-        animateQuickNavOut(() -> Navigator.go("menu"));
+        if (pageOutAnim != null) {
+            return;
+        }
+        playPageOut(() -> Navigator.go("menu"));
     }
 }

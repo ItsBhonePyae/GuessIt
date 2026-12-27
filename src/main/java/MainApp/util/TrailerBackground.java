@@ -113,7 +113,7 @@ public final class TrailerBackground {
     /** Set on the FX thread: the video is attached to a visible page. */
     private static volatile boolean visible;
     /** 0-100 VLC volume for the backdrop, from the account's sound settings. */
-    private static volatile int targetVolume = SoundSettings.DEFAULT_VOLUME;
+    private static volatile int targetVolume = SoundSettings.effectiveVolume(0);
     /** Watches for a stalled player so the playlist always keeps rolling. */
     private static Timeline watchdog;
     /** Re-applies the gentle volume once VLC's audio output actually exists. */
@@ -513,7 +513,12 @@ public final class TrailerBackground {
 
     /** Re-applies the signed-in account's saved sound settings to the trailer. */
     public static synchronized void applySettings() {
-        targetVolume = SoundSettings.effectiveVolume(Session.userId());
+        int userId = Session.userId();
+        if (userId > 0) {
+            // The sign-in backdrop reuses the same volume after logout.
+            SoundSettings.remember(userId);
+        }
+        targetVolume = SoundSettings.effectiveVolume(userId);
         applyVolume(player);
     }
 

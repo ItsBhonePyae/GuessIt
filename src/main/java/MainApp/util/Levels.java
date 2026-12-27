@@ -4,17 +4,20 @@ package MainApp.util;
  * Player level rules: every 10,000 total EXP corresponds to one level.
  * Level 1 covers the first 10,000 EXP (and new accounts before earning any),
  * so 10,000 EXP is Level 1, 20,000 EXP is Level 2, and so on.
+ * Level 150 is the current maximum.
  */
 public final class Levels {
 
     public static final int EXP_PER_LEVEL = 10_000;
+    public static final int MAX_LEVEL = 150;
 
     private Levels() {
     }
 
-    /** Level for a player's lifetime total EXP. */
+    /** Level for a player's lifetime total EXP, capped at {@link #MAX_LEVEL}. */
     public static int levelFor(long totalExp) {
-        return (int) Math.max(1L, totalExp / EXP_PER_LEVEL);
+        int level = (int) Math.max(1L, totalExp / EXP_PER_LEVEL);
+        return Math.min(level, MAX_LEVEL);
     }
 
     /** First EXP that counts toward the given level. Level 1 starts at 0. */
@@ -34,8 +37,11 @@ public final class Levels {
         return Math.max(0L, Math.min(totalExp - start, end - start));
     }
 
-    /** Progress from 0.0 to 1.0 toward the next level. */
+    /** Progress from 0.0 to 1.0 toward the next level. Max level is always full. */
     public static double progress(long totalExp, int level) {
+        if (level >= MAX_LEVEL) {
+            return 1.0;
+        }
         long span = nextLevelTotal(level) - levelStart(level);
         return span <= 0 ? 0 : (double) expIntoLevel(totalExp, level) / span;
     }

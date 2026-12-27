@@ -440,7 +440,8 @@
 
 /* ============================================================= history */
 .history-page {
-    -fx-background-color: -pt-surface;
+    -fx-background-color: transparent;
+    -fx-padding: 0;
 }
 .history-kicker {
     -fx-font-size: 11px;
@@ -472,6 +473,13 @@
     -fx-padding: 0;
 }
 .history-scroll > .viewport { -fx-background-color: transparent; }
+.history-scroll .scroll-bar:horizontal,
+.history-scroll .scroll-bar:vertical {
+    -fx-opacity: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
+    -fx-padding: 0;
+}
 .history-cards { -fx-padding: 2; }
 
 /* Slim custom scrollbar for the card rail. */
@@ -549,7 +557,7 @@
 
 /* ---------- Match detail modal ---------- */
 .history-detail { -fx-background-color: transparent; }
-.history-detail-backdrop { -fx-background-color: rgba(8, 8, 8, 0.62); }
+.history-detail-backdrop { -fx-background-color: transparent; }
 .history-detail-card {
     -fx-background-color: -pt-surface;
     -fx-background-radius: 16;
@@ -666,3 +674,93 @@
 .hero-heading { -fx-text-fill: #f5f0e6; }
 .hero-subtitle { -fx-text-fill: #d6cfc2; }
 .hero-detail { -fx-text-fill: #beb7aa; }
+
+/* ================================================ elliptical poster ring */
+.poster-wall { -fx-padding: 0; -fx-background-color: transparent; }
+.ring-poster {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+.ring-poster-missing {
+    -fx-background-color: rgba(44, 44, 50, 0.72);
+    -fx-background-radius: 14;
+}
+
+/* ================================================== game-mode bottom pill */
+.hero-panel { -fx-padding: 0; }
+.lobby-pill {
+    -fx-background-color: rgba(18, 18, 20, 0.84);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.18);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 28, 0.18, 0, 10);
+}
+.lobby-pill-kicker {
+    -fx-font-size: 16px;
+    -fx-font-weight: 800;
+    -fx-text-fill: #A78BFA;
+}
+.lobby-pill-mode {
+    -fx-font-size: 23px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f5f0e6;
+}
+.lobby-pill-note {
+    -fx-font-size: 11px;
+    -fx-text-fill: rgba(244, 239, 230, 0.62);
+}
+.lobby-play-pill {
+    -fx-background-color: -pt-primary;
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.36);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-padding: 14 34 14 30;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 18, 0.08, 0, 6);
+}
+.lobby-play-pill:hover {
+    -fx-background-color: -pt-primary-hover;
+    -fx-border-color: #ffffff;
+    -fx-border-width: 1.5;
+    -fx-effect: dropshadow(gaussian, -pt-primary, 28, 0.45, 0, 0),
+                dropshadow(gaussian, rgba(0, 0, 0, 0.5), 20, 0.15, 0, 8);
+    -fx-scale-x: 1.06;
+    -fx-scale-y: 1.06;
+}
+.lobby-play-pill:pressed {
+    -fx-background-color: -pt-primary;
+    -fx-scale-x: 0.98;
+    -fx-scale-y: 0.98;
+}
+.lobby-play-pill:disabled { -fx-opacity: 0.45; }
+.lobby-play-pill .play-btn-icon { -fx-fill: -pt-on-primary; }
+.lobby-howto-pill {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-background-radius: 999;
+    -fx-border-color: rgba(255, 255, 255, 0.28);
+    -fx-border-radius: 999;
+    -fx-border-width: 1;
+    -fx-text-fill: #f4efe6;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-padding: 11 22 11 18;
+    -fx-cursor: hand;
+}
+.lobby-howto-pill:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.14);
+    -fx-border-color: rgba(255, 255, 255, 0.58);
+    -fx-text-fill: #ffffff;
+}
+.lobby-howto-pill .icon-stroke-soft { -fx-stroke: #e8e2d6; }
+.lobby-status {
+    -fx-font-size: 11px;
+    -fx-text-fill: #d8d2c6;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
