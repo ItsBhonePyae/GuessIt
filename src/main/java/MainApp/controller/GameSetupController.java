@@ -1,11 +1,13 @@
 package MainApp.controller;
 
 import MainApp.dao.GameDao;
+import MainApp.util.Branding;
 import MainApp.util.Icons;
 import MainApp.util.ModalPositioning;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.RotateTransition;
 import javafx.animation.Timeline;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
@@ -15,6 +17,8 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.kordamp.ikonli.feather.Feather;
@@ -44,6 +48,8 @@ public class GameSetupController {
     @FXML private Label subtitleLabel;
     @FXML private Label errorLabel;
     @FXML private Button startButton;
+    @FXML private StackPane loadingOverlay;
+    @FXML private ImageView loadingLogo;
 
     private final Map<String, Integer> counts = new LinkedHashMap<>();
     private GameHost host;
@@ -53,12 +59,15 @@ public class GameSetupController {
     private boolean ready;
     private int rounds = DEFAULT_ROUNDS;
     private Timeline roundsAnim;
+    private RotateTransition loadingSpin;
+    private boolean starting;
     private boolean updatingRoundsField;
 
     @FXML
     private void initialize() {
         Icons.on(roundsPrevButton, Feather.CHEVRON_LEFT, 16);
         Icons.on(roundsNextButton, Feather.CHEVRON_RIGHT, 16);
+        Branding.install(loadingLogo);
 
         roundsField.setTextFormatter(new TextFormatter<>(change -> {
             String next = change.getControlNewText();
@@ -299,7 +308,7 @@ public class GameSetupController {
 
     @FXML
     void onStart() {
-        if (host == null || counts.getOrDefault(category, 0) == 0) {
+        if (host == null || starting || counts.getOrDefault(category, 0) == 0) {
             return;
         }
         stopRoundsAnimation();
@@ -307,19 +316,58 @@ public class GameSetupController {
         String mode = searchToggle.isSelected() ? GameDao.MODE_SEARCH : GameDao.MODE_CHOICE;
         int roundsToPlay = clampRounds(rounds);
         errorLabel.setText("");
-        try {
-            host.startMatch(roundsToPlay, SECONDS_PER_ROUND, mode, category);
-            if (stage != null) {
-                stage.close();
+        starting = true;
+        setLoading(true);
+        host.startMatchAsync(roundsToPlay, SECONDS_PER_ROUND, mode, category,
+                () -> {
+                    starting = false;
+                    if (stage != null) {
+                        stage.close();
+                    }
+                    setLoading(false);
+                },
+                error -> {
+                    starting = false;
+                    setLoading(false);
+                    errorLabel.setText(error.getMessage() == null
+                            ? "Could not start the match. Please try again."
+                            : error.getMessage());
+                });
+    }
+
+    /** Shows the spinning flower over the setup card while the first live question builds. */
+    private void setLoading(boolean show) {
+        if (loadingOverlay == null) {
+            return;
+        }
+        if (show) {
+            loadingOverlay.setManaged(true);
+            loadingOverlay.setVisible(true);
+            loadingOverlay.toFront();
+            if (loadingLogo != null && loadingLogo.getImage() != null) {
+                if (loadingSpin == null) {
+                    loadingSpin = new RotateTransition(Duration.millis(1100), loadingLogo);
+                    loadingSpin.setByAngle(360);
+                    loadingSpin.setCycleCount(RotateTransition.INDEFINITE);
+                    loadingSpin.setInterpolator(Interpolator.LINEAR);
+                }
+                loadingLogo.setRotate(0);
+                loadingSpin.playFromStart();
             }
-        } catch (RuntimeException e) {
-            errorLabel.setText(e.getMessage() == null
-                    ? "Could not start the match. Please try again." : e.getMessage());
+        } else {
+            if (loadingSpin != null) {
+                loadingSpin.stop();
+            }
+            loadingOverlay.setVisible(false);
+            loadingOverlay.setManaged(false);
         }
     }
 
     @FXML
     void onExit() {
+        if (starting) {
+            return;
+        }
         if (stage != null) {
             stage.close();
         }

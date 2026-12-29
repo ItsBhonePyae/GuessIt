@@ -1,5 +1,7 @@
 package MainApp.tmdb;
 
+import MainApp.api.ApiClient;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -89,29 +91,109 @@ public final class TmdbClient {
             if (id <= 0) {
                 continue;
             }
-            movies.add(new TmdbMovie(
-                    id,
-                    text(row.get("title")),
-                    text(row.get("original_title")),
-                    year(text(row.get("release_date"))),
-                    text(row.get("overview")),
-                    text(row.get("poster_path")),
-                    text(row.get("original_language")),
-                    strings(row.get("origin_country")),
-                    List.of(),
-                    0,
-                    decimal(row.get("vote_average"))));
+            movies.add(movieSummary(row));
         }
         return movies;
     }
 
     /** Full record for one movie: adds genres, runtime and the synopsis. */
-    public static TmdbMovie details(int movieId) throws IOException {        Map<String, Object> row = object("/movie/" + movieId + "?language="
+    public static TmdbMovie details(int movieId) throws IOException {
+        Map<String, Object> row = object("/movie/" + movieId + "?language="
                 + encode(TmdbConfig.language()), DETAIL_TTL);
+        return movieDetails(row);
+    }
+
+    /**
+     * Retrieves everything needed to enrich one confirmed movie: details,
+     * credits, keywords, recommendations and similar titles. Individual
+     * sections are optional and a missing/failed side section never discards
+     * the core movie details.
+     */
+    public static TmdbMovieEnrichment enrichment(int movieId) throws IOException {
+        TmdbMovieEnrichment base = metadata(movieId);
+        List<TmdbMovie> recommendations = movieList("/movie/" + movieId
+                + "/recommendations?language=" + encode(TmdbConfig.language()) + "&page=1");
+        List<TmdbMovie> similar = movieList("/movie/" + movieId
+                + "/similar?language=" + encode(TmdbConfig.language()) + "&page=1");
+        return new TmdbMovieEnrichment(base.movie(), base.productionCountries(),
+                base.directors(), base.writers(), base.cast(), base.keywords(),
+                recommendations, similar);
+    }
+
+    /**
+     * Metadata-only variant used for candidate import: details, credits and
+     * keywords without recommendations/similar lists.
+     */
+    public static TmdbMovieEnrichment metadata(int movieId) throws IOException {
+        Map<String, Object> detailRow = object("/movie/" + movieId + "?language="
+                + encode(TmdbConfig.language()), DETAIL_TTL);
+        TmdbMovie movie = movieDetails(detailRow);
+
+        List<String> countries = new ArrayList<>();
+        for (Object item : list(detailRow.get("production_countries"))) {
+            String name = text(map(item).get("name"));
+            if (!name.isBlank() && !countries.contains(name)) {
+                countries.add(name);
+            }
+        }
+
+        List<String> directors = new ArrayList<>();
+        List<String> writers = new ArrayList<>();
+        List<String> cast = new ArrayList<>();
+        try {
+            Map<String, Object> credits = object("/movie/" + movieId + "/credits?language="
+                    + encode(TmdbConfig.language()), DETAIL_TTL);
+            for (Object item : list(credits.get("crew"))) {
+                Map<String, Object> row = map(item);
+                String name = text(row.get("name"));
+                String job = text(row.get("job"));
+                if (name.isBlank()) {
+                    continue;
+                }
+                if ("Director".equalsIgnoreCase(job) && !directors.contains(name)) {
+                    directors.add(name);
+                } else if (("Writer".equalsIgnoreCase(job)
+                        || "Screenplay".equalsIgnoreCase(job)
+                        || "Story".equalsIgnoreCase(job)) && !writers.contains(name)) {
+                    writers.add(name);
+                }
+            }
+            int castLimit = 15;
+            for (Object item : list(credits.get("cast"))) {
+                String name = text(map(item).get("name"));
+                if (!name.isBlank() && !cast.contains(name)) {
+                    cast.add(name);
+                    if (cast.size() >= castLimit) {
+                        break;
+                    }
+                }
+            }
+        } catch (IOException ignored) {
+            // Core details are still useful.
+        }
+
+        List<String> keywords = new ArrayList<>();
+        try {
+            Map<String, Object> keywordRoot = object("/movie/" + movieId + "/keywords", DETAIL_TTL);
+            for (Object item : list(keywordRoot.get("keywords"))) {
+                String name = text(map(item).get("name"));
+                if (!name.isBlank() && !keywords.contains(name)) {
+                    keywords.add(name);
+                }
+            }
+        } catch (IOException ignored) {
+            // Keywords are optional metadata.
+        }
+
+        return new TmdbMovieEnrichment(movie, countries, directors, writers, cast,
+                keywords, List.of(), List.of());
+    }
+
+    private static TmdbMovie movieDetails(Map<String, Object> row) {
         List<String> genres = new ArrayList<>();
         for (Object genre : list(row.get("genres"))) {
             String name = text(map(genre).get("name"));
-            if (!name.isBlank()) {
+            if (!name.isBlank() && !genres.contains(name)) {
                 genres.add(name);
             }
         }
@@ -127,6 +209,47 @@ public final class TmdbClient {
                 genres,
                 integer(row.get("runtime")),
                 decimal(row.get("vote_average")));
+    }
+
+    private static TmdbMovie movieSummary(Map<String, Object> row) {
+        return new TmdbMovie(
+                integer(row.get("id")),
+                text(row.get("title")),
+                text(row.get("original_title")),
+                year(text(row.get("release_date"))),
+                text(row.get("overview")),
+                text(row.get("poster_path")),
+                text(row.get("original_language")),
+                strings(row.get("origin_country")),
+                List.of(),
+                0,
+                decimal(row.get("vote_average")));
+    }
+
+    private static List<TmdbMovie> movieList(String pathAndQuery) throws IOException {
+        Map<String, Object> root;
+        try {
+            root = object(pathAndQuery, DETAIL_TTL);
+        } catch (IOException ignored) {
+            return List.of();
+        }
+        List<TmdbMovie> movies = new ArrayList<>();
+        for (Object item : list(root.get("results"))) {
+            Map<String, Object> row = map(item);
+            int id = integer(row.get("id"));
+            if (id <= 0) {
+                continue;
+            }
+            String title = text(row.get("title"));
+            if (title.isBlank()) {
+                title = text(row.get("original_title"));
+            }
+            if (title.isBlank()) {
+                continue;
+            }
+            movies.add(movieSummary(row));
+        }
+        return movies;
     }
 
     /** Poster URL on TMDB's own CDN. */
@@ -294,7 +417,94 @@ public final class TmdbClient {
     }
 
     // ------------------------------------------------------------------
-    // HTTP + caching
+    // Live (uncached) question-search calls
+    // ------------------------------------------------------------------
+
+    /**
+     * Live answer fetch for question building: one call with all append
+     * sections, never served from the disk/memory enrichment cache.
+     */
+    public static java.util.Map<String, Object> liveMovieFull(int movieId)
+            throws IOException {
+        String path = "/movie/" + movieId + "?language=" + encode(TmdbConfig.language())
+                + "&append_to_response=keywords,credits,recommendations,similar";
+        return liveObject(path);
+    }
+
+    /**
+     * Live candidate detail fetch used after pre-ranking: keywords and credits
+     * appended in one uncached request.
+     */
+    public static java.util.Map<String, Object> liveMovieCandidate(int movieId)
+            throws IOException {
+        String path = "/movie/" + movieId + "?language=" + encode(TmdbConfig.language())
+                + "&append_to_response=keywords,credits";
+        return liveObject(path);
+    }
+
+    /** Live {@code /discover/movie} query for question candidates, uncached. */
+    public static List<java.util.Map<String, Object>> liveDiscover(
+            Map<String, String> params) throws IOException {
+        return liveDiscover(params, 1);
+    }
+
+    public static List<java.util.Map<String, Object>> liveDiscover(
+            Map<String, String> params, int page) throws IOException {
+        StringBuilder query = new StringBuilder("/discover/movie?language=")
+                .append(encode(TmdbConfig.language()))
+                .append("&include_adult=false&sort_by=popularity.desc&page=")
+                .append(Math.max(1, page));
+        if (params != null) {
+            for (Map.Entry<String, String> entry : params.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null
+                        && !entry.getValue().isBlank()) {
+                    query.append('&').append(encode(entry.getKey()))
+                            .append('=').append(encode(entry.getValue()));
+                }
+            }
+        }
+        Map<String, Object> root = liveObject(query.toString());
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Object item : list(root.get("results"))) {
+            rows.add(map(item));
+        }
+        return rows;
+    }
+
+    public static java.util.Map<String, Object> liveMapFromNode(
+            com.fasterxml.jackson.databind.JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return Map.of();
+        }
+        return ApiClient.mapper().convertValue(node,
+                ApiClient.mapper().getTypeFactory().constructMapType(
+                        LinkedHashMap.class, String.class, Object.class));
+    }
+
+    private static Map<String, Object> liveObject(String pathAndQuery) throws IOException {
+        if (!configured()) {
+            throw new IOException("No TMDB API key yet. Add TMDB_API_KEY to .env "
+                    + "or set the TMDB_API_KEY environment variable.");
+        }
+        String separator = pathAndQuery.contains("?") ? "&" : "?";
+        String url = API + pathAndQuery;
+        Map<String, String> headers = new LinkedHashMap<>();
+        String key = TmdbConfig.apiKey();
+        if (looksLikeToken(key)) {
+            headers.put("Authorization", "Bearer " + key);
+        } else {
+            url = url + separator + "api_key=" + encode(key);
+        }
+        com.fasterxml.jackson.databind.JsonNode node =
+                ApiClient.getJson("tmdb", url, headers);
+        if (!node.isObject()) {
+            throw new IOException("TMDB returned an unexpected response.");
+        }
+        return liveMapFromNode(node);
+    }
+
+    // ------------------------------------------------------------------
+    // HTTP + caching (enrichment/search UI only; never used for live questions)
     // ------------------------------------------------------------------
 
     private static Map<String, Object> object(String pathAndQuery, Duration ttl)

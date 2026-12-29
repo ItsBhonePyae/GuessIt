@@ -1,6 +1,9 @@
 package MainApp.controller;
 
 import MainApp.dao.GameDao;
+import MainApp.model.Question;
+import MainApp.model.QuestionOption;
+import MainApp.service.QuestionService;
 import MainApp.tmdb.PosterStore;
 import MainApp.util.MediaPath;
 import MainApp.util.ModalPositioning;
@@ -25,7 +28,6 @@ import javafx.scene.layout.VBox;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
 
 /**
  * Guided "how to play" tour: the real movie play page with a random movie and
@@ -149,41 +151,65 @@ final class HowToPlay {
     }
 
     private static void startMovie(String returnPage) {
-        List<GameDao.MovieInfo> movies;
-        try {
-            movies = GameDao.loadPlayableMovies("movie");
-        } catch (Exception e) {
-            movies = List.of();
-        }
-        if (movies.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION,
-                    "No playable movies yet - add scenes in the admin console first.");
-            alert.setHeaderText(null);
-            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-            alert.showAndWait();
-            return;
-        }
+        Navigator.showFlowerLoader("Preparing the tutorial…");
+        Thread worker = new Thread(() -> {
+            List<GameDao.MovieInfo> movies;
+            try {
+                movies = GameDao.loadPlayableMovies("movie");
+            } catch (Exception e) {
+                movies = List.of();
+            }
+            if (movies.isEmpty()) {
+                Platform.runLater(() -> {
+                    Navigator.hideFlowerLoader();
+                    showInfoAlert("No playable movies yet - add scenes in the admin console first.");
+                });
+                return;
+            }
 
-        GameDao.MovieInfo movie = movies.get(new Random().nextInt(movies.size()));
-        List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
-        for (GameDao.SceneInfo scene : movie.scenes()) {
-            scenes.add(new MoviePlay.SceneEntry(scene.sceneId(), MediaPath.resolve(scene.filePath())));
-        }
+            List<GameDao.MovieInfo> shuffled = new ArrayList<>(movies);
+            Collections.shuffle(shuffled);
+            GameDao.MovieInfo movie = null;
+            Question question = null;
+            for (GameDao.MovieInfo candidate : shuffled) {
+                Question stored = QuestionService.findStoredForContent(candidate.contentId());
+                if (stored != null) {
+                    QuestionService.PlayableQuestion played =
+                            QuestionService.presentForPlay(stored);
+                    if (played != null) {
+                        movie = candidate;
+                        question = played.question();
+                        break;
+                    }
+                }
+            }
+            if (question == null || movie == null) {
+                Platform.runLater(() -> {
+                    Navigator.hideFlowerLoader();
+                    showInfoAlert("No multiple-choice question is ready yet. Please try again in a moment.");
+                });
+                return;
+            }
+            List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
+            for (GameDao.SceneInfo scene : movie.scenes()) {
+                scenes.add(new MoviePlay.SceneEntry(scene.sceneId(), MediaPath.resolve(scene.filePath())));
+            }
+            final GameDao.MovieInfo chosenMovie = movie;
+            final Question chosenQuestion = question;
+            final List<MoviePlay.SceneEntry> chosenScenes = scenes;
+            Platform.runLater(() -> showMovieTour(chosenMovie, chosenScenes,
+                    chosenQuestion, returnPage));
+        }, "guessit-tutorial-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
-        List<String> titles;
+    private static void showMovieTour(GameDao.MovieInfo movie,
+                                      List<MoviePlay.SceneEntry> scenes,
+                                      Question question, String returnPage) {
         try {
-            titles = new ArrayList<>(GameDao.loadChoiceTitles("movie", 20));
-        } catch (Exception e) {
-            titles = new ArrayList<>();
-        }
-        titles.removeIf(title -> title.equalsIgnoreCase(movie.title()));
-        Collections.shuffle(titles);
-        List<String> wrong = new ArrayList<>(titles.subList(0, Math.min(3, titles.size())));
-        List<String> suggestions = new ArrayList<>(titles);
-        suggestions.add(movie.title());
-        Collections.sort(suggestions);
-
-        try {
+            List<QuestionOption> options = question.options();
+            AnswerValidator validator = tutorialValidator(question, movie.title());
             FXMLLoader loader = new FXMLLoader(
                     HowToPlay.class.getResource("/fxml/MainApp/Play.fxml"));
             Parent root = loader.load();
@@ -199,49 +225,72 @@ final class HowToPlay {
             });
             // roundId 0: this demo never touches the database.
             play.startRound(new MoviePlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
-                    scenes, movie.hints(), wrong, suggestions, movie.title(),
-                    movie.contentId(), 300, 0, "movie", movie.posterFile()));
+                    scenes, movie.hints(), options, List.of(),
+                    movie.contentId(), 0L, 300, 0, "movie", movie.posterFile(), validator));
             // The tour is about the buttons, not the 3-2-1 intro.
             play.skipCountdown();
 
+            Navigator.hideFlowerLoader();
             Navigator.show(root, "tutorial", play);
             tour.mount();
         } catch (Exception e) {
-            throw new IllegalStateException("Could not open the how-to-play tour", e);
+            Navigator.hideFlowerLoader();
+            showInfoAlert("Could not open the how-to-play tour. Please try again.");
         }
     }
 
     private static void startCelebrity() {
-        List<GameDao.MovieInfo> celebrities;
-        try {
-            celebrities = GameDao.loadPlayableMovies("celebrity");
-        } catch (Exception e) {
-            celebrities = List.of();
-        }
-        if (celebrities.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.INFORMATION,
-                    "No playable celebrities yet - add celebrity content first.");
-            alert.setHeaderText(null);
-            ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
-            alert.showAndWait();
-            return;
-        }
+        Navigator.showFlowerLoader("Preparing the tutorial…");
+        Thread worker = new Thread(() -> {
+            List<GameDao.MovieInfo> celebrities;
+            try {
+                celebrities = GameDao.loadPlayableMovies("celebrity");
+            } catch (Exception e) {
+                celebrities = List.of();
+            }
+            if (celebrities.isEmpty()) {
+                Platform.runLater(() -> {
+                    Navigator.hideFlowerLoader();
+                    showInfoAlert("No playable celebrities yet - add celebrity content first.");
+                });
+                return;
+            }
 
-        GameDao.MovieInfo celebrity = celebrities.get(new Random().nextInt(celebrities.size()));
-        List<String> titles;
-        try {
-            titles = new ArrayList<>(GameDao.loadChoiceTitles("celebrity", 20));
-        } catch (Exception e) {
-            titles = new ArrayList<>();
-        }
-        titles.removeIf(title -> title.equalsIgnoreCase(celebrity.title()));
-        Collections.shuffle(titles);
-        List<String> wrong = new ArrayList<>(titles.subList(0, Math.min(3, titles.size())));
-        List<String> suggestions = new ArrayList<>(titles);
-        suggestions.add(celebrity.title());
-        Collections.sort(suggestions);
+            List<GameDao.MovieInfo> shuffled = new ArrayList<>(celebrities);
+            Collections.shuffle(shuffled);
+            GameDao.MovieInfo celebrity = null;
+            Question question = null;
+            for (GameDao.MovieInfo candidate : shuffled) {
+                Question stored = QuestionService.findStoredForContent(candidate.contentId());
+                if (stored != null) {
+                    QuestionService.PlayableQuestion played =
+                            QuestionService.presentForPlay(stored);
+                    if (played != null) {
+                        celebrity = candidate;
+                        question = played.question();
+                        break;
+                    }
+                }
+            }
+            if (question == null || celebrity == null) {
+                Platform.runLater(() -> {
+                    Navigator.hideFlowerLoader();
+                    showInfoAlert("No multiple-choice question is ready yet. Please try again in a moment.");
+                });
+                return;
+            }
+            final GameDao.MovieInfo chosenCelebrity = celebrity;
+            final Question chosenQuestion = question;
+            Platform.runLater(() -> showCelebrityTour(chosenCelebrity, chosenQuestion));
+        }, "guessit-tutorial-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
+    private static void showCelebrityTour(GameDao.MovieInfo celebrity, Question question) {
         try {
+            List<QuestionOption> options = question.options();
+            AnswerValidator validator = tutorialValidator(question, celebrity.title());
             FXMLLoader loader = new FXMLLoader(
                     HowToPlay.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
             Parent root = loader.load();
@@ -258,15 +307,58 @@ final class HowToPlay {
             play.setGuessImage(PosterStore.load(celebrity.posterFile(), 900));
             // roundId 0: this demo never touches the database.
             play.startRound(new CelebrityPlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
-                    celebrity.hints(), wrong, suggestions, celebrity.title(),
-                    celebrity.contentId(), 300, 0));
+                    celebrity.hints(), options, List.of(),
+                    celebrity.contentId(), 0L, 300, 0, validator));
             play.skipCountdown();
 
+            Navigator.hideFlowerLoader();
             Navigator.show(root, "tutorial", play);
             tour.mount();
         } catch (Exception e) {
-            throw new IllegalStateException("Could not open the celebrity how-to-play tour", e);
+            Navigator.hideFlowerLoader();
+            showInfoAlert("Could not open the celebrity how-to-play tour. Please try again.");
         }
+    }
+
+    private static void showInfoAlert(String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION, message);
+        alert.setHeaderText(null);
+        ModalPositioning.configureDialog(alert, ModalPositioning.focusedOwner());
+        alert.showAndWait();
+    }
+
+    private static AnswerValidator tutorialValidator(Question question, String fallbackTitle) {
+        String correctTitle = fallbackTitle == null ? "" : fallbackTitle;
+        if (question != null) {
+            for (QuestionOption option : question.options()) {
+                if (option.position() == question.correctPosition()
+                        && option.title() != null && !option.title().isBlank()) {
+                    correctTitle = option.title();
+                }
+            }
+        }
+        final String answerTitle = correctTitle;
+        return new AnswerValidator() {
+            @Override
+            public Result verify(Integer selectedPosition, String typedGuess) {
+                boolean correct = selectedPosition != null
+                        ? question != null && question.isCorrectPosition(selectedPosition)
+                        : typedGuess != null
+                        && normalize(typedGuess).equals(normalize(answerTitle));
+                return new Result(correct, answerTitle);
+            }
+
+            @Override
+            public String correctAnswerTitle() {
+                return answerTitle;
+            }
+        };
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim()
+                .replaceFirst("^the ", "");
     }
 
     private void mount() {

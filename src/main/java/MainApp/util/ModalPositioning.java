@@ -12,6 +12,7 @@ import javafx.scene.control.Label;
 import javafx.scene.effect.Effect;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -82,6 +83,26 @@ public final class ModalPositioning {
     }
 
     /**
+     * Lightweight alternative to blurring the owner: adds a translucent scrim
+     * over the owner root while the dialog is open. This avoids the expensive
+     * live Gaussian blur + full-root cache on every modal open.
+     */
+    private static void dimOwnerUntilHidden(Dialog<?> dialog, Window owner) {
+        Parent ownerRoot = owner == null || owner.getScene() == null
+                ? null : owner.getScene().getRoot();
+        if (!(ownerRoot instanceof Pane pane)) {
+            blurOwnerUntilHidden(owner == null ? null : (Stage) dialog.getDialogPane().getScene().getWindow(), owner);
+            return;
+        }
+        Region scrim = new Region();
+        scrim.getStyleClass().add("modal-owner-scrim");
+        scrim.setMouseTransparent(true);
+        scrim.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        pane.getChildren().add(scrim);
+        dialog.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> pane.getChildren().remove(scrim));
+    }
+
+    /**
      * Transparent modal stages wrap their card in a root container; slide the
      * inner card so stage clipping never cuts it off during the animation.
      */
@@ -120,6 +141,9 @@ public final class ModalPositioning {
 
         DialogPane pane = dialog.getDialogPane();
         pane.getStyleClass().add("guessit-dialog-pane");
+        if (dialog instanceof Alert) {
+            pane.getStyleClass().add("guessit-alert-pane");
+        }
         styleAlertContent(dialog, pane);
         String theme = Theme.class.getResource(Theme.CSS).toExternalForm();
         if (!pane.getStylesheets().contains(theme)) {
@@ -145,7 +169,7 @@ public final class ModalPositioning {
                 if (pane.getScene() != null) {
                     pane.getScene().setFill(Color.TRANSPARENT);
                 }
-                blurOwnerUntilHidden(stage, owner);
+                dimOwnerUntilHidden(dialog, owner);
                 centerOnOwner(stage, owner);
                 Anim.modalIn(pane);
             }

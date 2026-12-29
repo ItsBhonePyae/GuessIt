@@ -30,6 +30,7 @@ module com.example.javagroupproject {
     requires jbcrypt;
     requires jakarta.mail;
     requires mysql.connector.j;
+    requires com.fasterxml.jackson.databind;
 
     opens MainApp to javafx.graphics;
     opens MainApp.app to javafx.graphics;

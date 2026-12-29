@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import atlantafx.base.controls.Popover;
+import MainApp.model.QuestionOption;
 import MainApp.util.AudioWaveform;
 import MainApp.util.PageLifecycle;
 import MainApp.util.PlayerTheme;
@@ -88,7 +89,7 @@ public class MoviePlay implements PageLifecycle {
     private static final long[] TIMELINE_STEP_MS = {3000, 5000}; // the 3s and 5s marks
     private static final int  SCENE_CHANGE_COST  = 1_500;
     private static final int  HINT_COST          = 1_500;
-    private static final int  MAX_CHOICES        = 5;   // answer buttons on the grid
+    private static final int  MAX_CHOICES        = 6;   // 2 columns x 3 rows
     /** true: every new scene starts again at the 3s mark. false: keeps the unlocked length. */
     private static final boolean RESET_TIMELINE_ON_NEW_SCENE = true;
     private static final long SEEK_STEP_MS       = 3000;
@@ -124,14 +125,15 @@ public class MoviePlay implements PageLifecycle {
             String mode,
             List<SceneEntry> scenes,
             List<String> hints,
-            List<String> choices,
+            List<QuestionOption> options,
             List<String> suggestions,
-            String answerTitle,
             int contentId,
+            long cacheId,
             int seconds,
             int currentStreak,
             String contentType,
-            String posterFile) {
+            String posterFile,
+            AnswerValidator validator) {
 
         public boolean isSong() {
             return "song".equalsIgnoreCase(contentType);
@@ -193,7 +195,8 @@ public class MoviePlay implements PageLifecycle {
     private List<String> hints = List.of();
     private int hintIndex;
     private String mode = MODE_SEARCH;
-    private String answerTitle = "";
+    private String revealedAnswerTitle = "";
+    private AnswerValidator answerValidator;
     private boolean song;
     private HBox songStage;
     private ImageView albumView;
@@ -203,9 +206,8 @@ public class MoviePlay implements PageLifecycle {
     private double[] wavePeaks;
     private long waveToken;
     private final java.util.Map<String, double[]> waveCache = new java.util.HashMap<>();
-    private java.util.function.Supplier<List<String>> choiceSource;
-    /** Multiple-choice options for this round, in the order they are shown. */
-    private final List<String> roundOptions = new ArrayList<>();
+    /** Multiple-choice options for this round, in the server-provided order. */
+    private final List<QuestionOption> roundOptions = new ArrayList<>();
     private int sceneIndex;
     private int timelineLevel;           // 0 = 3s, 1 = 5s, 2 = full clip
     private int pointsAvailable = BASE_POINTS;
@@ -214,14 +216,12 @@ public class MoviePlay implements PageLifecycle {
     private int currentStreak;
     private boolean roundLocked = true;  // true = nothing can be pressed (no round / time up / answering)
     private boolean answered;
-    private boolean answerOverlayPausedRound;
     private GameRoundResult lastResult;
     private long roundStartNanos;
     private List<String> suggestions = List.of();
     private boolean fillingFromSuggestion;
-    private final PauseTransition tmdbSearchDebounce = new PauseTransition(Duration.millis(100));
-    private int tmdbSearchToken;
-    private String tmdbSearchQuery = "";
+    private Integer selectedPosition;
+    private String selectedGuess;
 
     private boolean hasMedia, ended, atLimit, loop, pendingPause;
     private volatile boolean disposed;
@@ -306,7 +306,6 @@ public class MoviePlay implements PageLifecycle {
         searchField.textProperty().addListener((o, old, typed) -> {
             if (!fillingFromSuggestion) updateSuggestions(typed);
         });
-        tmdbSearchDebounce.setOnFinished(event -> runTmdbSuggestions(tmdbSearchQuery));
         searchField.setOnKeyPressed(event -> {
             switch (event.getCode()) {
                 case DOWN -> {
@@ -785,11 +784,6 @@ public class MoviePlay implements PageLifecycle {
     // ------------------------------------------------------------------
     public void setListener(RoundListener l) { this.listener = (l == null) ? new RoundListener() {} : l; }
 
-    /** Supplies extra multiple-choice titles; used only to fill empty slots. */
-    public void setChoiceSource(java.util.function.Supplier<List<String>> source) {
-        choiceSource = source;
-    }
-
     public int getPointsAvailable() { return pointsAvailable; }
     public int getSceneNumber()     { return sceneIndex + 1; }
 
@@ -800,7 +794,10 @@ public class MoviePlay implements PageLifecycle {
         hints = List.copyOf(cfg.hints());
         hintIndex = 0;
         mode = MODE_CHOICE.equals(cfg.mode()) ? MODE_CHOICE : MODE_SEARCH;
-        answerTitle = cfg.answerTitle() == null ? "" : cfg.answerTitle();
+        revealedAnswerTitle = "";
+        answerValidator = cfg.validator();
+        selectedPosition = null;
+        selectedGuess = null;
         suggestions = cfg.suggestions() == null ? List.of() : List.copyOf(cfg.suggestions());
         song = cfg.isSong();
         applyContentTypeUi();
@@ -811,7 +808,6 @@ public class MoviePlay implements PageLifecycle {
         pointsAvailable = BASE_POINTS;
         roundLocked = scenes.isEmpty();
         answered = false;
-        answerOverlayPausedRound = false;
         lastResult = null;
         roundStartNanos = System.nanoTime();
 
@@ -826,7 +822,7 @@ public class MoviePlay implements PageLifecycle {
         lblPerfect.setVisible(false);
         hideAnswerOverlay();
         hideSuggestions();
-        buildChoices(cfg.choices());
+        buildChoices(cfg.options());
         updateHintButton();
         nextRoundButton.setText(cfg.roundNumber() >= cfg.totalRounds() ? "See results" : "Next round");
 
@@ -860,8 +856,18 @@ public class MoviePlay implements PageLifecycle {
         List<SceneEntry> entries = new ArrayList<>();
         for (Path path : sceneClips) entries.add(new SceneEntry(0, path));
         startRound(new RoundConfig(0, round, totalRounds, MODE_SEARCH, entries,
-                List.of(), List.of(), List.of(), "", 0, DEFAULT_ROUND_SECONDS, 0,
-                "movie", null));
+                List.of(), List.of(), List.of(), 0, 0L, DEFAULT_ROUND_SECONDS, 0,
+                "movie", null, new AnswerValidator() {
+                    @Override
+                    public Result verify(Integer selectedPosition, String typedGuess) {
+                        return new Result(false, "");
+                    }
+
+                    @Override
+                    public String correctAnswerTitle() {
+                        return "";
+                    }
+                }));
     }
 
     /** Freezes the video + timer (e.g. while the answer picker is open). */
@@ -905,7 +911,6 @@ public class MoviePlay implements PageLifecycle {
         if (disposed) return;
         disposed = true;
         waveToken++;
-        tmdbSearchToken++;
         if (escapeFilter != null && rootPane != null) {
             rootPane.removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, escapeFilter);
             escapeFilter = null;
@@ -921,7 +926,6 @@ public class MoviePlay implements PageLifecycle {
         if (vinylSpin != null) vinylSpin.stop();
         if (videoShine != null) videoShine.dispose();
         if (toastAnim != null) toastAnim.stop();
-        tmdbSearchDebounce.stop();
         for (Animation animation : transientAnimations) {
             animation.stop();
         }
@@ -957,7 +961,7 @@ public class MoviePlay implements PageLifecycle {
         hints = List.of();
         scenes = List.of();
         config = null;
-        choiceSource = null;
+        answerValidator = null;
         listener = new RoundListener() {};
         // Release the pixel buffer and callback image to free RAM.
         frameQueued.set(false);
@@ -1355,8 +1359,11 @@ public class MoviePlay implements PageLifecycle {
     private void clickChooseAnswer() {
         if (roundLocked || answered) return;
         listener.onChooseAnswer(pointsAvailable, sceneIndex + 1, secondsLeft);
-        pauseRound();
-        answerOverlayPausedRound = true;
+        // Keep the clock and clip running while the answer picker is open;
+        // only lock the background controls so the round can't be skipped
+        // or seeked behind the overlay.
+        roundLocked = true;
+        refreshButtons();
         openAnswerOverlay();
     }
 
@@ -1365,10 +1372,8 @@ public class MoviePlay implements PageLifecycle {
     private void clickCloseAnswer() {
         if (answered) return;
         hideAnswerOverlay();
-        if (answerOverlayPausedRound) {
-            answerOverlayPausedRound = false;
-            resumeRound();
-        }
+        roundLocked = scenes.isEmpty();
+        refreshButtons();
         Platform.runLater(this::focusGameSurface);
     }
 
@@ -1413,8 +1418,12 @@ public class MoviePlay implements PageLifecycle {
 
     @FXML
     private void clickLeave() {
+        // dispose() clears the listener reference, so notify the host with the
+        // active listener captured beforehand; otherwise Leave would only stop
+        // the media/timers and leave the player stuck on a dead round screen.
+        RoundListener active = listener;
         dispose();
-        listener.onLeave();
+        active.onLeave();
     }
 
     @FXML
@@ -1432,11 +1441,6 @@ public class MoviePlay implements PageLifecycle {
     // ------------------------------------------------------------------
     private void openAnswerOverlay() {
         boolean mc = MODE_CHOICE.equals(mode);
-        if (mc && choiceSource != null) {
-            // Only fill empty slots with same-genre titles that arrived since the
-            // round began; the existing buttons stay exactly where they are.
-            topUpChoices(choiceSource.get());
-        }
         choiceGrid.setVisible(mc);
         choiceGrid.setManaged(mc);
         searchBox.setVisible(!mc);
@@ -1502,10 +1506,9 @@ public class MoviePlay implements PageLifecycle {
         } else {
             clearSuggestionView();
         }
-        scheduleTmdbSuggestions(typed);
     }
 
-    /** Instant matches from the round's catalogue, shown until TMDB answers. */
+    /** Instant matches from the round's stored catalogue only. */
     private List<String> localMatches(String typed) {
         if (suggestions.isEmpty()) return List.of();
         String query = searchKey(typed);
@@ -1520,19 +1523,6 @@ public class MoviePlay implements PageLifecycle {
         matches.addAll(contains);
         if (matches.size() > 6) matches = new ArrayList<>(matches.subList(0, 6));
         return matches;
-    }
-
-    /** Live TMDB (movies) or Genius (songs) search: suggestions show only the title. */
-    private void scheduleTmdbSuggestions(String typed) {
-        boolean ready = song
-                ? MainApp.genius.GeniusConfig.configured()
-                : MainApp.tmdb.TmdbClient.configured();
-        if (!ready) {
-            return;
-        }
-        tmdbSearchQuery = typed.trim();
-        tmdbSearchToken++;
-        tmdbSearchDebounce.playFromStart();
     }
 
     /** A chosen search result becomes the guess and is judged right away. */
@@ -1553,51 +1543,6 @@ public class MoviePlay implements PageLifecycle {
         return separator > 0 ? suggestion.substring(0, separator) : suggestion;
     }
 
-    private void runTmdbSuggestions(String query) {
-        if (query == null || query.isBlank() || !answerOverlay.isVisible()) return;
-        int token = tmdbSearchToken;
-        if (lblAnswerSub != null) {
-            lblAnswerSub.setText(song ? "Searching Genius\u2026" : "Searching TMDB\u2026");
-        }
-        Task<List<String>> task = new Task<>() {
-            @Override protected List<String> call() throws Exception {
-                if (song) {
-                    return MainApp.genius.GeniusClient.search(query).stream()
-                            .filter(track -> track.title() != null && !track.title().isBlank())
-                            .map(track -> track.artist() == null || track.artist().isBlank()
-                                    ? track.title()
-                                    : track.title() + " \u00b7 " + track.artist())
-                            .distinct()
-                            .limit(6)
-                            .toList();
-                }
-                return MainApp.tmdb.TmdbClient.search(query).stream()
-                        .map(MainApp.tmdb.TmdbMovie::title)
-                        .filter(title -> title != null && !title.isBlank())
-                        .distinct()
-                        .limit(6)
-                        .toList();
-            }
-        };
-        task.setOnSucceeded(event -> {
-            if (disposed || token != tmdbSearchToken || !answerOverlay.isVisible()) return;
-            if (lblAnswerSub != null) {
-                lblAnswerSub.setText("Type the title and press Enter");
-            }
-            List<String> titles = task.getValue();
-            if (titles.isEmpty()) return;
-            showSuggestionItems(titles);
-        });
-        task.setOnFailed(event -> {
-            if (!disposed && token == tmdbSearchToken && lblAnswerSub != null) {
-                lblAnswerSub.setText("Type the title and press Enter");
-            }
-        });
-        Thread thread = new Thread(task, "tmdb-title-suggest");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
     private void showSuggestionItems(List<String> matches) {
         suggestionList.setItems(FXCollections.observableArrayList(matches));
         suggestionList.setVisible(true);
@@ -1608,8 +1553,6 @@ public class MoviePlay implements PageLifecycle {
 
     private void hideSuggestions() {
         if (suggestionList == null) return;
-        tmdbSearchDebounce.stop();
-        tmdbSearchToken++;
         clearSuggestionView();
     }
 
@@ -1625,56 +1568,30 @@ public class MoviePlay implements PageLifecycle {
     }
 
     /**
-     * Builds the round's answer buttons once. The grid keeps this order for the
-     * whole round, so closing and reopening the picker never moves the answers.
+     * Builds the round's answer buttons once, in the server-provided order.
+     * Options are never shuffled or reordered in the UI.
      */
-    private void buildChoices(List<String> choices) {
+    private void buildChoices(List<QuestionOption> options) {
         roundOptions.clear();
-        if (choices != null) {
-            for (String choice : choices) {
-                if (choice != null && !choice.isBlank()
-                        && !normalize(choice).equals(normalize(answerTitle))
-                        && !containsOption(choice)) {
-                    roundOptions.add(choice);
+        if (options != null) {
+            java.util.Set<Integer> seenPositions = new java.util.HashSet<>();
+            java.util.Set<String> seenTitles = new java.util.HashSet<>();
+            for (QuestionOption option : options) {
+                if (option == null || option.position() <= 0
+                        || option.title() == null || option.title().isBlank()) {
+                    continue;
+                }
+                String key = normalize(option.title());
+                if (!seenPositions.add(option.position()) || !seenTitles.add(key)) {
+                    continue;
+                }
+                roundOptions.add(option);
+                if (roundOptions.size() >= MAX_CHOICES) {
+                    break;
                 }
             }
         }
-        while (roundOptions.size() > MAX_CHOICES) {
-            roundOptions.remove(roundOptions.size() - 1);
-        }
-        if (!answerTitle.isBlank() && !containsOption(answerTitle)) {
-            roundOptions.add(answerTitle);
-        }
-        Collections.shuffle(roundOptions);
         renderChoices();
-    }
-
-    /**
-     * Fills slots that are still empty with newly arrived titles. Existing
-     * options keep their position; nothing is ever re-shuffled mid-round.
-     */
-    private void topUpChoices(List<String> extra) {
-        if (extra == null || roundOptions.size() >= MAX_CHOICES) return;
-        boolean added = false;
-        for (String title : extra) {
-            if (roundOptions.size() >= MAX_CHOICES) break;
-            if (title == null || title.isBlank()
-                    || normalize(title).equals(normalize(answerTitle))
-                    || containsOption(title)) {
-                continue;
-            }
-            roundOptions.add(title);
-            added = true;
-        }
-        if (added) renderChoices();
-    }
-
-    private boolean containsOption(String title) {
-        String key = normalize(title);
-        for (String option : roundOptions) {
-            if (normalize(option).equals(key)) return true;
-        }
-        return false;
     }
 
     private static final double CHOICE_GRID_WIDTH = 624;
@@ -1692,13 +1609,17 @@ public class MoviePlay implements PageLifecycle {
         choiceGrid.setPrefWidth(CHOICE_GRID_WIDTH);
         choiceGrid.setMaxWidth(CHOICE_GRID_WIDTH);
         int index = 0;
-        for (String option : roundOptions) {
-            Button button = new Button(option);
+        for (QuestionOption option : roundOptions) {
+            String label = option.title();
+            if (option.subtitle() != null && !option.subtitle().isBlank()) {
+                label = label + "\n" + option.subtitle();
+            }
+            Button button = new Button(label);
             button.setMaxWidth(Double.MAX_VALUE);
             button.setWrapText(true);
             button.setTextAlignment(TextAlignment.LEFT);
             button.getStyleClass().add("answer-choice");
-            button.setOnAction(e -> submitAnswer(option));
+            button.setOnAction(e -> submitOption(option));
             GridPane.setHgrow(button, Priority.ALWAYS);
             choiceGrid.add(button, index % 2, index / 2);
             index++;
@@ -1726,10 +1647,28 @@ public class MoviePlay implements PageLifecycle {
         choiceGrid.requestLayout();
     }
 
+    private void submitOption(QuestionOption option) {
+        if (answered || !answerOverlay.isVisible() || option == null) return;
+        if (answerValidator == null) {
+            finishRound(false, false, false, option.title());
+            return;
+        }
+        AnswerValidator.Result result = answerValidator.verify(option.position(), null);
+        selectedPosition = option.position();
+        selectedGuess = option.title();
+        finishRound(result.correct(), false, false, option.title());
+    }
+
     private void submitAnswer(String guess) {
         if (answered || !answerOverlay.isVisible()) return;
-        boolean correct = !answerTitle.isBlank() && normalize(guess).equals(normalize(answerTitle));
-        finishRound(correct, false, false, guess);
+        if (answerValidator == null) {
+            finishRound(false, false, false, guess);
+            return;
+        }
+        AnswerValidator.Result result = answerValidator.verify(null, guess);
+        selectedPosition = null;
+        selectedGuess = guess;
+        finishRound(result.correct(), false, false, guess);
     }
 
     private void finishRound(boolean correct, boolean skipped, boolean timedOut, String guessText) {
@@ -1737,6 +1676,10 @@ public class MoviePlay implements PageLifecycle {
         answered = true;
         roundTimer.stop();
         roundLocked = true;
+        if (answerValidator != null) {
+            String title = answerValidator.correctAnswerTitle();
+            revealedAnswerTitle = title == null ? "" : title;
+        }
         if (hasMedia && mediaPlayer.status().isPlaying()) mediaPlayer.controls().setPause(true);
         frameLoop.stop();
 
@@ -1751,7 +1694,7 @@ public class MoviePlay implements PageLifecycle {
                 config == null ? 0 : config.roundId(),
                 config == null ? 1 : config.roundNumber(),
                 config == null ? 0 : config.contentId(),
-                answerTitle,
+                revealedAnswerTitle,
                 sceneId,
                 sceneIndex + 1,
                 sceneIndex + 1,
@@ -1763,7 +1706,9 @@ public class MoviePlay implements PageLifecycle {
                 timeMs,
                 guessText,
                 mode,
-                perfect);
+                perfect,
+                config == null ? 0L : config.cacheId(),
+                selectedPosition);
 
         if (!correct && pointsAvailable > 0) animatePoints(pointsAvailable, 0);
         pointsAvailable = points;
@@ -1785,22 +1730,25 @@ public class MoviePlay implements PageLifecycle {
             lblAnswerFeedback.setText(text);
             lblAnswerFeedback.getStyleClass().add("feedback-good");
         } else if (timedOut) {
-            lblAnswerFeedback.setText("Time's up!  The " + answerWord + " was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Time's up!  The " + answerWord + " was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else if (skipped) {
-            lblAnswerFeedback.setText("Skipped.  The " + answerWord + " was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Skipped.  The " + answerWord + " was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else {
-            lblAnswerFeedback.setText("Not quite.  The " + answerWord + " was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Not quite.  The " + answerWord + " was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         }
 
         for (Node node : choiceGrid.getChildren()) {
             if (!(node instanceof Button button)) continue;
             button.setDisable(true);
-            if (normalize(button.getText()).equals(normalize(answerTitle))) {
+            String buttonTitle = choiceButtonTitle(button);
+            if (!revealedAnswerTitle.isBlank()
+                    && normalize(buttonTitle).equals(normalize(revealedAnswerTitle))) {
                 button.getStyleClass().add("choice-correct");
-            } else if (guessText != null && button.getText().equalsIgnoreCase(guessText)) {
+            } else if (selectedGuess != null && buttonTitle.equalsIgnoreCase(selectedGuess)
+                    && guessText != null) {
                 button.getStyleClass().add("choice-wrong");
             }
         }
@@ -1827,6 +1775,12 @@ public class MoviePlay implements PageLifecycle {
             hintButton.setText("Hint (-" + String.format(Locale.US, "%,d", HINT_COST) + ")");
         }
         hintButton.setDisable(exhausted || roundLocked || answered);
+    }
+
+    private static String choiceButtonTitle(Button button) {
+        String text = button == null || button.getText() == null ? "" : button.getText();
+        int newline = text.indexOf('\n');
+        return newline >= 0 ? text.substring(0, newline) : text;
     }
 
     private static String normalize(String value) {

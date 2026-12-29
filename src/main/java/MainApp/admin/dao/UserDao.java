@@ -306,23 +306,6 @@ public final class UserDao {
         }
     }
 
-    public static boolean setRole(int userId, String roleName, int adminId, String username)
-            throws SQLException {
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(
-                     "UPDATE user_tbl SET role_id = (SELECT role_id FROM role WHERE role_name = ?), "
-                             + "updated_at = NOW() WHERE user_id = ?")) {
-            ps.setString(1, roleName);
-            ps.setInt(2, userId);
-            int changed = ps.executeUpdate();
-            if (changed > 0) {
-                LogDao.insert(adminId, "role_change", "user",
-                        "User #" + userId + " (" + username + ") role set to " + roleName);
-            }
-            return changed > 0;
-        }
-    }
-
     public static boolean unlock(int userId, int adminId, String username) throws SQLException {
         try (Connection c = DBUtil.getConnection();
              PreparedStatement ps = c.prepareStatement(
@@ -334,26 +317,6 @@ public final class UserDao {
                 LogDao.insert(adminId, "account_unlocked", "user",
                         "Unlocked user #" + userId + " (" + username + ")");
                 LogDao.insertActivity(userId, "account_unlocked", "Unlocked by admin #" + adminId);
-            }
-            return changed > 0;
-        }
-    }
-
-    public static boolean resetPassword(int userId, String newPlain, int adminId, String username)
-            throws SQLException {
-        String hash = BCrypt.hashpw(newPlain, BCrypt.gensalt(10));
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(
-                     "UPDATE user_tbl SET password_hash = ?, password_changed_at = NOW(), "
-                             + "failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() "
-                             + "WHERE user_id = ?")) {
-            ps.setString(1, hash);
-            ps.setInt(2, userId);
-            int changed = ps.executeUpdate();
-            if (changed > 0) {
-                LogDao.insert(adminId, "password_reset", "user",
-                        "Password reset for user #" + userId + " (" + username + ")");
-                LogDao.insertActivity(userId, "password_changed", "Reset by admin #" + adminId);
             }
             return changed > 0;
         }

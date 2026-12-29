@@ -24,6 +24,8 @@ public class GuessItApp extends Application {
     @Override
     public void start(Stage stage) {
         AppFonts.load();
+        MainApp.service.EnrichmentScheduler.ensureSchema();
+        MainApp.service.EnrichmentScheduler.start();
         Navigator.bind(stage);
         stage.setTitle("GuessIt");
         Branding.applyStageIcon(stage);
@@ -79,6 +81,7 @@ public class GuessItApp extends Application {
     }
 
     private static void shutdownResources() {
+        MainApp.service.EnrichmentScheduler.shutdown();
         CelebrityPlayMusic.shutdown();
         TrailerBackground.shutdown();
         MediaMetadataUtil.shutdown();

@@ -167,7 +167,7 @@
                                                         <Label styleClass="menu-daily-title"
                                                                text="Daily Challenge" />
                                                         <Label styleClass="menu-daily-subtitle"
-                                                               text="Movie + Song daily mix" />
+                                                               text="Movie + Song + Celebrity" />
                                                         <Label fx:id="lblDailyChallengeNote"
                                                                styleClass="menu-daily-note"
                                                                text="Resets at 6:00 AM" />

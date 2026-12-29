@@ -1,15 +1,11 @@
 package MainApp.genius;
 
+import MainApp.api.ApiClient;
 import MainApp.tmdb.MiniJson;
 
 import java.io.IOException;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,13 +18,6 @@ import java.util.Map;
 public final class GeniusClient {
 
     private static final String API = "https://api.genius.com";
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(18);
-
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(CONNECT_TIMEOUT)
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
 
     private GeniusClient() {
     }
@@ -133,6 +122,14 @@ public final class GeniusClient {
             }
         }
 
+        List<String> featuredArtists = new ArrayList<>();
+        for (Object rawFeatured : asList(row.get("featured_artists"))) {
+            String name = text(asMap(rawFeatured).get("name"));
+            if (!name.isBlank() && !featuredArtists.contains(name)) {
+                featuredArtists.add(name);
+            }
+        }
+
         return new GeniusSong(
                 longValue(row.get("id")),
                 title,
@@ -141,7 +138,8 @@ public final class GeniusClient {
                 releaseDate,
                 artUrl,
                 text(row.get("url")),
-                description);
+                description,
+                featuredArtists);
     }
 
     /** Extracts readable text from Genius' description DOM tree. */
@@ -181,30 +179,9 @@ public final class GeniusClient {
             throw new IOException("Song search is not set up (missing API key). "
                     + "Add the song search key to .env or set it in the environment.");
         }
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Authorization", "Bearer " + GeniusConfig.apiKey())
-                .header("Accept", "application/json")
-                .header("User-Agent", "GuessIt/1.0")
-                .timeout(REQUEST_TIMEOUT)
-                .GET()
-                .build();
-        try {
-            HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() == 401 || response.statusCode() == 403) {
-                throw new IOException("Song search rejected the API key. Check the access token.");
-            }
-            if (response.statusCode() == 429) {
-                throw new IOException("Song search rate limit reached. Try again in a moment.");
-            }
-            if (response.statusCode() != 200) {
-                throw new IOException("Song search request failed (HTTP " + response.statusCode() + ").");
-            }
-            return response.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Song search was interrupted.", e);
-        }
+        return ApiClient.get("genius", url, Map.of(
+                "Authorization", "Bearer " + GeniusConfig.apiKey(),
+                "User-Agent", "GuessIt/1.0"));
     }
 
     private static String encode(String value) {

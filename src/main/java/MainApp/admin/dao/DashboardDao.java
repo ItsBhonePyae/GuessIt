@@ -1,9 +1,7 @@
 package MainApp.admin.dao;
 
 import MainApp.util.DBUtil;
-import MainApp.admin.model.ActivityLogRow;
 import MainApp.admin.model.DashboardStats;
-import MainApp.admin.model.UserRow;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -57,43 +55,6 @@ public final class DashboardDao {
             }
         }
         return new DashboardStats(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    }
-
-    public static List<ActivityLogRow> recentActivity(int limit) throws SQLException {
-        return LogDao.activity("", "All events", limit);
-    }
-
-    public static List<UserRow> newestUsers(int limit) throws SQLException {
-        String sql = """
-                SELECT u.user_id, u.username, u.email, r.role_name, u.user_status,
-                       u.last_login_at, u.created_at, u.updated_at, a.avatar_file
-                  FROM user_tbl u JOIN role r ON r.role_id = u.role_id
-                  LEFT JOIN avatar a ON a.avatar_id = u.avatar_id
-                 WHERE u.cleared_at IS NULL
-                 ORDER BY u.created_at DESC, u.user_id DESC
-                 LIMIT ?
-                """;
-        try (Connection c = DBUtil.getConnection()) {
-            UserDao.ensureClearedAt(c);
-            try (PreparedStatement ps = c.prepareStatement(sql)) {
-                ps.setInt(1, limit);
-                List<UserRow> rows = new ArrayList<>();
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        rows.add(new UserRow(
-                                rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                                rs.getString(5), LogDao.text(rs.getTimestamp(6)),
-                                LogDao.text(rs.getTimestamp(7)), LogDao.text(rs.getTimestamp(8)),
-                                rs.getString(9)));
-                    }
-                }
-                return rows;
-            }
-        }
-    }
-
-    public static List<ActivityLogRow> recentFailedLogins(int limit) throws SQLException {
-        return LogDao.activity("", "login_failed", limit);
     }
 
     /** Unique active player accounts that signed in on each of the last {@code days}. */

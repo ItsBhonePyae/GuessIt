@@ -270,8 +270,26 @@ public class PlayerProfileController {
             milestoneRow.getChildren().add(column);
         }
 
+        refreshClaimButton(level);
         rewardScrollPending = true;
         Platform.runLater(this::centerRewardsOnCurrentLevel);
+    }
+
+    /** Enables the claim button only while unlocked rewards remain unclaimed. */
+    private void refreshClaimButton(int level) {
+        if (claimRewardsButton == null) {
+            return;
+        }
+        User user = Session.user();
+        int userId = user == null ? 0 : user.id();
+        List<AvatarBorders.Border> unlocked = AvatarBorders.LEVEL_REWARDS.stream()
+                .filter(border -> level >= border.unlockLevel())
+                .toList();
+        boolean hasUnclaimed = unlocked.stream()
+                .anyMatch(border -> userId > 0 && !AvatarBorders.isClaimed(userId, border));
+        boolean allClaimed = !unlocked.isEmpty() && !hasUnclaimed;
+        claimRewardsButton.setDisable(allClaimed);
+        claimRewardsButton.setText(allClaimed ? "All rewards claimed" : "Claim my rewards");
     }
 
     private Region milestoneLine(boolean reached, boolean visible) {
@@ -309,6 +327,9 @@ public class PlayerProfileController {
     }
 
     private VBox rewardCard(AvatarBorders.Border border, boolean reached) {
+        User user = Session.user();
+        boolean claimed = reached && user != null
+                && AvatarBorders.isClaimed(user.id(), border);
         Image preview = AvatarBorders.image(border, 58);
         StackPane previewBox = new StackPane();
         previewBox.getStyleClass().add("profile-reward-preview");
@@ -323,7 +344,7 @@ public class PlayerProfileController {
         Label title = new Label(border.name());
         title.getStyleClass().add("profile-reward-title");
         Label detail = new Label(reached
-                ? "Avatar border - Unlocked"
+                ? (claimed ? "Avatar border - Claimed" : "Avatar border - Unlocked")
                 : "Avatar border - Level " + border.unlockLevel());
         detail.getStyleClass().add("profile-reward-exp");
 
@@ -336,16 +357,27 @@ public class PlayerProfileController {
             card.getStyleClass().add("profile-reward-card-unlocked");
         }
         card.setOnMouseClicked(event -> {
-            if (reached) {
-                RewardClaimAnimation.play(profileRoot,
-                        AvatarBorders.image(border, 200),
-                        border.name(),
-                        "Avatar border unlocked at Level " + border.unlockLevel()
-                                + " - equip it in Edit Profile.");
-            } else {
+            if (!reached) {
                 Toast.info(card, border.name() + " border unlocks at Level "
                         + border.unlockLevel() + ".");
+                return;
             }
+            User current = Session.user();
+            if (current == null) {
+                Toast.info(card, "Sign in to claim your rewards.");
+                return;
+            }
+            if (AvatarBorders.isClaimed(current.id(), border)) {
+                Toast.info(card, "Already claimed - equip it in Edit Profile.");
+                return;
+            }
+            AvatarBorders.markClaimed(current.id(), border);
+            renderRewards(renderedLevel);
+            RewardClaimAnimation.play(profileRoot,
+                    AvatarBorders.image(border, 200),
+                    border.name(),
+                    "Avatar border unlocked at Level " + border.unlockLevel()
+                            + " - equip it in Edit Profile.");
         });
         return card;
     }
@@ -483,7 +515,11 @@ public class PlayerProfileController {
     @FXML
     void claimRewards() {
         User user = Session.user();
-        int level = user == null ? 1 : Levels.levelFor(user.totalExp());
+        if (user == null) {
+            Toast.info(claimRewardsButton, "Sign in to claim your rewards.");
+            return;
+        }
+        int level = Levels.levelFor(user.totalExp());
         List<AvatarBorders.Border> unlocked = AvatarBorders.LEVEL_REWARDS.stream()
                 .filter(border -> level >= border.unlockLevel())
                 .toList();
@@ -492,24 +528,36 @@ public class PlayerProfileController {
                     "No rewards to claim yet. Reach Level 50 for your first avatar border.");
             return;
         }
-        List<String> unlockedNames = unlocked.stream()
+        List<AvatarBorders.Border> toClaim = unlocked.stream()
+                .filter(border -> !AvatarBorders.isClaimed(user.id(), border))
+                .toList();
+        if (toClaim.isEmpty()) {
+            Toast.info(claimRewardsButton, "All unlocked rewards have already been claimed.");
+            refreshClaimButton(level);
+            return;
+        }
+        for (AvatarBorders.Border border : toClaim) {
+            AvatarBorders.markClaimed(user.id(), border);
+        }
+        List<String> unlockedNames = toClaim.stream()
                 .map(AvatarBorders.Border::name)
                 .toList();
-        List<Image> rewardImages = unlocked.stream()
+        List<Image> rewardImages = toClaim.stream()
                 .map(border -> AvatarBorders.image(border, 200))
                 .filter(Objects::nonNull)
                 .toList();
         String names = formatRewardNames(unlockedNames);
         String title;
         String message;
-        if (unlocked.size() == 1) {
+        if (toClaim.size() == 1) {
             title = names;
             message = "Avatar border unlocked at Level "
-                    + unlocked.get(0).unlockLevel() + " - equip it in Edit Profile.";
+                    + toClaim.get(0).unlockLevel() + " - equip it in Edit Profile.";
         } else {
-            title = unlocked.size() + " Rewards Claimed!";
+            title = toClaim.size() + " Rewards Claimed!";
             message = names + " avatar borders are now yours. Equip them in Edit Profile.";
         }
+        renderRewards(level);
         RewardClaimAnimation.play(profileRoot, rewardImages, title, message);
     }
 

@@ -310,3 +310,12 @@
 }
 .profile-claim-button:hover { -fx-background-color: -pt-primary-hover; }
 .profile-claim-button .ikonli-font-icon { -fx-icon-color: -pt-on-primary; }
+.profile-claim-button:disabled {
+    -fx-opacity: 1;
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-text-fill: rgba(226, 232, 240, 0.58);
+    -fx-cursor: default;
+}
+.profile-claim-button:disabled .ikonli-font-icon {
+    -fx-icon-color: rgba(226, 232, 240, 0.58);
+}

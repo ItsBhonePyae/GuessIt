@@ -410,6 +410,10 @@ public class CelebrityLobbyController implements PageLifecycle {
         }
         stopIntroAnimations();
         stopQuickAnimations();
+        if (historyAnim != null) {
+            historyAnim.stop();
+            historyAnim = null;
+        }
 
         ParallelTransition all = new ParallelTransition();
         for (Node box : new Node[]{quickSingleplayer, quickHistory}) {
@@ -434,6 +438,23 @@ public class CelebrityLobbyController implements PageLifecycle {
             ringOut.setToX(-ringSlideDistance());
             ringOut.setInterpolator(Interpolator.EASE_IN);
             all.getChildren().add(ringOut);
+        }
+        if (historyScroll != null
+                && (historyOpen || (historyPage != null && historyPage.isVisible()))) {
+            Timeline historyOut = new Timeline(new KeyFrame(Duration.millis(320),
+                    new KeyValue(historyScroll.translateXProperty(), historySlideDistance(),
+                            Interpolator.EASE_IN)));
+            all.getChildren().add(historyOut);
+            if (historyPage != null) {
+                FadeTransition pageFade = new FadeTransition(Duration.millis(320), historyPage);
+                pageFade.setToValue(0);
+                all.getChildren().add(pageFade);
+            }
+            if (historyDetail != null && historyDetail.isVisible()) {
+                FadeTransition detailFade = new FadeTransition(Duration.millis(240), historyDetail);
+                detailFade.setToValue(0);
+                all.getChildren().add(detailFade);
+            }
         }
         pageOutAnim = all;
         all.setOnFinished(event -> {

@@ -1,15 +1,27 @@
 package MainApp.genius;
 
-/** One song returned by Genius search. */
+import java.util.List;
+
+/** One song returned by Genius search or details. */
 public record GeniusSong(long id, String title, String artist, String album,
                          String releaseDate, String artUrl, String url,
-                         String description) {
+                         String description, List<String> featuredArtists) {
+
+    public GeniusSong {
+        featuredArtists = featuredArtists == null ? List.of() : List.copyOf(featuredArtists);
+    }
+
+    public GeniusSong(long id, String title, String artist, String album,
+                      String releaseDate, String artUrl, String url,
+                      String description) {
+        this(id, title, artist, album, releaseDate, artUrl, url, description, List.of());
+    }
 
     public boolean hasArt() {
         return artUrl != null && !artUrl.isBlank();
     }
 
-    /** "Artist • Album • Release date" style line for result lists. */
+    /** "Artist  Album  Release date" style line for result lists. */
     public String metaLine() {
         StringBuilder out = new StringBuilder();
         append(out, artist);

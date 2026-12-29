@@ -36,7 +36,7 @@ final class MatchResumeDialog {
                 ? "Search" : "Multiple choice";
 
         Label title = new Label("Unfinished match");
-        title.getStyleClass().add("profile-title");
+        title.getStyleClass().add("resume-title");
 
         HBox chips = new HBox(8,
                 chip(song ? "Song" : "Movie"),
@@ -46,7 +46,7 @@ final class MatchResumeDialog {
         Label copy = new Label(
                 "You left a match in progress. Pick it up where you stopped, "
                         + "or discard it and start fresh.");
-        copy.getStyleClass().add("profile-subtitle");
+        copy.getStyleClass().add("resume-copy");
         copy.setWrapText(true);
         copy.setMaxWidth(430);
 
@@ -60,6 +60,7 @@ final class MatchResumeDialog {
         ButtonType discard = new ButtonType("Discard", ButtonBar.ButtonData.NO);
         ButtonType later = new ButtonType("Later", ButtonBar.ButtonData.CANCEL_CLOSE);
         DialogPane pane = dialog.getDialogPane();
+        pane.getStyleClass().add("resume-dialog-pane");
         pane.getButtonTypes().setAll(later, discard, resume);
         pane.setContent(content);
         ModalPositioning.configureDialog(dialog, Navigator.stage());

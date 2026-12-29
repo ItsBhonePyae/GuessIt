@@ -6,6 +6,7 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -21,65 +22,83 @@
    </fx:define>
 
    <children>
-      <VBox maxHeight="-Infinity" maxWidth="560.0" spacing="22.0" styleClass="setup-card">
-         <padding>
-            <Insets bottom="30.0" left="30.0" right="30.0" top="30.0" />
-         </padding>
+      <StackPane maxHeight="-Infinity" maxWidth="-Infinity">
          <children>
-            <VBox spacing="6.0">
+            <VBox maxHeight="-Infinity" maxWidth="560.0" spacing="22.0" styleClass="setup-card">
+               <padding>
+                  <Insets bottom="30.0" left="30.0" right="30.0" top="30.0" />
+               </padding>
                <children>
-                  <Label styleClass="setup-title" text="Start a match" />
-                  <Label fx:id="subtitleLabel" styleClass="setup-sub" text="One movie per round, 60 seconds each. Choose your rounds, category and answer mode." wrapText="true" />
-               </children>
-            </VBox>
-
-            <VBox spacing="8.0">
-               <children>
-                  <Label styleClass="setup-section" text="ANSWER MODE" />
-                  <HBox spacing="10.0">
+                  <VBox spacing="6.0">
                      <children>
-                        <ToggleButton fx:id="choiceToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="Multiple choice" toggleGroup="$modeGroup" />
-                        <ToggleButton fx:id="searchToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Search" toggleGroup="$modeGroup" />
+                        <Label styleClass="setup-title" text="Start a match" />
+                        <Label fx:id="subtitleLabel" styleClass="setup-sub" text="One movie per round, 60 seconds each. Choose your rounds, category and answer mode." wrapText="true" />
+                     </children>
+                  </VBox>
+
+                  <VBox spacing="8.0">
+                     <children>
+                        <Label styleClass="setup-section" text="ANSWER MODE" />
+                        <HBox spacing="10.0">
+                           <children>
+                              <ToggleButton fx:id="choiceToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="Multiple choice" toggleGroup="$modeGroup" />
+                              <ToggleButton fx:id="searchToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Search" toggleGroup="$modeGroup" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <VBox spacing="8.0">
+                     <children>
+                        <Label styleClass="setup-section" text="CATEGORY" />
+                        <HBox spacing="10.0">
+                           <children>
+                              <ToggleButton fx:id="allToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="All" toggleGroup="$categoryGroup" />
+                              <ToggleButton fx:id="internationalToggle" mnemonicParsing="false" styleClass="mode-toggle" text="International" toggleGroup="$categoryGroup" />
+                              <ToggleButton fx:id="domesticToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Domestic" toggleGroup="$categoryGroup" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <VBox spacing="8.0">
+                     <children>
+                        <Label styleClass="setup-section" text="ROUNDS" />
+                        <HBox alignment="CENTER" maxWidth="200.0" minWidth="200.0" prefWidth="200.0" spacing="4.0" styleClass="rounds-stepper">
+                           <children>
+                              <Button fx:id="roundsPrevButton" mnemonicParsing="false" onAction="#onRoundsPrev" styleClass="rounds-step-button" />
+                              <TextField fx:id="roundsField" alignment="CENTER" maxWidth="Infinity" prefWidth="56.0" styleClass="rounds-value" HBox.hgrow="ALWAYS" />
+                              <Button fx:id="roundsNextButton" mnemonicParsing="false" onAction="#onRoundsNext" styleClass="rounds-step-button" />
+                           </children>
+                        </HBox>
+                     </children>
+                  </VBox>
+
+                  <Label fx:id="errorLabel" styleClass="report-error" wrapText="true" />
+
+                  <HBox alignment="CENTER_RIGHT" spacing="12.0">
+                     <children>
+                        <Button mnemonicParsing="false" onAction="#onExit" styleClass="rect-button" text="Exit" />
+                        <Button fx:id="startButton" mnemonicParsing="false" onAction="#onStart" styleClass="accent-button" text="Start match" />
                      </children>
                   </HBox>
                </children>
             </VBox>
 
-            <VBox spacing="8.0">
+            <StackPane fx:id="loadingOverlay" managed="false" maxHeight="Infinity" maxWidth="Infinity"
+                       styleClass="match-loading-overlay" visible="false">
                <children>
-                  <Label styleClass="setup-section" text="CATEGORY" />
-                  <HBox spacing="10.0">
+                  <VBox alignment="CENTER" maxHeight="-Infinity" maxWidth="-Infinity" spacing="11.0"
+                        styleClass="landing-loader-card">
                      <children>
-                        <ToggleButton fx:id="allToggle" mnemonicParsing="false" selected="true" styleClass="mode-toggle" text="All" toggleGroup="$categoryGroup" />
-                        <ToggleButton fx:id="internationalToggle" mnemonicParsing="false" styleClass="mode-toggle" text="International" toggleGroup="$categoryGroup" />
-                        <ToggleButton fx:id="domesticToggle" mnemonicParsing="false" styleClass="mode-toggle" text="Domestic" toggleGroup="$categoryGroup" />
+                        <ImageView fx:id="loadingLogo" fitHeight="54.0" fitWidth="54.0"
+                                   preserveRatio="true" smooth="true" styleClass="page-loader-logo" />
+                        <Label styleClass="page-loader-label" text="Preparing your match…" />
                      </children>
-                  </HBox>
+                  </VBox>
                </children>
-            </VBox>
-
-            <VBox spacing="8.0">
-               <children>
-                  <Label styleClass="setup-section" text="ROUNDS" />
-                  <HBox alignment="CENTER" maxWidth="200.0" minWidth="200.0" prefWidth="200.0" spacing="4.0" styleClass="rounds-stepper">
-                     <children>
-                        <Button fx:id="roundsPrevButton" mnemonicParsing="false" onAction="#onRoundsPrev" styleClass="rounds-step-button" />
-                        <TextField fx:id="roundsField" alignment="CENTER" maxWidth="Infinity" prefWidth="56.0" styleClass="rounds-value" HBox.hgrow="ALWAYS" />
-                        <Button fx:id="roundsNextButton" mnemonicParsing="false" onAction="#onRoundsNext" styleClass="rounds-step-button" />
-                     </children>
-                  </HBox>
-               </children>
-            </VBox>
-
-            <Label fx:id="errorLabel" styleClass="report-error" wrapText="true" />
-
-            <HBox alignment="CENTER_RIGHT" spacing="12.0">
-               <children>
-                  <Button mnemonicParsing="false" onAction="#onExit" styleClass="rect-button" text="Exit" />
-                  <Button fx:id="startButton" mnemonicParsing="false" onAction="#onStart" styleClass="accent-button" text="Start match" />
-               </children>
-            </HBox>
+            </StackPane>
          </children>
-      </VBox>
+      </StackPane>
    </children>
 </StackPane>

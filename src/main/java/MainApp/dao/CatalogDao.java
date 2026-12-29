@@ -70,42 +70,4 @@ public final class CatalogDao {
         }
     }
 
-    public static List<String> hints(int contentId) throws SQLException {
-        List<String> values = new ArrayList<>();
-        try (Connection c = Db.open();
-             PreparedStatement ps = c.prepareStatement(
-                     "SELECT hint_text FROM hint WHERE content_id = ? "
-                             + "ORDER BY hint_order, hint_id")) {
-            ps.setInt(1, contentId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String text = rs.getString(1);
-                    if (text != null && !text.isBlank()) {
-                        values.add(text);
-                    }
-                }
-            }
-        }
-        return values;
-    }
-
-    /** Other real titles used as wrong answers in multiple-choice rounds. */
-    public static List<String> distractors(String contentType, int excludeId, int count)
-            throws SQLException {
-        try (Connection c = Db.open();
-             PreparedStatement ps = c.prepareStatement(
-                     "SELECT title FROM content WHERE is_active = 1 AND content_id <> ? "
-                             + "AND content_type = ? ORDER BY RAND() LIMIT ?")) {
-            ps.setInt(1, excludeId);
-            ps.setString(2, contentType);
-            ps.setInt(3, count);
-            List<String> values = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    values.add(rs.getString(1));
-                }
-            }
-            return values;
-        }
-    }
 }

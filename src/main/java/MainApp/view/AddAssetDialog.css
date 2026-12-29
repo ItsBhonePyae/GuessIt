@@ -264,6 +264,33 @@
 .meta-key { -fx-text-fill: -ink-faint; -fx-font-size: 11px; }
 .meta-value { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -ink; }
  
+/* Manual question-distractor editor inside the add-asset dialog */
+.manual-question-block {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-padding: 12;
+}
+.manual-question-toggle {
+    -fx-background-color: -surface-alt;
+    -fx-border-color: -line-strong;
+    -fx-border-width: 1;
+    -fx-border-radius: 20;
+    -fx-background-radius: 20;
+    -fx-text-fill: -ink-soft;
+    -fx-padding: 5 12 5 12;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.manual-question-toggle:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent-text;
+}
+
 /* TMDB lookup inside the add-asset dialog */
 .tmdb-block {
     -fx-background-color: -surface;
@@ -517,6 +544,25 @@
 .tmdb-block, .tmdb-results, .poster-preview {
     -fx-background-color: -inset;
     -fx-border-color: -line;
+}
+.manual-question-block {
+    -fx-background-color: -inset;
+    -fx-border-color: -line;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+}
+.manual-question-toggle {
+    -fx-background-color: -surface;
+    -fx-border-color: -line-strong;
+    -fx-border-radius: 16;
+    -fx-background-radius: 16;
+    -fx-text-fill: -ink-soft;
+    -fx-padding: 4 11 4 11;
+}
+.manual-question-toggle:selected {
+    -fx-background-color: -accent-soft;
+    -fx-border-color: -accent;
+    -fx-text-fill: -accent-text;
 }
 .tmdb-results { -fx-control-inner-background: -inset; }
 .tmdb-results .list-cell:filled:hover { -fx-background-color: -surface-alt; }

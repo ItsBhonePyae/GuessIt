@@ -66,6 +66,8 @@ public final class Navigator {
     private static RotateTransition landingLoaderSpin;
     private static FadeTransition landingLoaderHide;
     private static boolean landingLoadInFlight;
+    private static StackPane flowerLoaderOverlay;
+    private static RotateTransition flowerLoaderSpin;
 
     private Navigator() {
     }
@@ -151,6 +153,75 @@ public final class Navigator {
         } catch (IOException e) {
             throw new IllegalStateException("Could not open " + file, e);
         }
+    }
+
+    /** Shows the shared spinning-flower loader over the current page. */
+    public static void showFlowerLoader(String message) {
+        removeFlowerLoader();
+        if (stage == null || stage.getScene() == null) {
+            return;
+        }
+        if (!(stage.getScene().getRoot() instanceof Pane root)) {
+            return;
+        }
+        Region scrim = new Region();
+        scrim.getStyleClass().add("page-loader-scrim");
+        scrim.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
+        Node graphic;
+        ImageView logo = new ImageView(Branding.logo());
+        if (logo.getImage() != null) {
+            logo.setFitWidth(54);
+            logo.setFitHeight(54);
+            logo.setPreserveRatio(true);
+            logo.setSmooth(true);
+            logo.getStyleClass().add("page-loader-logo");
+            RotateTransition spin = new RotateTransition(Duration.millis(1100), logo);
+            spin.setByAngle(360);
+            spin.setCycleCount(RotateTransition.INDEFINITE);
+            spin.setInterpolator(Interpolator.LINEAR);
+            spin.play();
+            flowerLoaderSpin = spin;
+            graphic = logo;
+        } else {
+            ProgressIndicator spinner = new ProgressIndicator();
+            spinner.setPrefSize(34, 34);
+            spinner.setMaxSize(34, 34);
+            spinner.getStyleClass().add("page-loader-spinner");
+            graphic = spinner;
+        }
+
+        Label label = new Label(message == null || message.isBlank() ? "Loading" : message);
+        label.getStyleClass().add("page-loader-label");
+        VBox card = new VBox(11, graphic, label);
+        card.setAlignment(Pos.CENTER);
+        card.getStyleClass().add("landing-loader-card");
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+
+        StackPane overlay = new StackPane(scrim, card);
+        overlay.getStyleClass().add("flower-loader-overlay");
+        overlay.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        overlay.setPickOnBounds(true);
+        flowerLoaderOverlay = overlay;
+        root.getChildren().add(overlay);
+        overlay.toFront();
+    }
+
+    /** Removes the flower loader shown by {@link #showFlowerLoader(String)}. */
+    public static void hideFlowerLoader() {
+        removeFlowerLoader();
+    }
+
+    private static void removeFlowerLoader() {
+        if (flowerLoaderSpin != null) {
+            flowerLoaderSpin.stop();
+            flowerLoaderSpin = null;
+        }
+        if (flowerLoaderOverlay != null
+                && flowerLoaderOverlay.getParent() instanceof Pane parent) {
+            parent.getChildren().remove(flowerLoaderOverlay);
+        }
+        flowerLoaderOverlay = null;
     }
 
     public static void show(Parent root, String key) {
@@ -261,7 +332,10 @@ public final class Navigator {
 
         // Keep the trailer running when moving between pages that both show
         // it: attach() re-homes the same player instead of stopping/restarting.
-        if (!(isTrailerPage(previousKey) && isTrailerPage(key))) {
+        // Only detach when leaving a trailer page for a page without one; a
+        // newly opened trailer page has already attached the player during its
+        // FXML initialization, so detaching here would stop it again.
+        if (isTrailerPage(previousKey) && !isTrailerPage(key)) {
             TrailerBackground.detach();
         }
 
@@ -756,6 +830,7 @@ public final class Navigator {
     }
 
     private static void stopTransitions() {
+        removeFlowerLoader();
         stopLoadingEgg();
         if (authToLandingTransition != null) {
             authToLandingTransition.stop();

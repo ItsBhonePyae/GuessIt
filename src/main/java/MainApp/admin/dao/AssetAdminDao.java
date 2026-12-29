@@ -1,6 +1,8 @@
 package MainApp.admin.dao;
 
 import MainApp.dao.EasterEggDao;
+import MainApp.dao.EnrichmentSchema;
+import MainApp.dao.QuestionCacheDao;
 import MainApp.util.AssetTypes;
 import MainApp.util.DBUtil;
 import MainApp.admin.model.AssetRow;
@@ -182,11 +184,20 @@ public final class AssetAdminDao {
                     changed = ps.executeUpdate();
                 }
                 if (changed > 0) {
+                    QuestionCacheDao.setEnabledForContent(c, contentId, active);
                     LogDao.insert(adminId, active ? "asset_enabled" : "asset_disabled", "asset",
                             "Asset #" + contentId + " (" + title + ") set to "
                                     + (active ? "Active" : "Inactive"));
                 }
                 c.commit();
+                if (changed > 0 && active) {
+                    try {
+                        MainApp.service.ContentImportService
+                                .ensureQuestionCacheForContent(contentId);
+                    } catch (RuntimeException ignored) {
+                        // Background cache generation is best effort.
+                    }
+                }
                 return changed > 0;
             } catch (SQLException ex) {
                 c.rollback();
@@ -266,7 +277,12 @@ public final class AssetAdminDao {
 
     public record RestoreData(String type, String title, String category, String genre,
                               List<String> hints, List<SceneMedia> scenes,
-                              String posterFile) { }
+                              String posterFile, List<String> manualDistractors) {
+        public RestoreData {
+            manualDistractors = manualDistractors == null
+                    ? List.of() : List.copyOf(manualDistractors);
+        }
+    }
 
     /** A replacement media file for one scene in the edit form. */
     public record SceneReplacement(int sceneId, String filePath, Double durationSeconds) { }
@@ -275,12 +291,19 @@ public final class AssetAdminDao {
     public record EditData(int id, String type, String title, String category,
                            List<String> genres, boolean active, List<String> hints,
                            List<SceneMedia> scenes, String posterFile, int tmdbId,
-                           int releaseYear, String overview) { }
+                           int releaseYear, String overview,
+                           List<String> manualDistractors) {
+        public EditData {
+            manualDistractors = manualDistractors == null
+                    ? List.of() : List.copyOf(manualDistractors);
+        }
+    }
 
     public static EditData editData(int contentId) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
             ContentSchema.ensure(c);
+            EnrichmentSchema.ensure(c);
             String sql = """
                     SELECT c.content_type, c.title, c.category, c.is_active,
                            c.poster_file, c.tmdb_id, c.release_year, c.overview
@@ -316,7 +339,8 @@ public final class AssetAdminDao {
                             rs.getString("poster_file"),
                             rs.getObject("tmdb_id") == null ? 0 : rs.getInt("tmdb_id"),
                             rs.getObject("release_year") == null ? 0 : rs.getInt("release_year"),
-                            rs.getString("overview"));
+                            rs.getString("overview"),
+                            QuestionCacheDao.findManualDistractors(c, contentId));
                 }
             }
         }
@@ -352,10 +376,12 @@ public final class AssetAdminDao {
                               List<String> genres, boolean active, List<String> hints,
                               List<Integer> difficulties, String posterFile, int tmdbId,
                               int releaseYear, String overview,
+                              List<String> manualDistractors,
                               List<SceneReplacement> replacements) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
             ContentSchema.ensure(c);
+            EnrichmentSchema.ensure(c);
             c.setAutoCommit(false);
             try {
                 String type;
@@ -422,8 +448,10 @@ public final class AssetAdminDao {
 
                 replaceGenres(c, contentId, type, genres);
                 replaceHints(c, contentId, hints);
+                QuestionCacheDao.replaceManualDistractors(c, contentId, manualDistractors);
                 updateDifficulties(c, contentId, difficulties);
                 updateSceneMedia(c, contentId, replacements);
+                QuestionCacheDao.setEnabledForContent(c, contentId, active);
                 LogDao.insert(adminId, "asset_updated", "asset",
                         "Updated asset #" + contentId + " (" + title + ")");
                 c.commit();
@@ -459,8 +487,10 @@ public final class AssetAdminDao {
             }
             int genreId = 0;
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT genre_id FROM genre WHERE genre_name = ? LIMIT 1")) {
-                ps.setString(1, name);
+                    "SELECT genre_id FROM genre WHERE content_type = ? AND genre_name = ? "
+                            + "ORDER BY genre_id LIMIT 1")) {
+                ps.setString(1, contentType);
+                ps.setString(2, name);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         genreId = rs.getInt(1);
@@ -572,6 +602,7 @@ public final class AssetAdminDao {
     public static RestoreData restoreData(int contentId) throws SQLException {
         try (Connection c = DBUtil.getConnection()) {
             ensureDeletedAt(c);
+            EnrichmentSchema.ensure(c);
             String sql = """
                     SELECT c.content_type, c.title, c.category, c.poster_file,
                            (SELECT g.genre_name
@@ -600,7 +631,8 @@ public final class AssetAdminDao {
                     }
                     return new RestoreData(rs.getString("content_type"), rs.getString("title"),
                             rs.getString("category"), rs.getString("genre"), hints,
-                            sceneMedia(c, contentId), rs.getString("poster_file"));
+                            sceneMedia(c, contentId), rs.getString("poster_file"),
+                            QuestionCacheDao.findManualDistractors(c, contentId));
                 }
             }
         }
@@ -657,6 +689,7 @@ public final class AssetAdminDao {
                     }
                     ps.executeBatch();
                 }
+                QuestionCacheDao.restoreForContent(c, contentId, false);
                 LogDao.insert(adminId, "asset_restored", "asset",
                         "Restored asset #" + contentId + " (" + title + ") as inactive.");
                 c.commit();
@@ -704,6 +737,7 @@ public final class AssetAdminDao {
                     changed = ps.executeUpdate();
                 }
                 if (changed > 0) {
+                    QuestionCacheDao.softDeleteForContent(c, contentId);
                     LogDao.insert(adminId, "asset_cleared", "asset",
                             "Cleared removed asset #" + contentId + " (" + title
                                     + ") from the admin console and system");
@@ -733,6 +767,7 @@ public final class AssetAdminDao {
                     changed = ps.executeUpdate();
                 }
                 if (changed > 0) {
+                    QuestionCacheDao.softDeleteForContent(c, contentId);
                     LogDao.insert(adminId, "asset_deleted", "asset",
                             "Archived asset #" + contentId + " (" + title
                                     + ") and retained game history.");

@@ -1,5 +1,6 @@
 package MainApp.controller;
 
+import MainApp.model.QuestionOption;
 import MainApp.util.CelebrityPlayMusic;
 import MainApp.util.PageLifecycle;
 import javafx.animation.Animation;
@@ -80,12 +81,13 @@ public class CelebrityPlay implements PageLifecycle {
             int totalRounds,
             String mode,
             List<String> hints,
-            List<String> choices,
+            List<QuestionOption> options,
             List<String> suggestions,
-            String answerTitle,
             int contentId,
+            long cacheId,
             int seconds,
-            int currentStreak) {
+            int currentStreak,
+            AnswerValidator validator) {
     }
 
     /** The game flow implements this to react to what the player does. All methods are optional. */
@@ -130,7 +132,11 @@ public class CelebrityPlay implements PageLifecycle {
     private List<String> hints = List.of();
     private int hintIndex;
     private String mode = MODE_SEARCH;
-    private String answerTitle = "";
+    private String revealedAnswerTitle = "";
+    private AnswerValidator answerValidator;
+    private Integer selectedPosition;
+    private String selectedGuess;
+    private final List<QuestionOption> roundOptions = new ArrayList<>();
     private int pointsAvailable = BASE_POINTS;
     private int secondsLeft = DEFAULT_ROUND_SECONDS;
     private int secondsPerRound = DEFAULT_ROUND_SECONDS;
@@ -345,7 +351,10 @@ public class CelebrityPlay implements PageLifecycle {
         hints = cfg.hints() == null ? List.of() : List.copyOf(cfg.hints());
         hintIndex = 0;
         mode = MODE_CHOICE.equals(cfg.mode()) ? MODE_CHOICE : MODE_SEARCH;
-        answerTitle = cfg.answerTitle() == null ? "" : cfg.answerTitle();
+        revealedAnswerTitle = "";
+        answerValidator = cfg.validator();
+        selectedPosition = null;
+        selectedGuess = null;
         suggestions = cfg.suggestions() == null ? List.of() : List.copyOf(cfg.suggestions());
         currentStreak = cfg.currentStreak();
         secondsPerRound = cfg.seconds() > 0 ? cfg.seconds() : DEFAULT_ROUND_SECONDS;
@@ -367,7 +376,7 @@ public class CelebrityPlay implements PageLifecycle {
         lblPerfect.setVisible(false);
         hideAnswerOverlay();
         hideSuggestions();
-        buildChoices(cfg.choices());
+        buildChoices(cfg.options());
         updateHintButton();
         nextRoundButton.setText(cfg.roundNumber() >= cfg.totalRounds() ? "See results" : "Next round");
 
@@ -522,7 +531,10 @@ public class CelebrityPlay implements PageLifecycle {
     private void clickChooseAnswer() {
         if (roundLocked || answered) return;
         listener.onChooseAnswer(pointsAvailable, 1, secondsLeft);
-        pauseRound();
+        // Keep the clock running while the answer picker is open; only lock
+        // the background controls behind the overlay.
+        roundLocked = true;
+        refreshButtons();
         openAnswerOverlay();
     }
 
@@ -567,8 +579,9 @@ public class CelebrityPlay implements PageLifecycle {
 
     @FXML
     private void clickLeave() {
+        RoundListener active = listener;
         dispose();
-        listener.onLeave();
+        active.onLeave();
     }
 
     // ------------------------------------------------------------------
@@ -702,40 +715,66 @@ public class CelebrityPlay implements PageLifecycle {
         return value == null ? "" : value.toLowerCase(Locale.ROOT).trim();
     }
 
-    private void buildChoices(List<String> choices) {
+    private void buildChoices(List<QuestionOption> options) {
         choiceGrid.getChildren().clear();
-        List<String> options = new ArrayList<>();
-        if (choices != null) {
-            for (String choice : choices) {
-                if (choice != null && !choice.isBlank()
-                        && !normalize(choice).equals(normalize(answerTitle))
-                        && !options.contains(choice)) {
-                    options.add(choice);
+        roundOptions.clear();
+        if (options != null) {
+            java.util.Set<Integer> seenPositions = new java.util.HashSet<>();
+            java.util.Set<String> seenTitles = new java.util.HashSet<>();
+            for (QuestionOption option : options) {
+                if (option == null || option.position() <= 0
+                        || option.title() == null || option.title().isBlank()) {
+                    continue;
+                }
+                String key = normalize(option.title());
+                if (!seenPositions.add(option.position()) || !seenTitles.add(key)) {
+                    continue;
+                }
+                roundOptions.add(option);
+                if (roundOptions.size() >= 6) {
+                    break;
                 }
             }
         }
-        Collections.shuffle(options);
-        // Six answer buttons in total: five shuffled distractors plus the answer.
-        while (options.size() > 5) options.remove(options.size() - 1);
-        if (!answerTitle.isBlank()) options.add(answerTitle);
-        Collections.shuffle(options);
 
         int index = 0;
-        for (String option : options) {
-            Button button = new Button(option);
+        for (QuestionOption option : roundOptions) {
+            String label = option.title();
+            if (option.subtitle() != null && !option.subtitle().isBlank()) {
+                label = label + "\n" + option.subtitle();
+            }
+            Button button = new Button(label);
             button.setMaxWidth(Double.MAX_VALUE);
             button.getStyleClass().add("answer-choice");
-            button.setOnAction(e -> submitAnswer(option));
+            button.setOnAction(e -> submitOption(option));
             GridPane.setHgrow(button, Priority.ALWAYS);
             choiceGrid.add(button, index % 2, index / 2);
             index++;
         }
     }
 
+    private void submitOption(QuestionOption option) {
+        if (answered || !answerOverlay.isVisible() || option == null) return;
+        if (answerValidator == null) {
+            finishRound(false, false, false, option.title());
+            return;
+        }
+        AnswerValidator.Result result = answerValidator.verify(option.position(), null);
+        selectedPosition = option.position();
+        selectedGuess = option.title();
+        finishRound(result.correct(), false, false, option.title());
+    }
+
     private void submitAnswer(String guess) {
         if (answered || !answerOverlay.isVisible()) return;
-        boolean correct = !answerTitle.isBlank() && normalize(guess).equals(normalize(answerTitle));
-        finishRound(correct, false, false, guess);
+        if (answerValidator == null) {
+            finishRound(false, false, false, guess);
+            return;
+        }
+        AnswerValidator.Result result = answerValidator.verify(null, guess);
+        selectedPosition = null;
+        selectedGuess = guess;
+        finishRound(result.correct(), false, false, guess);
     }
 
     private void finishRound(boolean correct, boolean skipped, boolean timedOut, String guessText) {
@@ -743,6 +782,10 @@ public class CelebrityPlay implements PageLifecycle {
         answered = true;
         roundTimer.stop();
         roundLocked = true;
+        if (answerValidator != null) {
+            String title = answerValidator.correctAnswerTitle();
+            revealedAnswerTitle = title == null ? "" : title;
+        }
         // The picture stops floating once the round is answered.
         stopFloating();
 
@@ -756,7 +799,7 @@ public class CelebrityPlay implements PageLifecycle {
                 config == null ? 0 : config.roundId(),
                 config == null ? 1 : config.roundNumber(),
                 config == null ? 0 : config.contentId(),
-                answerTitle,
+                revealedAnswerTitle,
                 0,   // no scene id for a still picture
                 1,   // scene number
                 1,   // scenes viewed
@@ -768,7 +811,9 @@ public class CelebrityPlay implements PageLifecycle {
                 timeMs,
                 guessText,
                 mode,
-                perfect);
+                perfect,
+                config == null ? 0L : config.cacheId(),
+                selectedPosition);
 
         if (!correct && pointsAvailable > 0) animatePoints(pointsAvailable, 0);
         pointsAvailable = points;
@@ -789,22 +834,25 @@ public class CelebrityPlay implements PageLifecycle {
             lblAnswerFeedback.setText(text);
             lblAnswerFeedback.getStyleClass().add("feedback-good");
         } else if (timedOut) {
-            lblAnswerFeedback.setText("Time's up!  The celebrity was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Time's up!  The celebrity was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else if (skipped) {
-            lblAnswerFeedback.setText("Skipped.  The celebrity was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Skipped.  The celebrity was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         } else {
-            lblAnswerFeedback.setText("Not quite.  The celebrity was \"" + answerTitle + "\".");
+            lblAnswerFeedback.setText("Not quite.  The celebrity was \"" + revealedAnswerTitle + "\".");
             lblAnswerFeedback.getStyleClass().add("feedback-bad");
         }
 
         for (Node node : choiceGrid.getChildren()) {
             if (!(node instanceof Button button)) continue;
             button.setDisable(true);
-            if (normalize(button.getText()).equals(normalize(answerTitle))) {
+            String buttonTitle = choiceButtonTitle(button);
+            if (!revealedAnswerTitle.isBlank()
+                    && normalize(buttonTitle).equals(normalize(revealedAnswerTitle))) {
                 button.getStyleClass().add("choice-correct");
-            } else if (guessText != null && button.getText().equalsIgnoreCase(guessText)) {
+            } else if (selectedGuess != null && buttonTitle.equalsIgnoreCase(selectedGuess)
+                    && guessText != null) {
                 button.getStyleClass().add("choice-wrong");
             }
         }
@@ -830,6 +878,12 @@ public class CelebrityPlay implements PageLifecycle {
             hintButton.setText("Hint (-" + String.format(Locale.US, "%,d", HINT_COST) + ")");
         }
         hintButton.setDisable(exhausted || roundLocked || answered);
+    }
+
+    private static String choiceButtonTitle(Button button) {
+        String text = button == null || button.getText() == null ? "" : button.getText();
+        int newline = text.indexOf('\n');
+        return newline >= 0 ? text.substring(0, newline) : text;
     }
 
     private static String normalize(String value) {

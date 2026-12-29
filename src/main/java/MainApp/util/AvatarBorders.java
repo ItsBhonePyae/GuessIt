@@ -39,6 +39,7 @@ public final class AvatarBorders {
     );
 
     private static final String KEY = "profileAvatarBorder.";
+    private static final String CLAIM_KEY = "profileAvatarBorderClaimed.";
     private static final Preferences PREFS =
             Preferences.userNodeForPackage(AvatarBorders.class);
     private static final Map<String, Image> IMAGE_CACHE = new ConcurrentHashMap<>();
@@ -77,6 +78,25 @@ public final class AvatarBorders {
     /** Raw saved selection id, including {@link #NONE_ID}. */
     public static String selectedId(int userId) {
         return savedId(userId);
+    }
+
+    /** True once this account has claimed the reward border. */
+    public static boolean isClaimed(int userId, Border border) {
+        return userId > 0 && border != null
+                && PREFS.getBoolean(CLAIM_KEY + userId + "." + border.id(), false);
+    }
+
+    /** Marks the reward border as claimed for this account (claim is one-time). */
+    public static void markClaimed(int userId, Border border) {
+        if (userId <= 0 || border == null) {
+            return;
+        }
+        PREFS.putBoolean(CLAIM_KEY + userId + "." + border.id(), true);
+        try {
+            PREFS.flush();
+        } catch (Exception ignored) {
+            // The in-memory claim still holds for this session.
+        }
     }
 
     public static void select(int userId, String id) {

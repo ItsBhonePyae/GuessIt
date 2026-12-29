@@ -229,11 +229,12 @@
     -fx-border-width: 1;
 }
 
-/* Sits over dark poster artwork in both themes: keep it light. */
+/* Live mode pill: lime green so available modes stand out on the card. */
 .menu-availability-live {
-    -fx-text-fill: #ffffff;
-    -fx-background-color: rgba(255, 255, 255, 0.18);
-    -fx-border-color: rgba(255, 255, 255, 0.42);
+    -fx-text-fill: #10160A;
+    -fx-background-color: #A3E635;
+    -fx-border-color: #D9F99D;
+    -fx-font-weight: bold;
 }
 
 .icon-box {

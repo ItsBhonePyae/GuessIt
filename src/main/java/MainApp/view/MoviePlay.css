@@ -632,6 +632,11 @@
     -fx-padding: 30;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.58), 24, 0.12, 0, 8);
 }
+/* Flower loader shown over the setup card while the first question is built. */
+.match-loading-overlay {
+    -fx-background-color: rgba(6, 8, 6, 0.78);
+    -fx-background-radius: 10;
+}
 .setup-title {
     -fx-font-size: 30px;
     -fx-font-weight: bold;

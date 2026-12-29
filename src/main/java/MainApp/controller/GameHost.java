@@ -3,16 +3,21 @@ package MainApp.controller;
 import MainApp.dao.DailyChallengeDao;
 import MainApp.dao.GCoinDao;
 import MainApp.dao.GameDao;
+import MainApp.dao.QuestionCacheDao;
 import MainApp.dao.StreakDao;
 import MainApp.model.MatchConfig;
+import MainApp.model.Question;
+import MainApp.model.QuestionOption;
 import MainApp.model.User;
-import MainApp.tmdb.TmdbClient;
+import MainApp.service.QuestionPrefetchService;
+import MainApp.service.QuestionService;
 import MainApp.util.CelebrityPlayMusic;
 import MainApp.util.Levels;
 import MainApp.util.MediaPath;
 import MainApp.util.ModalPositioning;
 import MainApp.util.Navigator;
 import MainApp.util.Session;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -38,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /** Orchestrates a match: setup â†’ rounds â†’ result. Ports MovieMatchApp's flow. */
 public final class GameHost {
@@ -52,9 +58,6 @@ public final class GameHost {
     private List<GameDao.MovieInfo> deck = new ArrayList<>();
     /** Content type of each deck entry; regular matches use one type throughout. */
     private final List<String> roundTypes = new ArrayList<>();
-    private final Map<String, List<String>> choiceTitlesByType = new HashMap<>();
-    private final Map<String, List<String>> genreTitles = new ConcurrentHashMap<>();
-    private final Set<String> prefetchedGenres = ConcurrentHashMap.newKeySet();
     private final List<GameRoundResult> results = new ArrayList<>();
     private long matchId;
     private int userId;
@@ -68,6 +71,20 @@ public final class GameHost {
     private MoviePlay currentRound;
     private CelebrityPlay currentCelebrityRound;
     private String contentType = "movie";
+
+    /** Public options + server-side answer checker for one round. */
+    private record ChoiceSetup(List<QuestionOption> options, AnswerValidator validator) {
+    }
+
+    private enum RoundState { READY, SKIP }
+
+    /** A round prepared off the FX thread, ready to be shown on it. */
+    private record PreparedRound(RoundState state, GameDao.MovieInfo movie,
+                                 long roundId, int roundNumber, String roundType,
+                                 Question question, List<QuestionOption> publicOptions,
+                                 long cacheId, AnswerValidator validator) {
+    }
+
     private boolean dailyChallenge;
     private LocalDate challengeDay;
 
@@ -115,44 +132,98 @@ public final class GameHost {
 
     public void startMatch(int rounds, int seconds, String selectedMode, String category) {
         try {
-            List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies(contentType, category);
-            if (movies.isEmpty()) {
-                return;
-            }
-            totalRounds = Math.max(1, rounds);
-            secondsPerRound = Math.max(10, seconds);
-            mode = GameDao.MODE_SEARCH.equals(selectedMode)
-                    ? GameDao.MODE_SEARCH : GameDao.MODE_CHOICE;
-            deck = buildDeck(movies, totalRounds);
-            roundTypes.clear();
-            for (int i = 0; i < deck.size(); i++) {
-                roundTypes.add(contentType);
-            }
-            choiceTitlesByType.clear();
-            choiceTitlesByType.put(contentType, GameDao.loadChoiceTitles(contentType, 14));
-            buildGenrePools(deck);
-            userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
-            matchId = GameDao.startMatch(userId, mode, totalRounds, contentType);
-            results.clear();
-            roundIndex = 0;
-            totalScore = 0;
-            totalExp = 0;
-            correctRounds = 0;
-            hintsUsed = 0;
-            streak = 0;
-            bestStreak = 0;
-            startedAt = System.nanoTime();
-            playRound();
+            presentRound(prepareNewMatch(rounds, seconds, selectedMode, category));
         } catch (Exception e) {
             throw new IllegalStateException("Could not start match", e);
         }
     }
 
     /**
+     * Starts a match without blocking the FX thread while the first live
+     * question is built. Callbacks run on the FX thread; {@code onReady} runs
+     * after the first round is shown (or the unavailable-mode flow finishes).
+     */
+    public void startMatchAsync(int rounds, int seconds, String selectedMode, String category,
+                                Runnable onReady, Consumer<Throwable> onError) {
+        Thread worker = new Thread(() -> {
+            PreparedRound prepared;
+            try {
+                prepared = prepareNewMatch(rounds, seconds, selectedMode, category);
+            } catch (Throwable error) {
+                cleanupFailedMatch();
+                Platform.runLater(() -> {
+                    if (onError != null) {
+                        onError.accept(error);
+                    }
+                });
+                return;
+            }
+            PreparedRound toPresent = prepared;
+            Platform.runLater(() -> {
+                try {
+                    presentRound(toPresent);
+                    if (onReady != null) {
+                        onReady.run();
+                    }
+                } catch (Throwable error) {
+                    cleanupFailedMatch();
+                    if (onError != null) {
+                        onError.accept(error);
+                    }
+                }
+            });
+        }, "guessit-match-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private PreparedRound prepareNewMatch(int rounds, int seconds, String selectedMode,
+                                          String category) throws Exception {
+        List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies(contentType, category);
+        if (movies.isEmpty()) {
+            return null;
+        }
+        totalRounds = Math.max(1, rounds);
+        secondsPerRound = Math.max(10, seconds);
+        mode = GameDao.MODE_SEARCH.equals(selectedMode)
+                ? GameDao.MODE_SEARCH : GameDao.MODE_CHOICE;
+        deck = buildDeck(movies, totalRounds);
+        roundTypes.clear();
+        for (int i = 0; i < deck.size(); i++) {
+            roundTypes.add(contentType);
+        }
+        userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
+        matchId = GameDao.startMatch(userId, mode, totalRounds, contentType);
+        results.clear();
+        roundIndex = 0;
+        totalScore = 0;
+        totalExp = 0;
+        correctRounds = 0;
+        hintsUsed = 0;
+        streak = 0;
+        bestStreak = 0;
+        startedAt = System.nanoTime();
+        return prepareRound(0);
+    }
+
+    /** Best-effort rollback when asynchronous preparation fails. */
+    private void cleanupFailedMatch() {
+        if (matchId == 0) {
+            return;
+        }
+        long failedMatchId = matchId;
+        matchId = 0;
+        try {
+            GameDao.abandonMatch(failedMatchId);
+        } catch (Exception ignored) {
+            // Best effort.
+        }
+    }
+
+    /**
      * Starts today's Daily Challenge: a single mixed match with one movie
-     * round and one song round. A celebrity round is added silently when the
-     * catalogue has playable celebrity content; the player is not told about
-     * it ahead of time.
+     * round, one song round, and one celebrity round when the catalogue has
+     * playable celebrity content.
      */
     public static void startDailyChallenge() {
         GameHost host = new GameHost();
@@ -161,53 +232,90 @@ public final class GameHost {
         host.startChallengeMatch();
     }
 
+    /**
+     * Same as {@link #startDailyChallenge()} but prepares the match off the FX
+     * thread so a spinner can stay animated while the first live question builds.
+     */
+    public static void startDailyChallengeAsync(Runnable onReady, Consumer<Throwable> onError) {
+        GameHost host = new GameHost();
+        host.contentType = "movie";
+        host.dailyChallenge = true;
+        Thread worker = new Thread(() -> {
+            PreparedRound prepared;
+            try {
+                prepared = host.prepareChallengeMatch();
+            } catch (Throwable error) {
+                host.cleanupFailedMatch();
+                Platform.runLater(() -> {
+                    if (onError != null) {
+                        onError.accept(error);
+                    }
+                });
+                return;
+            }
+            PreparedRound toPresent = prepared;
+            Platform.runLater(() -> {
+                try {
+                    host.presentRound(toPresent);
+                    if (onReady != null) {
+                        onReady.run();
+                    }
+                } catch (Throwable error) {
+                    host.cleanupFailedMatch();
+                    if (onError != null) {
+                        onError.accept(error);
+                    }
+                }
+            });
+        }, "guessit-daily-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
     private void startChallengeMatch() {
         try {
-            List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies("movie");
-            List<GameDao.MovieInfo> songs = GameDao.loadPlayableMovies("song");
-            if (movies.isEmpty() || songs.isEmpty()) {
-                throw new IllegalStateException("Daily Challenge is not ready yet.");
-            }
-            List<GameDao.MovieInfo> challengeDeck = new ArrayList<>();
-            List<String> challengeTypes = new ArrayList<>();
-            addRandomRound(challengeDeck, challengeTypes, movies, "movie");
-            addRandomRound(challengeDeck, challengeTypes, songs, "song");
-            List<GameDao.MovieInfo> celebrities = GameDao.loadPlayableMovies("celebrity");
-            if (!celebrities.isEmpty()) {
-                addRandomRound(challengeDeck, challengeTypes, celebrities, "celebrity");
-            }
-            deck = challengeDeck;
-            roundTypes.clear();
-            roundTypes.addAll(challengeTypes);
-            totalRounds = deck.size();
-            secondsPerRound = 60;
-            mode = GameDao.MODE_CHOICE;
-            choiceTitlesByType.clear();
-            for (String type : new LinkedHashSet<>(roundTypes)) {
-                choiceTitlesByType.put(type, GameDao.loadChoiceTitles(type, 14));
-            }
-            buildGenrePools(deck);
-            userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
-            challengeDay = DailyChallengeDao.currentChallengeDay();
-            // Marked as its own type so Daily Challenge runs stay out of history.
-            matchId = GameDao.startMatch(userId, mode, totalRounds, "daily");
-            results.clear();
-            roundIndex = 0;
-            totalScore = 0;
-            totalExp = 0;
-            correctRounds = 0;
-            hintsUsed = 0;
-            streak = 0;
-            bestStreak = 0;
-            startedAt = System.nanoTime();
-            playRound();
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not start Daily Challenge", e);
+            presentRound(prepareChallengeMatch());
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException("Could not start Daily Challenge", e);
         }
+    }
+
+    private PreparedRound prepareChallengeMatch() throws Exception {
+        List<GameDao.MovieInfo> movies = GameDao.loadPlayableMovies("movie");
+        List<GameDao.MovieInfo> songs = GameDao.loadPlayableMovies("song");
+        if (movies.isEmpty() || songs.isEmpty()) {
+            throw new IllegalStateException("Daily Challenge is not ready yet.");
+        }
+        List<GameDao.MovieInfo> challengeDeck = new ArrayList<>();
+        List<String> challengeTypes = new ArrayList<>();
+        addRandomRound(challengeDeck, challengeTypes, movies, "movie");
+        addRandomRound(challengeDeck, challengeTypes, songs, "song");
+        List<GameDao.MovieInfo> celebrities = GameDao.loadPlayableMovies("celebrity");
+        if (!celebrities.isEmpty()) {
+            addRandomRound(challengeDeck, challengeTypes, celebrities, "celebrity");
+        }
+        deck = challengeDeck;
+        roundTypes.clear();
+        roundTypes.addAll(challengeTypes);
+        totalRounds = deck.size();
+        secondsPerRound = 60;
+        mode = GameDao.MODE_CHOICE;
+        userId = Session.userId() > 0 ? Session.userId() : GameDao.currentUserId();
+        challengeDay = DailyChallengeDao.currentChallengeDay();
+        // Marked as its own type so Daily Challenge runs stay out of history.
+        matchId = GameDao.startMatch(userId, mode, totalRounds, "daily");
+        results.clear();
+        roundIndex = 0;
+        totalScore = 0;
+        totalExp = 0;
+        correctRounds = 0;
+        hintsUsed = 0;
+        streak = 0;
+        bestStreak = 0;
+        startedAt = System.nanoTime();
+        return prepareRound(0);
     }
 
     private static void addRandomRound(List<GameDao.MovieInfo> rounds,
@@ -242,63 +350,138 @@ public final class GameHost {
 
     private void playRound() {
         disposeRound();
-        GameDao.MovieInfo movie = deck.get(roundIndex);
-        String roundType = roundTypeAt(roundIndex);
         try {
-            // Resuming reuses the round row that was left open, so a round is
-            // never logged twice; its points are written into that same row.
-            long roundId = GameDao.openRound(matchId, roundIndex + 1);
-            if (roundId <= 0) {
-                roundId = GameDao.startRound(matchId, roundIndex + 1,
-                        movie.contentId(),
-                        movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId());
-            }
+            presentRound(prepareRound(roundIndex));
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not start round", e);
+        }
+    }
 
-            List<String> suggestions = new ArrayList<>(choiceTitlesFor(roundType));
-            suggestions.add(movie.title());
-            Collections.sort(suggestions);
+    /** Opens/creates the round row and builds its live question without touching the UI. */
+    private PreparedRound prepareRound(int index) throws Exception {
+        if (index < 0 || index >= deck.size()) {
+            return null;
+        }
+        GameDao.MovieInfo movie = deck.get(index);
+        String roundType = roundTypeAt(index);
+        int roundNumber = index + 1;
+        // Resuming reuses the round row that was left open, so a round is
+        // never logged twice; its points are written into that same row.
+        long roundId = GameDao.openRound(matchId, roundNumber);
+        if (roundId <= 0) {
+            roundId = GameDao.startRound(matchId, roundNumber,
+                    movie.contentId(),
+                    movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId());
+        }
 
-            if ("celebrity".equals(roundType)) {
-                FXMLLoader loader = new FXMLLoader(
-                        GameHost.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
-                Parent root = loader.load();
-                CelebrityPlay play = loader.getController();
-                play.setListener(new CelebrityPlay.RoundListener() {
-                    @Override
-                    public void onLeave() {
-                        abandon();
+        if (!GameDao.MODE_CHOICE.equals(mode)) {
+            return new PreparedRound(RoundState.READY, movie, roundId, roundNumber,
+                    roundType, null, List.of(), 0L, titleValidator(movie.title()));
+        }
+
+        int firstSceneId = movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId();
+        Question question = null;
+        long boundCacheId = 0L;
+        try {
+            boundCacheId = GameDao.findRoundCacheId(roundId);
+        } catch (SQLException ignored) {
+            boundCacheId = 0L;
+        }
+        if (boundCacheId > 0) {
+            try {
+                QuestionCacheDao.CachedQuestion row = QuestionCacheDao.findById(boundCacheId);
+                if (row != null && row.contentId() == movie.contentId()) {
+                    String savedOrder = null;
+                    try {
+                        savedOrder = GameDao.findRoundOrder(roundId);
+                    } catch (SQLException ignored) {
+                        savedOrder = null;
                     }
-
-                    @Override
-                    public void onRoundComplete(GameRoundResult result) {
-                        completeRound(result);
+                    QuestionService.PlayableQuestion played = QuestionService.presentForPlay(
+                            QuestionService.toQuestion(row), savedOrder);
+                    if (played != null
+                            && QuestionService.validateQuestionShape(played.question())
+                            && played.question().options().size()
+                                    == QuestionService.DEFAULT_OPTION_COUNT) {
+                        GameDao.bindRoundPresentation(roundId, boundCacheId,
+                                played.optionOrder());
+                        question = played.question();
                     }
-                });
-                play.setGuessImage(MainApp.tmdb.PosterStore.load(movie.posterFile(), 900));
-                play.startRound(new CelebrityPlay.RoundConfig(roundId, roundIndex + 1,
-                        totalRounds, mode, movie.hints(), pickChoices(movie, roundType),
-                        suggestions, movie.title(), movie.contentId(), secondsPerRound,
-                        streak));
-                currentCelebrityRound = play;
-                persistResume();
-                // Lofi background music runs for the whole celebrity match and
-                // carries over to the next round; it is stopped when the match ends.
-                CelebrityPlayMusic.start();
-                Navigator.show(root, "play", play);
-                return;
+                }
+            } catch (SQLException ignored) {
+                question = null;
             }
-
-            List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
-            for (GameDao.SceneInfo scene : movie.scenes()) {
-                scenes.add(new MoviePlay.SceneEntry(
-                        scene.sceneId(), MediaPath.resolve(scene.filePath())));
+        }
+        if (question == null) {
+            QuestionService.RoundPlan plan = new QuestionService.RoundPlan(
+                    matchId, roundNumber, movie.contentId(),
+                    firstSceneId > 0 ? firstSceneId : null,
+                    QuestionService.DEFAULT_DIFFICULTY, movie.hints());
+            Question stored = null;
+            try {
+                stored = QuestionPrefetchService.ensureNow(plan, userId);
+            } catch (RuntimeException ignored) {
+                stored = null;
             }
+            if (stored == null) {
+                // No stored cache row exists for this content yet. Gameplay never
+                // calls providers; the round is skipped until admin-side cache
+                // generation has stored a question.
+                return new PreparedRound(RoundState.SKIP, movie, roundId, roundNumber,
+                        roundType, null, List.of(), 0L, null);
+            }
+            QuestionService.PlayableQuestion played =
+                    QuestionService.presentForPlay(stored, null);
+            if (played == null
+                    || !QuestionService.validateQuestionShape(played.question())
+                    || played.question().options().size()
+                            != QuestionService.DEFAULT_OPTION_COUNT) {
+                return new PreparedRound(RoundState.SKIP, movie, roundId, roundNumber,
+                        roundType, null, List.of(), 0L, null);
+            }
+            try {
+                GameDao.bindRoundPresentation(roundId, stored.cacheId(),
+                        played.optionOrder());
+            } catch (SQLException ignored) {
+                return new PreparedRound(RoundState.SKIP, movie, roundId, roundNumber,
+                        roundType, null, List.of(), 0L, null);
+            }
+            question = played.question();
+        }
+        return new PreparedRound(RoundState.READY, movie, roundId, roundNumber,
+                roundType, question, List.copyOf(question.options()), question.cacheId(),
+                validatorFor(question, movie));
+    }
 
+    /** Shows a prepared round on the FX thread. */
+    private void presentRound(PreparedRound prepared) {
+        if (prepared == null) {
+            return;
+        }
+        if (prepared.state == RoundState.SKIP) {
+            recordUnpreparableRound(prepared.roundId, prepared.movie);
+            return;
+        }
+
+        GameDao.MovieInfo movie = prepared.movie;
+        String roundType = prepared.roundType;
+        int roundNumber = prepared.roundNumber;
+        long roundId = prepared.roundId;
+        List<String> suggestions = new ArrayList<>();
+        suggestions.add(movie.title());
+        Collections.sort(suggestions);
+
+        if ("celebrity".equals(roundType)) {
             FXMLLoader loader = new FXMLLoader(
-                    GameHost.class.getResource("/fxml/MainApp/Play.fxml"));
-            Parent root = loader.load();
-            MoviePlay play = loader.getController();
-            play.setListener(new MoviePlay.RoundListener() {
+                    GameHost.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
+            Parent root;
+            try {
+                root = loader.load();
+            } catch (IOException e) {
+                throw new IllegalStateException("Could not load celebrity round", e);
+            }
+            CelebrityPlay play = loader.getController();
+            play.setListener(new CelebrityPlay.RoundListener() {
                 @Override
                 public void onLeave() {
                     abandon();
@@ -309,137 +492,124 @@ public final class GameHost {
                     completeRound(result);
                 }
             });
-            play.setChoiceSource(() -> choicePool(movie, roundType));
-            play.startRound(new MoviePlay.RoundConfig(roundId, roundIndex + 1, totalRounds,
-                    mode, scenes, movie.hints(), pickChoices(movie, roundType),
-                    suggestions, movie.title(), movie.contentId(), secondsPerRound, streak,
-                    roundType, movie.posterFile()));
-            currentRound = play;
+            play.setGuessImage(MainApp.tmdb.PosterStore.load(movie.posterFile(), 900));
+            play.startRound(new CelebrityPlay.RoundConfig(roundId, roundNumber,
+                    totalRounds, mode, movie.hints(), prepared.publicOptions, suggestions,
+                    movie.contentId(), prepared.cacheId, secondsPerRound, streak,
+                    prepared.validator));
+            currentCelebrityRound = play;
             persistResume();
+            // Lofi background music runs for the whole celebrity match and
+            // carries over to the next round; it is stopped when the match ends.
+            CelebrityPlayMusic.start();
             Navigator.show(root, "play", play);
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not start round", e);
+            return;
         }
+
+        List<MoviePlay.SceneEntry> scenes = new ArrayList<>();
+        for (GameDao.SceneInfo scene : movie.scenes()) {
+            scenes.add(new MoviePlay.SceneEntry(
+                    scene.sceneId(), MediaPath.resolve(scene.filePath())));
+        }
+
+        FXMLLoader loader = new FXMLLoader(
+                GameHost.class.getResource("/fxml/MainApp/Play.fxml"));
+        Parent root;
+        try {
+            root = loader.load();
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not load round", e);
+        }
+        MoviePlay play = loader.getController();
+        play.setListener(new MoviePlay.RoundListener() {
+            @Override
+            public void onLeave() {
+                abandon();
+            }
+
+            @Override
+            public void onRoundComplete(GameRoundResult result) {
+                completeRound(result);
+            }
+        });
+        play.startRound(new MoviePlay.RoundConfig(roundId, roundNumber, totalRounds,
+                mode, scenes, movie.hints(), prepared.publicOptions, suggestions,
+                movie.contentId(), prepared.cacheId, secondsPerRound, streak, roundType,
+                movie.posterFile(), prepared.validator));
+        currentRound = play;
+        persistResume();
+        Navigator.show(root, "play", play);
+    }
+
+    private void recordUnpreparableRound(long roundId, GameDao.MovieInfo movie) {
+        int sceneId = movie.scenes().isEmpty() ? 0 : movie.scenes().get(0).sceneId();
+        GameRoundResult skipped = new GameRoundResult(
+                roundId, roundIndex + 1, movie.contentId(), movie.title(),
+                sceneId, 1, 0, 0, false, true, 0, 0, 0, "", mode, false);
+        completeRound(skipped);
+    }
+
+    private static AnswerValidator validatorFor(Question question, GameDao.MovieInfo movie) {
+        String serverTitle = movie.title();
+        if (question != null && question.options() != null) {
+            for (QuestionOption option : question.options()) {
+                if (option.position() == question.correctPosition()
+                        && option.title() != null && !option.title().isBlank()) {
+                    serverTitle = option.title();
+                    break;
+                }
+            }
+        }
+        final String correctTitle = serverTitle == null ? "" : serverTitle;
+        return new AnswerValidator() {
+            @Override
+            public Result verify(Integer selectedPosition, String typedGuess) {
+                boolean correct;
+                if (selectedPosition != null) {
+                    correct = question != null
+                            && question.isCorrectPosition(selectedPosition);
+                } else {
+                    correct = titlesMatch(typedGuess, correctTitle);
+                }
+                return new Result(correct, correctTitle);
+            }
+
+            @Override
+            public String correctAnswerTitle() {
+                return correctTitle;
+            }
+        };
+    }
+
+    private static AnswerValidator titleValidator(String answerTitle) {
+        final String correctTitle = answerTitle == null ? "" : answerTitle;
+        return new AnswerValidator() {
+            @Override
+            public Result verify(Integer selectedPosition, String typedGuess) {
+                boolean correct = selectedPosition == null
+                        && titlesMatch(typedGuess, correctTitle);
+                return new Result(correct, correctTitle);
+            }
+
+            @Override
+            public String correctAnswerTitle() {
+                return correctTitle;
+            }
+        };
+    }
+
+    private static boolean titlesMatch(String guess, String answer) {
+        if (guess == null || answer == null || answer.isBlank()) {
+            return false;
+        }
+        String normalizedGuess = normalize(guess);
+        String normalizedAnswer = normalize(answer);
+        return !normalizedGuess.isEmpty() && normalizedGuess.equals(normalizedAnswer);
     }
 
     private String roundTypeAt(int index) {
         return index >= 0 && index < roundTypes.size()
                 ? roundTypes.get(index) : contentType;
-    }
-
-    private List<String> choiceTitlesFor(String type) {
-        return choiceTitlesByType.computeIfAbsent(type == null ? contentType : type,
-                key -> GameDao.loadChoiceTitles(key, 14));
-    }
-
-    private static String genreKey(String type, String genre) {
-        return (type == null ? "" : type) + "\u0000" + (genre == null ? "" : genre);
-    }
-
-    /** All titles that may appear as options: same genre first, then the rest. */
-    private List<String> choicePool(GameDao.MovieInfo movie, String roundType) {
-        List<String> pool = new ArrayList<>();
-        String genre = movie.genre();
-        if (genre != null) {
-            List<String> sameGenre = genreTitles.get(genreKey(roundType, genre));
-            if (sameGenre != null) {
-                synchronized (sameGenre) {
-                    pool.addAll(sameGenre);
-                }
-            }
-        }
-        pool.addAll(choiceTitlesFor(roundType));
-        return pool;
-    }
-
-    private List<String> pickChoices(GameDao.MovieInfo movie, String roundType) {
-        Set<String> seen = new HashSet<>();
-        seen.add(normalize(movie.title()));
-        List<String> pool = new ArrayList<>(choicePool(movie, roundType));
-        Collections.shuffle(pool);
-
-        List<String> choices = new ArrayList<>();
-        for (String title : pool) {
-            if (title == null || title.isBlank() || !seen.add(normalize(title))) {
-                continue;
-            }
-            choices.add(title);
-            if (choices.size() == 5) {
-                break;
-            }
-        }
-        return choices;
-    }
-
-    /**
-     * Collects titles per genre for the multiple-choice distractors. The local
-     * library is instant; the provider (TMDB for movies, Genius for songs) is
-     * widened in the background and skipped when it is not configured.
-     */
-    private void buildGenrePools(List<GameDao.MovieInfo> movies) {
-        genreTitles.clear();
-        prefetchedGenres.clear();
-        for (int i = 0; i < movies.size(); i++) {
-            GameDao.MovieInfo movie = movies.get(i);
-            String type = roundTypeAt(i);
-            if (movie.genre() != null && !movie.genre().isBlank()) {
-                genreTitles.computeIfAbsent(genreKey(type, movie.genre()),
-                                key -> Collections.synchronizedList(new ArrayList<>()))
-                        .add(movie.title());
-            }
-        }
-        for (String key : new ArrayList<>(genreTitles.keySet())) {
-            int separator = key.indexOf('\u0000');
-            if (separator < 0) continue;
-            prefetchGenre(key.substring(0, separator), key.substring(separator + 1));
-        }
-    }
-
-    private static final ThreadPoolExecutor GENRE_PREFETCH = new ThreadPoolExecutor(
-            2, 2, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),
-            runnable -> {
-                Thread thread = new Thread(runnable, "genre-choice-prefetch");
-                thread.setDaemon(true);
-                return thread;
-            },
-            new ThreadPoolExecutor.DiscardPolicy());
-
-    /** Pulls more same-genre titles: TMDB for movies, Genius for songs. */
-    private void prefetchGenre(String type, String genre) {
-        String key = genreKey(type, genre);
-        if (genre == null || genre.isBlank() || !prefetchedGenres.add(key)) {
-            return;
-        }
-        GENRE_PREFETCH.execute(() -> {
-            try {
-                List<String> found;
-                if ("song".equals(type)) {
-                    found = MainApp.genius.GeniusClient.search(genre).stream()
-                            .map(MainApp.genius.GeniusSong::title)
-                            .filter(title -> title != null && !title.isBlank())
-                            .distinct()
-                            .limit(14)
-                            .toList();
-                } else if ("movie".equals(type)) {
-                    if (!TmdbClient.configured()) return;
-                    found = TmdbClient.discoverTitlesByGenre(genre, 14);
-                } else {
-                    return;
-                }
-                if (found.isEmpty()) return;
-                List<String> pool = genreTitles.computeIfAbsent(key,
-                        mapKey -> Collections.synchronizedList(new ArrayList<>()));
-                synchronized (pool) {
-                    for (String title : found) {
-                        if (!pool.contains(title)) {
-                            pool.add(title);
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-                // The local titles still work.
-            }
-        });
     }
 
     private static String normalize(String value) {
@@ -449,20 +619,59 @@ public final class GameHost {
     }
 
     private void completeRound(GameRoundResult result) {
-        try {
-            GameDao.finishRound(result.roundId(), result.sceneId(), result.scenesViewed(),
-                    result.hintsUsed(), result.correct(), result.skipped(),
-                    result.points(), result.exp(), result.timeTakenMs());
-            GameDao.saveGuess(result.roundId(), result.guessText(),
-                    result.correct() ? result.contentId() : null, result.correct());
-        } catch (Exception ignored) {
-            // A failed log must never stop the match.
+        GameRoundResult stored = result;
+        boolean authoritativeChoice = GameDao.MODE_CHOICE.equals(mode)
+                && result != null && result.cacheId() > 0;
+        if (authoritativeChoice) {
+            try {
+                QuestionCacheDao.AnswerOutcome outcome = QuestionCacheDao.answer(
+                        matchId, userId, result.roundId(), result.cacheId(),
+                        result.selectedPosition(), result.guessText(), result.skipped(),
+                        result.sceneId(), result.scenesViewed(), result.hintsUsed(),
+                        result.points(), result.exp(), result.timeTakenMs());
+                if (!outcome.applied()) {
+                    boolean roundStillOpen = false;
+                    try {
+                        roundStillOpen = GameDao.openRound(matchId, result.roundNumber()) > 0;
+                    } catch (Exception ignored) {
+                        // Treat as already completed.
+                    }
+                    if (roundStillOpen && outcome.message() != null
+                            && outcome.message().contains("no longer available")) {
+                        // Resumed/expired prefetched question: rebuild this round.
+                        playRound();
+                    }
+                    // Already answered (double submit) or rejected: never score twice.
+                    return;
+                }
+                stored = new GameRoundResult(result.roundId(), result.roundNumber(),
+                        result.contentId(), result.movieTitle(), result.sceneId(),
+                        result.sceneNumber(), result.scenesViewed(), result.hintsUsed(),
+                        outcome.correct(), result.skipped(), outcome.pointsAwarded(),
+                        outcome.expAwarded(), result.timeTakenMs(), result.guessText(),
+                        result.mode(), outcome.correct() && result.perfect(),
+                        result.cacheId(), result.selectedPosition());
+            } catch (Exception e) {
+                // Answer transaction failed: do not score or advance silently.
+                return;
+            }
+        } else {
+            try {
+                GameDao.finishRound(result.roundId(), result.sceneId(),
+                        result.scenesViewed(), result.hintsUsed(), result.correct(),
+                        result.skipped(), result.points(), result.exp(),
+                        result.timeTakenMs());
+                GameDao.saveGuess(result.roundId(), result.guessText(),
+                        result.correct() ? result.contentId() : null, result.correct());
+            } catch (Exception ignored) {
+                // A failed log must never stop the match.
+            }
         }
-        results.add(result);
-        totalScore += result.points();
-        totalExp += result.exp();
-        hintsUsed += result.hintsUsed();
-        if (result.correct()) {
+        results.add(stored);
+        totalScore += stored.points();
+        totalExp += stored.exp();
+        hintsUsed += stored.hintsUsed();
+        if (stored.correct()) {
             streak++;
             correctRounds++;
             bestStreak = Math.max(bestStreak, streak);
@@ -667,20 +876,16 @@ public final class GameHost {
         }
         totalRounds = deck.size();
         results.clear();
-        choiceTitlesByType.clear();
-        choiceTitlesByType.put(contentType, GameDao.loadChoiceTitles(contentType, 14));
-        prefetchedGenres.clear();
-        buildGenrePools(deck);
     }
 
     public void exitSetup() {
-        Navigator.clear(lobbyKey());
+        // Reuse the cached lobby instead of rebuilding it from FXML; onPageShown
+        // refreshes its animations and top bar.
         Navigator.go(lobbyKey());
     }
 
     public void done() {
         CelebrityPlayMusic.stop();
-        Navigator.clear(lobbyKey());
         Navigator.clear("play");
         Navigator.clear("result");
         Navigator.go(lobbyKey());
@@ -720,17 +925,25 @@ public final class GameHost {
 
     private void abandon() {
         CelebrityPlayMusic.stop();
-        if (matchId != 0) {
-            try {
-                GameDao.abandonMatch(matchId);
-            } catch (Exception ignored) {
-                // Best effort.
-            }
-        }
+        long abandonedMatchId = matchId;
         matchId = 0;
         disposeRound();
+        if (abandonedMatchId != 0) {
+            // Persist the abandonment off the FX thread so leaving a round
+            // does not hitch the interface while the DB update runs.
+            Thread worker = new Thread(() -> {
+                try {
+                    GameDao.abandonMatch(abandonedMatchId);
+                } catch (Exception ignored) {
+                    // Best effort.
+                }
+            }, "guessit-abandon-match");
+            worker.setDaemon(true);
+            worker.start();
+        }
         Navigator.clear("play");
-        Navigator.clear(lobbyKey());
+        // Keep the cached lobby (if present) and just navigate back to it;
+        // rebuilding its FXML/ring/trailer on every leave caused the lag.
         Navigator.go(lobbyKey());
     }
 

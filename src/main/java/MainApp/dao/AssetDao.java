@@ -12,8 +12,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,91 +25,14 @@ public final class AssetDao {
     private AssetDao() {
     }
 
-    // ------------------------------------------------------------------
-    // Read
-    // ------------------------------------------------------------------
-
-    public static List<AssetRow> listAssets() throws SQLException {
-        String sql = """
-                SELECT c.content_id,
-                       c.content_type,
-                       c.title,
-                       c.category,
-                       c.is_active,
-                       c.created_at,
-                       (SELECT h.hint_text
-                          FROM hint h
-                         WHERE h.content_id = c.content_id
-                         ORDER BY h.hint_order, h.hint_id
-                         LIMIT 1) AS hint,
-                       (SELECT GROUP_CONCAT(s.difficulty_level ORDER BY s.scene_id SEPARATOR ',')
-                          FROM scene s
-                         WHERE s.content_id = c.content_id) AS difficulties,
-                       (SELECT COALESCE(SUM(s.duration_seconds), 0)
-                          FROM scene s
-                         WHERE s.content_id = c.content_id) AS total_duration
-                  FROM content c
-                 ORDER BY c.created_at DESC, c.content_id DESC
-                """;
-
-        List<AssetRow> rows = new ArrayList<>();
-        try (Connection connection = DBUtil.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                int contentId = rs.getInt("content_id");
-                String contentType = rs.getString("content_type");
-                boolean active = rs.getInt("is_active") == 1;
-                BigDecimal total = rs.getBigDecimal("total_duration");
-
-                rows.add(new AssetRow(
-                        contentId,
-                        AssetTypes.displayName(contentType),
-                        rs.getString("title"),
-                        titleCase(rs.getString("category")),
-                        valueOrDash(rs.getString("hint")),
-                        formatDifficulties(rs.getString("difficulties")),
-                        formatDuration(total),
-                        active ? "Active" : "Inactive",
-                        active,
-                        toLocalDateTime(rs.getTimestamp("created_at"))));
-            }
-        }
-        return rows;
-    }
-
-    public static List<String> listGenres() throws SQLException {
-        List<String> genres = new ArrayList<>();
-        String sql = "SELECT genre_name FROM genre WHERE genre_name IS NOT NULL ORDER BY genre_name";
-        try (Connection connection = DBUtil.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql);
-             ResultSet rs = statement.executeQuery()) {
-            while (rs.next()) {
-                genres.add(rs.getString(1));
-            }
-        }
-        return genres;
-    }
-
-    public static int firstUserId() throws SQLException {
-        try (Connection connection = DBUtil.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "SELECT user_id FROM user_tbl ORDER BY user_id LIMIT 1");
-             ResultSet rs = statement.executeQuery()) {
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // Write
-    // ------------------------------------------------------------------
-
     /**
      * Inserts the content row, its scenes, hints and genre link in one
      * transaction. Returns the generated content id.
      */
     public static int insertAsset(NewAsset asset) throws SQLException {
         try (Connection connection = DBUtil.getConnection()) {
+            // Run enrichment migrations before opening the short write transaction.
+            EnrichmentSchema.ensure(connection);
             connection.setAutoCommit(false);
             try {
                 int contentId = insertContent(connection, asset);
@@ -121,6 +42,8 @@ public final class AssetDao {
                 }
                 insertScenes(connection, contentId, asset.scenes());
                 insertHints(connection, contentId, asset.hints());
+                QuestionCacheDao.replaceManualDistractors(
+                        connection, contentId, asset.manualDistractors());
                 if (asset.genres() != null) {
                     for (String genre : asset.genres()) {
                         linkGenre(connection, contentId, asset.contentType(), genre);
@@ -135,52 +58,6 @@ public final class AssetDao {
                 connection.setAutoCommit(true);
             }
         }
-    }
-
-    /**
-     * Deletes the content and its child rows. Returns the stored scene file
-     * paths so the caller can remove the copied media folder.
-     */
-    public static List<String> deleteAsset(int contentId) throws SQLException {
-        List<String> filePaths = new ArrayList<>();
-        try (Connection connection = DBUtil.getConnection()) {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT file_path FROM scene WHERE content_id = ?")) {
-                statement.setInt(1, contentId);
-                try (ResultSet rs = statement.executeQuery()) {
-                    while (rs.next()) {
-                        filePaths.add(rs.getString(1));
-                    }
-                }
-            }
-
-            connection.setAutoCommit(false);
-            try {
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM content_genre WHERE content_id = ?")) {
-                    statement.setInt(1, contentId);
-                    statement.executeUpdate();
-                }
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM hint WHERE content_id = ?")) {
-                    statement.setInt(1, contentId);
-                    statement.executeUpdate();
-                }
-                // scene rows cascade from content.
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "DELETE FROM content WHERE content_id = ?")) {
-                    statement.setInt(1, contentId);
-                    statement.executeUpdate();
-                }
-                connection.commit();
-            } catch (SQLException ex) {
-                connection.rollback();
-                throw ex;
-            } finally {
-                connection.setAutoCommit(true);
-            }
-        }
-        return filePaths;
     }
 
     private static int insertContent(Connection connection, NewAsset asset) throws SQLException {
@@ -301,7 +178,7 @@ public final class AssetDao {
             return;
         }
         String name = genre.trim();
-        // genre_name is unique, so an existing name is reused.
+        // genre is unique on (content_type, genre_name), so an existing pair is reused.
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT IGNORE INTO genre (content_type, genre_name) VALUES (?, ?)")) {
             statement.setString(1, contentType);
@@ -311,8 +188,10 @@ public final class AssetDao {
 
         int genreId = 0;
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT genre_id FROM genre WHERE genre_name = ? LIMIT 1")) {
-            statement.setString(1, name);
+                "SELECT genre_id FROM genre WHERE content_type = ? AND genre_name = ? "
+                        + "ORDER BY genre_id LIMIT 1")) {
+            statement.setString(1, contentType);
+            statement.setString(2, name);
             try (ResultSet rs = statement.executeQuery()) {
                 if (rs.next()) {
                     genreId = rs.getInt(1);
@@ -331,51 +210,6 @@ public final class AssetDao {
     }
 
     // ------------------------------------------------------------------
-    // Formatting helpers
-    // ------------------------------------------------------------------
-
-    private static LocalDateTime toLocalDateTime(java.sql.Timestamp timestamp) {
-        return timestamp == null ? null : timestamp.toLocalDateTime();
-    }
-
-    private static String formatDifficulties(String csv) {
-        if (csv == null || csv.isBlank()) {
-            return "—";
-        }
-        String[] parts = csv.split(",");
-        StringBuilder builder = new StringBuilder();
-        for (String part : parts) {
-            if (builder.length() > 0) {
-                builder.append(" · ");
-            }
-            builder.append(part.trim());
-        }
-        return builder.toString();
-    }
-
-    private static String formatDuration(BigDecimal seconds) {
-        if (seconds == null || seconds.doubleValue() <= 0) {
-            return "—";
-        }
-        long total = Math.round(seconds.doubleValue());
-        long minutes = total / 60;
-        long remainder = total % 60;
-        return minutes + ":" + String.format("%02d", remainder);
-    }
-
-    private static String valueOrDash(String value) {
-        return value == null || value.isBlank() ? "—" : value;
-    }
-
-    private static String titleCase(String value) {
-        if (value == null || value.isBlank()) {
-            return "";
-        }
-        String lower = value.toLowerCase();
-        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
-    }
-
-    // ------------------------------------------------------------------
     // Input records
     // ------------------------------------------------------------------
 
@@ -385,12 +219,11 @@ public final class AssetDao {
     public record NewAsset(String contentType, String title, String category,
                            boolean active, List<String> genres, List<String> hints,
                            List<SceneInput> scenes, String posterFile, int tmdbId,
-                           int releaseYear, String overview) {
-
-        /** Manual entry: no TMDB data attached. */
-        public NewAsset(String contentType, String title, String category, boolean active,
-                        List<String> genres, List<String> hints, List<SceneInput> scenes) {
-            this(contentType, title, category, active, genres, hints, scenes, null, 0, 0, null);
+                           int releaseYear, String overview,
+                           List<String> manualDistractors) {
+        public NewAsset {
+            manualDistractors = manualDistractors == null
+                    ? List.of() : List.copyOf(manualDistractors);
         }
     }
 }

@@ -1589,6 +1589,28 @@
     -fx-background-color: -pt-primary-hover;
     -fx-border-color: -pt-primary-hover;
 }
+.modal-owner-scrim {
+    -fx-background-color: rgba(0, 0, 0, 0.35);
+}
+/* Compact, lighter alert dialogs (info/warning/confirm). */
+.guessit-alert-pane {
+    -fx-background-insets: 16;
+    -fx-border-insets: 16;
+    -fx-padding: 34 36 28 36;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0.12, 0, 5);
+}
+.guessit-alert-pane > .header-panel {
+    -fx-padding: 0 0 0 0;
+}
+.guessit-alert-pane > .button-bar > .container {
+    -fx-padding: 12 0 0 0;
+    -fx-spacing: 8;
+}
+.guessit-alert-pane .button {
+    -fx-font-size: 13px;
+    -fx-padding: 8 20;
+    -fx-min-width: 86;
+}
 .timer-track { -fx-background-color: -pt-surface-2; -fx-background-radius: 4; }
 .timer-bar { -fx-background-color: -pt-primary; -fx-background-radius: 4; }
 .score-label { -fx-text-fill: -pt-primary; -fx-font-size: 28px; -fx-font-weight: bold; }
@@ -1601,15 +1623,29 @@
 .confetti { -fx-background-radius: 2; }
 .list-view { -fx-background-color: -pt-surface-2; -fx-border-color: -pt-border; }
 /* Resume-match prompt */
+.resume-title {
+    -fx-text-fill: -pt-text;
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+.resume-copy {
+    -fx-text-fill: -pt-muted;
+    -fx-font-size: 14px;
+}
 .resume-chip {
     -fx-background-color: -pt-surface-2;
     -fx-border-color: -pt-border;
     -fx-border-radius: 999;
     -fx-background-radius: 999;
-    -fx-padding: 4 12;
+    -fx-padding: 5 14;
     -fx-text-fill: -pt-primary;
-    -fx-font-size: 11px;
+    -fx-font-size: 13px;
     -fx-font-weight: bold;
+}
+.resume-dialog-pane .button {
+    -fx-font-size: 14px;
+    -fx-padding: 10 22;
+    -fx-min-width: 110;
 }
 /* Player theme picker */
 .theme-box {

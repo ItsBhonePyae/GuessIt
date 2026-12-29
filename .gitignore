@@ -13,6 +13,10 @@ mvnw.cmd
 Trailer
 TheFlowChart
 Lofi
+GuessIt_Database_Enrichment_and_Caching_Guide.md
+GuessIt_Six_Answer_Changes.md
+GuessIt_Live_Search_Question_Cache_Guide.md
+guessit-question-cache-system.md
 docs
 mvnw
 test/

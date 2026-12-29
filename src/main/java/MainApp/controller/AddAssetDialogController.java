@@ -134,6 +134,16 @@ public class AddAssetDialogController {
     @FXML private TextField hint2Field;
     @FXML private TextField hint3Field;
     @FXML private Label hintsHintLabel;
+    @FXML private VBox manualQuestionBlock;
+    @FXML private Label manualQuestionModeLabel;
+    @FXML private ToggleButton manualQuestionToggle;
+    @FXML private VBox manualDistractorFields;
+    @FXML private Label manualDistractorHintLabel;
+    @FXML private TextField manualDistractor1Field;
+    @FXML private TextField manualDistractor2Field;
+    @FXML private TextField manualDistractor3Field;
+    @FXML private TextField manualDistractor4Field;
+    @FXML private TextField manualDistractor5Field;
     @FXML private Label scenesTitleLabel;
     @FXML private Label scenesHintLabel;
     @FXML private VBox scenesBlock;
@@ -286,6 +296,7 @@ public class AddAssetDialogController {
         for (int i = 0; i < hintFields.length; i++) {
             hintFields[i].setText(i < data.hints().size() ? data.hints().get(i) : "");
         }
+        loadManualDistractors(data.manualDistractors());
 
         Label[] difficultyLabels = {scene1DifficultyLabel, scene2DifficultyLabel, scene3DifficultyLabel};
         Label[] nameLabels = {scene1NameLabel, scene2NameLabel, scene3NameLabel};
@@ -408,6 +419,7 @@ public class AddAssetDialogController {
         for (int i = 0; i < hintFields.length; i++) {
             hintFields[i].setText(i < data.hints().size() ? data.hints().get(i) : "");
         }
+        loadManualDistractors(data.manualDistractors());
 
         Label[] difficultyLabels = {scene1DifficultyLabel, scene2DifficultyLabel, scene3DifficultyLabel};
         Label[] fileLabels = {scene1NameLabel, scene2NameLabel, scene3NameLabel};
@@ -438,6 +450,7 @@ public class AddAssetDialogController {
         hint1Field.setDisable(true);
         hint2Field.setDisable(true);
         hint3Field.setDisable(true);
+        setManualQuestionDisabled(true);
         chooseCelebrityPosterButton.setDisable(true);
         clearCelebrityPosterButton.setDisable(true);
 
@@ -1523,6 +1536,79 @@ public class AddAssetDialogController {
         if (showPosterUpload) {
             renderCelebrityPoster();
         }
+        updateManualQuestionUi();
+    }
+
+    // ------------------------------------------------------------------
+    // Manual question distractors
+    // ------------------------------------------------------------------
+
+    @FXML
+    private void onManualQuestionToggle() {
+        updateManualQuestionUi();
+    }
+
+    private static boolean supportsManualQuestions(String type) {
+        String normalized = AssetTypes.normalize(type);
+        return AssetTypes.MOVIE.equals(normalized)
+                || AssetTypes.SONG.equals(normalized)
+                || AssetTypes.CELEBRITY.equals(normalized);
+    }
+
+    private TextField[] manualDistractorFields() {
+        return new TextField[] {
+                manualDistractor1Field, manualDistractor2Field, manualDistractor3Field,
+                manualDistractor4Field, manualDistractor5Field
+        };
+    }
+
+    private void updateManualQuestionUi() {
+        if (manualQuestionBlock == null) {
+            return;
+        }
+        boolean supported = supportsManualQuestions(selectedType());
+        show(manualQuestionBlock, supported);
+        boolean on = supported && manualQuestionToggle != null
+                && manualQuestionToggle.isSelected();
+        if (manualQuestionToggle != null) {
+            manualQuestionToggle.setText(on
+                    ? "Manual distractors: On" : "Manual distractors: Off");
+        }
+        show(manualDistractorFields, on);
+        if (manualQuestionModeLabel != null) {
+            manualQuestionModeLabel.setText(on
+                    ? "Manual mode on - the question uses the title plus your five wrong answers."
+                    : "Manual mode off - questions use provider and tag data when a provider is searched.");
+        }
+        if (manualDistractorHintLabel != null) {
+            manualDistractorHintLabel.setText(
+                    "The asset title is the correct answer. Enter five different wrong answers.");
+        }
+    }
+
+    private void loadManualDistractors(List<String> distractors) {
+        List<String> values = distractors == null ? List.of() : distractors;
+        if (manualQuestionToggle != null) {
+            manualQuestionToggle.setSelected(!values.isEmpty());
+        }
+        TextField[] fields = manualDistractorFields();
+        for (int i = 0; i < fields.length; i++) {
+            if (fields[i] != null) {
+                fields[i].setText(i < values.size() ? values.get(i) : "");
+            }
+        }
+        updateManualQuestionUi();
+    }
+
+    private void setManualQuestionDisabled(boolean disabled) {
+        if (manualQuestionToggle != null) {
+            manualQuestionToggle.setDisable(disabled);
+        }
+        for (TextField field : manualDistractorFields()) {
+            if (field != null) {
+                field.setDisable(disabled);
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1866,6 +1952,36 @@ public class AddAssetDialogController {
         boolean celebrity = AssetTypes.CELEBRITY.equals(type);
         boolean editing = editContentId != null;
         int required = AssetTypes.sceneCount(type);
+        boolean manualQuestions = supportsManualQuestions(type)
+                && manualQuestionToggle != null && manualQuestionToggle.isSelected();
+        List<String> manualDistractors = List.of();
+        if (manualQuestions) {
+            List<String> values = new ArrayList<>();
+            for (TextField field : manualDistractorFields()) {
+                values.add(field == null || field.getText() == null
+                        ? "" : field.getText().trim());
+            }
+            String manualError = MainApp.service.QuestionService
+                    .validateManualDistractors(title, values);
+            if (manualError != null) {
+                showError(manualError);
+                TextField firstInvalid = null;
+                for (int i = 0; i < values.size(); i++) {
+                    if (values.get(i).isEmpty()) {
+                        firstInvalid = manualDistractorFields()[i];
+                        break;
+                    }
+                }
+                if (firstInvalid == null) {
+                    firstInvalid = manualDistractor1Field;
+                }
+                if (firstInvalid != null) {
+                    firstInvalid.requestFocus();
+                }
+                return;
+            }
+            manualDistractors = List.copyOf(values);
+        }
 
         if (celebrity) {
             boolean hasPoster = pendingCelebrityPoster != null
@@ -1887,30 +2003,11 @@ public class AddAssetDialogController {
                     return;
                 }
             }
-            // A replacement's metadata read may still be in flight.
-            for (int i = 0; i < required; i++) {
-                if (pendingFiles[i] != null && durations[i] == null) {
-                    MediaMetadataUtil.MediaInfo info = MediaMetadataUtil.read(pendingFiles[i]);
-                    if (info.durationSeconds() > 0) {
-                        durations[i] = info.durationSeconds();
-                    }
-                }
-            }
         } else {
             for (int i = 0; i < required; i++) {
                 if (pendingFiles[i] == null) {
                     showError(addingMediaError(type));
                     return;
-                }
-            }
-
-            // A metadata read may still be in flight; read anything missing now.
-            for (int i = 0; i < required; i++) {
-                if (durations[i] == null) {
-                    MediaMetadataUtil.MediaInfo info = MediaMetadataUtil.read(pendingFiles[i]);
-                    if (info.durationSeconds() > 0) {
-                        durations[i] = info.durationSeconds();
-                    }
                 }
             }
         }
@@ -1956,6 +2053,7 @@ public class AddAssetDialogController {
         boolean active = activeCheck.isSelected();
         List<String> finalGenres = AssetTypes.isGameType(type)
                 ? List.copyOf(selectedGenres) : List.of();
+        final List<String> finalManualDistractors = manualDistractors;
         TmdbMovie movieChoice = movie ? selectedMovie : null;
         GeniusSong trackChoice = song ? selectedTrack : null;
         WikidataCelebrity celebrityChoice = celebrity ? selectedCelebrity : null;
@@ -1971,6 +2069,16 @@ public class AddAssetDialogController {
         Task<Integer> saveTask = new Task<>() {
             @Override
             protected Integer call() throws Exception {
+                // Any metadata read still in flight finishes here instead of
+                // blocking the UI thread before the loader can paint.
+                for (int i = 0; i < required; i++) {
+                    if (capturedDurations[i] == null && files[i] != null) {
+                        MediaMetadataUtil.MediaInfo info = MediaMetadataUtil.read(files[i]);
+                        if (info.durationSeconds() > 0) {
+                            capturedDurations[i] = info.durationSeconds();
+                        }
+                    }
+                }
                 Integer editingId = editContentId;
                 if (editingId != null) {
                     String newPoster = null;
@@ -2055,10 +2163,15 @@ public class AddAssetDialogController {
                         }
                         AssetAdminDao.update(editingId, AdminSession.id(), title,
                                 category.toLowerCase(Locale.ROOT), finalGenres, active, hints, levels,
-                                newPoster, newTmdbId, newYear, newOverview, replacements);
+                                newPoster, newTmdbId, newYear, newOverview,
+                                finalManualDistractors, replacements);
                         if (replacement != null) {
                             replacement.commit();
                         }
+                        Object selection = movieChoice != null ? movieChoice
+                                : trackChoice != null ? trackChoice : celebrityChoice;
+                        MainApp.service.ContentImportService.afterAssetSaved(
+                                editingId, type, selection);
                         return editingId;
                     } catch (Exception ex) {
                         if (replacement != null) {
@@ -2080,6 +2193,8 @@ public class AddAssetDialogController {
                                 paths, replacementDurations)) {
                             throw new SQLException("This asset is no longer marked as deleted.");
                         }
+                        MainApp.service.ContentImportService.afterAssetSaved(
+                                restoreContentId, type, null);
                         return restoreContentId;
                     }
                     List<AssetDao.SceneInput> scenes = new ArrayList<>();
@@ -2130,8 +2245,14 @@ public class AddAssetDialogController {
                             posterFile,
                             movieChoice == null ? 0 : movieChoice.id(),
                             movieChoice == null ? 0 : movieChoice.year(),
-                            movieChoice == null ? null : movieChoice.overview());
-                    return AssetDao.insertAsset(asset);
+                            movieChoice == null ? null : movieChoice.overview(),
+                            finalManualDistractors);
+                    int insertedId = AssetDao.insertAsset(asset);
+                    Object selection = movieChoice != null ? movieChoice
+                            : trackChoice != null ? trackChoice : celebrityChoice;
+                    MainApp.service.ContentImportService.afterAssetSaved(
+                            insertedId, type, selection);
+                    return insertedId;
                 } catch (Exception ex) {
                     deleteRecursively(copy.directory());
                     deleteRecursively(copy.buildDirectory());

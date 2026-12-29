@@ -504,7 +504,7 @@ public final class PlayerTopBar {
             default -> {
                 DailyChallengeDao.State daily = loadDailyChallengeState();
                 String dailySubtitle = daily.available()
-                        ? "New challenge every day"
+                        ? "Movie + Song + Celebrity"
                         : Session.signedIn()
                                 ? "Unlocks in " + hoursPhrase(daily.hoursUntilReset(LocalDateTime.now()))
                                 : "Sign in to play";
@@ -677,8 +677,8 @@ public final class PlayerTopBar {
         kicker.getStyleClass().add("daily-modal-kicker");
         Label title = new Label("Start today's challenge?");
         title.getStyleClass().add("daily-modal-title");
-        Label body = new Label("You'll play today's mixed challenge match. "
-                + "Complete every round to finish the Daily Challenge.");
+        Label body = new Label("You'll play today's Movie, Song and Celebrity "
+                + "challenge rounds. Complete every round to finish the Daily Challenge.");
         body.getStyleClass().add("daily-modal-text");
         body.setWrapText(true);
         Label reset = new Label("A new challenge unlocks every day at 6:00 AM.");
@@ -729,12 +729,21 @@ public final class PlayerTopBar {
             if (!state.available()) {
                 return;
             }
-            GameHost.startDailyChallenge();
         } catch (Exception e) {
             info(e.getMessage() == null
                     ? "Could not start the Daily Challenge. Please try again."
                     : e.getMessage());
+            return;
         }
+        Navigator.showFlowerLoader("Preparing Daily Challenge…");
+        GameHost.startDailyChallengeAsync(
+                Navigator::hideFlowerLoader,
+                error -> {
+                    Navigator.hideFlowerLoader();
+                    info(error.getMessage() == null
+                            ? "Could not start the Daily Challenge. Please try again."
+                            : error.getMessage());
+                });
     }
 
     private void hideDailyChallengeModal() {

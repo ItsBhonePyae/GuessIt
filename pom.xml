@@ -73,6 +73,12 @@
             <artifactId>jbcrypt</artifactId>
             <version>0.4</version>
         </dependency>
+        <!-- JSON parsing/serialization for enrichment metadata and question cache -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>2.20.1</version>
+        </dependency>
         <!-- Jakarta Mail (OTP / forgot-password e-mails) -->
         <dependency>
             <groupId>jakarta.mail</groupId>

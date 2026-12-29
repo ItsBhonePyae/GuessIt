@@ -3,9 +3,6 @@ package MainApp.dao;
 import MainApp.util.DBUtil;
 import MainApp.util.Levels;
 
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,11 +10,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * All database access for a movie match.
@@ -33,19 +27,11 @@ public final class GameDao {
 
     /** A scene/clip that belongs to a movie. */
     public record SceneInfo(int sceneId, int difficulty, String filePath, double durationSeconds) {
-        public String fileName() {
-            if (filePath == null) return "";
-            int slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'));
-            return slash >= 0 ? filePath.substring(slash + 1) : filePath;
-        }
     }
 
     /** A movie the player can be shown, with its ordered scenes and hints. */
-    public record MovieInfo(int contentId, String title, String genre, String posterFile,
-                            List<SceneInfo> scenes, List<String> hints) {
-        public SceneInfo sceneAt(int index) {
-            return scenes.get(Math.max(0, Math.min(index, scenes.size() - 1)));
-        }
+    public record MovieInfo(int contentId, String title, String category, String genre,
+                            String posterFile, List<SceneInfo> scenes, List<String> hints) {
     }
 
     private GameDao() {
@@ -77,21 +63,29 @@ public final class GameDao {
         boolean filtered = isCategory(category);
         boolean celebrity = "celebrity".equalsIgnoreCase(contentType);
         String sql = """
-                SELECT c.content_id, c.title, c.poster_file,
+                SELECT c.content_id, c.title, c.category, c.poster_file,
                        (SELECT g.genre_name
                           FROM content_genre cg JOIN genre g ON g.genre_id = cg.genre_id
                          WHERE cg.content_id = c.content_id
                          ORDER BY g.genre_id LIMIT 1) AS genre_name
                   FROM content c
                  WHERE c.content_type = ? AND c.is_active = 1
+                   AND c.is_question_eligible = 1
+                   AND EXISTS (
+                       SELECT 1 FROM content_external_id ce
+                        WHERE ce.content_id = c.content_id
+                          AND ((c.content_type = 'movie' AND ce.provider = 'tmdb')
+                            OR (c.content_type = 'song' AND ce.provider IN ('itunes','genius'))
+                            OR (c.content_type = 'celebrity' AND ce.provider = 'wikidata')))
                 """ + (celebrity
                         ? " AND c.poster_file IS NOT NULL AND c.poster_file <> '' "
                         : " AND EXISTS (SELECT 1 FROM scene s WHERE s.content_id = c.content_id AND s.is_active = 1) ")
                 + (filtered ? " AND c.category = ? " : "")
                 + " ORDER BY c.title";
         List<MovieInfo> movies = new ArrayList<>();
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        try (Connection c = DBUtil.getConnection()) {
+            EnrichmentSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, contentType);
             if (filtered) {
                 ps.setString(2, category.toLowerCase(Locale.ROOT));
@@ -100,10 +94,12 @@ public final class GameDao {
                 while (rs.next()) {
                     int id = rs.getInt("content_id");
                     String title = rs.getString("title");
+                    String contentCategory = rs.getString("category");
                     String genre = rs.getString("genre_name");
-                    movies.add(new MovieInfo(id, title, genre, rs.getString("poster_file"),
+                    movies.add(new MovieInfo(id, title, contentCategory, genre, rs.getString("poster_file"),
                             loadScenes(c, id), loadHints(c, id)));
                 }
+            }
             }
         } catch (SQLException e) {
             System.err.println("Could not load movies: " + e.getMessage());
@@ -119,18 +115,27 @@ public final class GameDao {
                 SELECT COUNT(*)
                   FROM content c
                  WHERE c.content_type = ? AND c.is_active = 1
+                   AND c.is_question_eligible = 1
+                   AND EXISTS (
+                       SELECT 1 FROM content_external_id ce
+                        WHERE ce.content_id = c.content_id
+                          AND ((c.content_type = 'movie' AND ce.provider = 'tmdb')
+                            OR (c.content_type = 'song' AND ce.provider IN ('itunes','genius'))
+                            OR (c.content_type = 'celebrity' AND ce.provider = 'wikidata')))
                 """ + (celebrity
                         ? " AND c.poster_file IS NOT NULL AND c.poster_file <> '' "
                         : " AND EXISTS (SELECT 1 FROM scene s WHERE s.content_id = c.content_id AND s.is_active = 1) ")
                 + (filtered ? " AND c.category = ? " : "");
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        try (Connection c = DBUtil.getConnection()) {
+            EnrichmentSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, contentType);
             if (filtered) {
                 ps.setString(2, category.toLowerCase(Locale.ROOT));
             }
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
+            }
             }
         } catch (SQLException e) {
             System.err.println("Could not count movies: " + e.getMessage());
@@ -179,89 +184,6 @@ public final class GameDao {
             }
         }
         return hints;
-    }
-
-    /**
-     * Titles used as wrong answers in multiple-choice mode. The database comes
-     * first; when there are not enough rows yet, poster file names fill the gap
-     * so the mode still works with a small catalogue.
-     */
-    public static List<String> loadChoiceTitles(String contentType, int minimum) {
-        Set<String> titles = new LinkedHashSet<>();
-        String sql = "SELECT title FROM content WHERE content_type = ? AND is_active = 1 ORDER BY title";
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, contentType);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    String t = rs.getString(1);
-                    if (t != null && !t.isBlank()) titles.add(t.trim());
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Could not load choice titles: " + e.getMessage());
-        }
-
-        if (titles.size() < minimum && "movie".equals(contentType)) {
-            titles.addAll(posterTitles());
-        }
-        return new ArrayList<>(titles);
-    }
-
-    private static List<String> posterTitles() {
-        List<String> out = new ArrayList<>();
-        for (String folder : new String[]{"/assets/posters", "/assets/the movie posters"}) {
-            for (String name : listResourceNames(folder)) {
-                String title = prettyTitle(name);
-                if (!title.isBlank() && !out.contains(title)) out.add(title);
-            }
-        }
-        return out;
-    }
-
-    private static List<String> listResourceNames(String folder) {
-        List<String> names = new ArrayList<>();
-        URL url = GameDao.class.getResource(folder);
-        if (url != null && "file".equalsIgnoreCase(url.getProtocol())) {
-            try (Stream<Path> files = Files.list(Path.of(url.toURI()))) {
-                files.filter(Files::isRegularFile)
-                        .map(p -> p.getFileName().toString())
-                        .sorted()
-                        .forEach(names::add);
-                return names;
-            } catch (Exception ignored) {
-                // fall through to the source-tree lookup
-            }
-        }
-        Path source = Path.of("src/main/resources" + folder);
-        if (Files.isDirectory(source)) {
-            try (Stream<Path> files = Files.list(source)) {
-                files.filter(Files::isRegularFile)
-                        .map(p -> p.getFileName().toString())
-                        .sorted()
-                        .forEach(names::add);
-            } catch (Exception ignored) {
-                // nothing else we can do
-            }
-        }
-        return names;
-    }
-
-    private static String prettyTitle(String fileName) {
-        String base = fileName;
-        int dot = base.lastIndexOf('.');
-        if (dot > 0) base = base.substring(0, dot);
-        base = base.replaceAll("_ver\\d+$", "");
-        base = base.replace('_', ' ').replace('-', ' ').trim();
-        if (base.isEmpty()) return "";
-        String[] words = base.split("\\s+");
-        StringBuilder sb = new StringBuilder();
-        for (String w : words) {
-            if (sb.length() > 0) sb.append(' ');
-            sb.append(w.substring(0, 1).toUpperCase(Locale.ROOT))
-              .append(w.substring(1).toLowerCase(Locale.ROOT));
-        }
-        return sb.toString();
     }
 
     // ------------------------------------------------------------------
@@ -404,24 +326,105 @@ public final class GameDao {
 
     public static long startRound(long matchId, int roundNumber, int contentId, int sceneId)
             throws SQLException {
+        return startRound(matchId, roundNumber, contentId, sceneId, 0L);
+    }
+
+    public static long startRound(long matchId, int roundNumber, int contentId, int sceneId,
+                                  long cacheId) throws SQLException {
         String sql = """
                 INSERT INTO game_round
-                    (match_id, round_number, content_id, scene_id, scenes_viewed,
+                    (match_id, round_number, content_id, scene_id, cache_id, scenes_viewed,
                      hints_used, is_correct, skipped, points_earned, exp_earned)
-                VALUES (?, ?, ?, ?, 1, 0, 0, 0, 0, 0)
+                VALUES (?, ?, ?, ?, ?, 1, 0, 0, 0, 0, 0)
                 """;
-        try (Connection c = DBUtil.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setLong(1, matchId);
-            ps.setInt(2, roundNumber);
-            ps.setInt(3, contentId);
-            if (sceneId > 0) ps.setInt(4, sceneId); else ps.setNull(4, Types.INTEGER);
-            ps.executeUpdate();
-            try (ResultSet keys = ps.getGeneratedKeys()) {
-                if (keys.next()) return keys.getLong(1);
+        try (Connection c = DBUtil.getConnection()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setLong(1, matchId);
+                ps.setInt(2, roundNumber);
+                ps.setInt(3, contentId);
+                if (sceneId > 0) ps.setInt(4, sceneId); else ps.setNull(4, Types.INTEGER);
+                if (cacheId > 0) ps.setLong(5, cacheId); else ps.setNull(5, Types.BIGINT);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    if (keys.next()) return keys.getLong(1);
+                }
             }
         }
         throw new SQLException("Could not create the round row");
+    }
+
+    /** Binds the shared cached question served to an unfinished round. */
+    public static void bindRoundCache(long roundId, long cacheId) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE game_round SET cache_id = ? WHERE round_id = ? AND ended_at IS NULL")) {
+                if (cacheId > 0) ps.setLong(1, cacheId); else ps.setNull(1, Types.BIGINT);
+                ps.setLong(2, roundId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /**
+     * Binds the shared cache row and the shuffled option order displayed to
+     * this player's round.
+     */
+    public static void bindRoundPresentation(long roundId, long cacheId, String presentedOrder)
+            throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement("""
+                    UPDATE game_round
+                       SET cache_id = ?, presented_order = ?
+                     WHERE round_id = ? AND ended_at IS NULL
+                    """)) {
+                if (cacheId > 0) ps.setLong(1, cacheId); else ps.setNull(1, Types.BIGINT);
+                if (presentedOrder == null || presentedOrder.isBlank()) {
+                    ps.setNull(2, Types.VARCHAR);
+                } else {
+                    ps.setString(2, presentedOrder);
+                }
+                ps.setLong(3, roundId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /** Shuffled option order stored for a round, or {@code null} if none. */
+    public static String findRoundOrder(long roundId) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT presented_order FROM game_round WHERE round_id = ?")) {
+                ps.setLong(1, roundId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    return rs.getString(1);
+                }
+            }
+        }
+    }
+
+    /** Shared cache row bound to a round, or 0 when none is bound yet. */
+    public static long findRoundCacheId(long roundId) throws SQLException {
+        try (Connection c = DBUtil.getConnection()) {
+            GameSchema.ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT cache_id FROM game_round WHERE round_id = ?")) {
+                ps.setLong(1, roundId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return 0L;
+                    }
+                    Object cacheId = rs.getObject(1);
+                    return cacheId == null ? 0L : rs.getLong(1);
+                }
+            }
+        }
     }
 
     /**

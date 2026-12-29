@@ -14,6 +14,7 @@ import java.sql.SQLException;
  * game_match.resume_state      serialized progress of an unfinished match
  * game_match.content_type      widened to include celebrity and daily challenge rounds
  * user_session.session_type    'remember_me' or 'match'
+ * game_round.cache_id          shared question_cache row served to the round
  * </pre>
  */
 public final class GameSchema {
@@ -35,6 +36,8 @@ public final class GameSchema {
             addColumn(connection, "game_match", "resume_state", "TEXT NULL");
             addColumn(connection, "user_session", "session_type",
                     "ENUM('remember_me','match') NOT NULL DEFAULT 'remember_me'");
+            addColumn(connection, "game_round", "cache_id", "BIGINT NULL DEFAULT NULL");
+            addColumn(connection, "game_round", "presented_order", "VARCHAR(32) NULL DEFAULT NULL");
             widenMatchContentType(connection);
             ready = true;
         }
