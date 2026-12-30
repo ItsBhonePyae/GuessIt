@@ -161,6 +161,8 @@ public class CelebrityPlay implements PageLifecycle {
     private final GaussianBlur countdownBlur = new GaussianBlur(26);
     private Timeline countdownTimeline;
     private boolean countdownActive;
+    /** In the how-to-play tour the clock loops instead of ending the demo round. */
+    private boolean tutorialTimer;
 
     // ==================================================================
     //  Init
@@ -446,6 +448,11 @@ public class CelebrityPlay implements PageLifecycle {
         }
     }
 
+    /** Lets the how-to-play timer tick from 1:00 and loop instead of ending the demo. */
+    public void setTutorialTimer(boolean tutorial) {
+        this.tutorialTimer = tutorial;
+    }
+
     @Override
     public void onPageHidden() {
         dispose();
@@ -618,6 +625,10 @@ public class CelebrityPlay implements PageLifecycle {
 
     private void onSecond() {
         secondsLeft--;
+        if (secondsLeft <= 0 && tutorialTimer) {
+            secondsLeft = secondsPerRound;
+            lblTimer.getStyleClass().remove("timer-urgent");
+        }
         updateTimerLabel();
         if (secondsLeft <= 10 && secondsLeft > 0) {
             if (!lblTimer.getStyleClass().contains("timer-urgent")) lblTimer.getStyleClass().add("timer-urgent");

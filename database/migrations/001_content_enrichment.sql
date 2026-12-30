@@ -8,6 +8,9 @@
 -- search stored as a persistent, content-scoped reusable question cache (see
 -- GuessIt_Live_Search_Question_Cache_Guide.md).
 
+-- Question eligibility flag used by the content-scoped cache and backfill jobs.
+ALTER TABLE content ADD COLUMN is_question_eligible TINYINT NOT NULL DEFAULT 1;
+
 -- Confirmed provider identity of playable content (movies, songs, celebrities).
 CREATE TABLE IF NOT EXISTS content_external_id (
     external_id BIGINT AUTO_INCREMENT PRIMARY KEY,

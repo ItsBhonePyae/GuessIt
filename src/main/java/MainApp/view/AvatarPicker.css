@@ -159,7 +159,10 @@
 }
 .avatar-crop-slider .track {
     -fx-background-color: #4A4A4A;
-    -fx-background-radius: 999;
+    /* Keep the radius small: a huge radius (999) makes JavaFX compute a
+       runaway preferred width for the track and the slider draws outside
+       the zoom panel. */
+    -fx-background-radius: 2;
     -fx-pref-height: 4;
 }
 .avatar-crop-slider .thumb {

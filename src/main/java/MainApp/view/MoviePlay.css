@@ -988,6 +988,7 @@
 .tutorial-next {
     -fx-background-color: -pt-primary;
     -fx-text-fill: -pt-on-primary;
+    -fx-font-size: 12.5px;
     -fx-font-weight: bold;
     -fx-font-style: normal;
     -fx-background-radius: 7;
@@ -1001,6 +1002,7 @@
     -fx-border-radius: 7;
     -fx-border-width: 1;
     -fx-text-fill: -pt-text;
+    -fx-font-size: 12.5px;
     -fx-font-style: normal;
     -fx-background-radius: 7;
     -fx-padding: 8 16;
@@ -1013,6 +1015,7 @@
 .tutorial-skip {
     -fx-background-color: transparent;
     -fx-text-fill: -pt-muted;
+    -fx-font-size: 12.5px;
     -fx-font-style: normal;
     -fx-padding: 8 6;
     -fx-cursor: hand;

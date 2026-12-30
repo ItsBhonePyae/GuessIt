@@ -26,11 +26,12 @@ import MainApp.util.Branding;
 import MainApp.util.ModalPositioning;
 import org.kordamp.ikonli.feather.Feather;
 import javafx.concurrent.Task;
-import javafx.animation.Animation;
 import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.RotateTransition;
-import javafx.animation.TranslateTransition;
+import javafx.animation.Timeline;
 import javafx.util.Duration;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -125,15 +126,11 @@ public class AddAssetDialogController {
     @FXML private GridPane categoryGenreGrid;
     @FXML private ToggleButton internationalToggle;
     @FXML private ToggleButton domesticToggle;
+    @FXML private ScrollPane genreScroll;
     @FXML private FlowPane genreTags;
     @FXML private TextField genreInput;
     @FXML private Button addGenreButton;
     @FXML private CheckBox activeCheck;
-    @FXML private VBox hintsBlock;
-    @FXML private TextField hint1Field;
-    @FXML private TextField hint2Field;
-    @FXML private TextField hint3Field;
-    @FXML private Label hintsHintLabel;
     @FXML private VBox manualQuestionBlock;
     @FXML private Label manualQuestionModeLabel;
     @FXML private ToggleButton manualQuestionToggle;
@@ -150,9 +147,18 @@ public class AddAssetDialogController {
     @FXML private StackPane scene1CardWrap;
     @FXML private StackPane scene2CardWrap;
     @FXML private StackPane scene3CardWrap;
-    @FXML private HBox scene1Card;
-    @FXML private HBox scene2Card;
-    @FXML private HBox scene3Card;
+    @FXML private VBox scene1Card;
+    @FXML private VBox scene2Card;
+    @FXML private VBox scene3Card;
+    @FXML private VBox scene1HintPane;
+    @FXML private VBox scene2HintPane;
+    @FXML private VBox scene3HintPane;
+    @FXML private TextField scene1HintField;
+    @FXML private TextField scene2HintField;
+    @FXML private TextField scene3HintField;
+    @FXML private Button scene1HintButton;
+    @FXML private Button scene2HintButton;
+    @FXML private Button scene3HintButton;
     @FXML private Label scene1NameLabel;
     @FXML private Label scene2NameLabel;
     @FXML private Label scene3NameLabel;
@@ -177,12 +183,8 @@ public class AddAssetDialogController {
     @FXML private TextField tmdbSearchField;
     @FXML private Label searchTitleLabel;
     @FXML private Button tmdbSearchButton;
-    @FXML private Label tmdbStatusLabel;
-    @FXML private Label tmdbEmptyLabel;
-    @FXML private Label lookupHintLabel;
     @FXML private ListView<Object> tmdbResults;
     @FXML private StackPane tmdbLoading;
-    @FXML private Region skeletonShine;
     @FXML private HBox tmdbSelection;
     @FXML private Button clearTmdbButton;
     @FXML private StackPane posterPreview;
@@ -203,6 +205,8 @@ public class AddAssetDialogController {
     private final Double[] durations = new Double[3];
     private final long[] readTokens = new long[3];
     private final boolean[] editExistingCleared = new boolean[3];
+    private final Timeline[] hintAnimations = new Timeline[3];
+    private final boolean[] hintOpen = new boolean[3];
     private final List<String> selectedGenres = new ArrayList<>();
     private final List<Integer> editDifficulties = new ArrayList<>();
 
@@ -221,7 +225,6 @@ public class AddAssetDialogController {
     private RotateTransition saveSpin;
     private final PauseTransition searchTypingDebounce =
             new PauseTransition(Duration.millis(600));
-    private TranslateTransition shimmer;
     private double dragOffsetX;
     private double dragOffsetY;
 
@@ -292,9 +295,13 @@ public class AddAssetDialogController {
         renderGenreTags();
         activeCheck.setSelected(data.active());
 
-        TextField[] hintFields = {hint1Field, hint2Field, hint3Field};
+        TextField[] hintFields = hintFields();
         for (int i = 0; i < hintFields.length; i++) {
-            hintFields[i].setText(i < data.hints().size() ? data.hints().get(i) : "");
+            String hint = i < data.hints().size() ? data.hints().get(i) : "";
+            hintFields[i].setText(hint);
+            if (!hint.isBlank()) {
+                showHintPaneImmediately(i);
+            }
         }
         loadManualDistractors(data.manualDistractors());
 
@@ -329,17 +336,10 @@ public class AddAssetDialogController {
         setTypeTogglesDisabled(true);
 
         if (AssetTypes.isGameType(type) && tmdbSearchField != null) {
-            tmdbStatusLabel.setText(data.posterFile() == null || data.posterFile().isBlank()
-                    ? "No poster yet - search to add one (optional)"
-                    : "Current poster loaded — search to replace it (optional)");
             showStoredPoster(data);
         }
         if (AssetTypes.CELEBRITY.equals(type)) {
             renderCelebrityPoster();
-            boolean hasPoster = data.posterFile() != null && !data.posterFile().isBlank();
-            tmdbStatusLabel.setText(hasPoster
-                    ? "Current poster loaded — search Wikidata to replace it (optional)"
-                    : "No poster yet — search Wikidata or upload one");
         }
     }
 
@@ -415,9 +415,13 @@ public class AddAssetDialogController {
         renderGenreTags();
         activeCheck.setSelected(false);
 
-        TextField[] hintFields = {hint1Field, hint2Field, hint3Field};
+        TextField[] hintFields = hintFields();
         for (int i = 0; i < hintFields.length; i++) {
-            hintFields[i].setText(i < data.hints().size() ? data.hints().get(i) : "");
+            String hint = i < data.hints().size() ? data.hints().get(i) : "";
+            hintFields[i].setText(hint);
+            if (!hint.isBlank()) {
+                showHintPaneImmediately(i);
+            }
         }
         loadManualDistractors(data.manualDistractors());
 
@@ -447,9 +451,16 @@ public class AddAssetDialogController {
         addGenreButton.setDisable(true);
         genreTags.setDisable(true);
         activeCheck.setDisable(true);
-        hint1Field.setDisable(true);
-        hint2Field.setDisable(true);
-        hint3Field.setDisable(true);
+        for (TextField field : hintFields()) {
+            if (field != null) {
+                field.setDisable(true);
+            }
+        }
+        for (Button button : hintButtons()) {
+            if (button != null) {
+                button.setDisable(true);
+            }
+        }
         setManualQuestionDisabled(true);
         chooseCelebrityPosterButton.setDisable(true);
         clearCelebrityPosterButton.setDisable(true);
@@ -457,7 +468,6 @@ public class AddAssetDialogController {
         if (tmdbSearchField != null) {
             tmdbSearchField.setDisable(true);
             tmdbSearchButton.setDisable(true);
-            tmdbStatusLabel.setText("Restoring keeps the original title, genre and poster.");
         }
     }
 
@@ -597,8 +607,17 @@ public class AddAssetDialogController {
         Icons.on(scene3ClearButton, Feather.X, 10);
 
         internationalToggle.setSelected(true);
+        genreScroll.prefHeightProperty().bind(javafx.beans.binding.Bindings.createDoubleBinding(() -> {
+            double width = genreTags.getWidth() > 0 ? genreTags.getWidth() : 380;
+            double contentHeight = genreTags.prefHeight(width);
+            return Math.max(34, Math.min(130, contentHeight + 2));
+        }, genreTags.widthProperty(), genreTags.getChildrenUnmodifiable()));
+        // Keep the VBox from shrinking the list below its content height; once
+        // it reaches the cap the inner scroll bar takes over.
+        genreScroll.minHeightProperty().bind(genreScroll.prefHeightProperty());
         renderGenreTags();
         initSaveLoader();
+        configureHintPanes();
 
         selectType(AssetTypes.MOVIE);
         configureTmdb();
@@ -625,6 +644,11 @@ public class AddAssetDialogController {
         scene1Card.setMaxWidth(Double.MAX_VALUE);
         scene2Card.setMaxWidth(Double.MAX_VALUE);
         scene3Card.setMaxWidth(Double.MAX_VALUE);
+        // Let a sliding hint pane grow the card instead of being squeezed
+        // by the scroll pane's fit-to-height layout.
+        scene1CardWrap.setMinHeight(Region.USE_PREF_SIZE);
+        scene2CardWrap.setMinHeight(Region.USE_PREF_SIZE);
+        scene3CardWrap.setMinHeight(Region.USE_PREF_SIZE);
         StackPane.setMargin(scene1Card, cardInset);
         StackPane.setMargin(scene2Card, cardInset);
         StackPane.setMargin(scene3Card, cardInset);
@@ -739,7 +763,6 @@ public class AddAssetDialogController {
     private void updateSearchUi(String type) {
         boolean movie = AssetTypes.MOVIE.equals(type);
         boolean song = AssetTypes.SONG.equals(type);
-        boolean celebrity = AssetTypes.CELEBRITY.equals(type);
         if (searchTitleLabel != null) {
             searchTitleLabel.setText(movie ? "Find a movie"
                     : song ? "Find a song" : "Find a celebrity");
@@ -750,30 +773,6 @@ public class AddAssetDialogController {
                     : song ? "Song or artist, then Enter"
                     : "Celebrity name, then Enter");
         }
-        if (lookupHintLabel != null) {
-            lookupHintLabel.setText(celebrity
-                    ? "Pick a match to fill the name and poster, or enter the name manually and upload your own poster."
-                    : "Pick a match to fill the title, category, genres and poster, or enter everything manually and upload an optional poster.");
-        }
-        if (tmdbStatusLabel == null) {
-            return;
-        }
-        if (movie) {
-            tmdbStatusLabel.setText(TmdbConfig.configured()
-                    ? "Search a title to fill the form"
-                    : "Movie search is not set up yet (missing API key).");
-            showEmptyState(TmdbConfig.configured() ? null : "Type a movie title to search.");
-        } else if (song) {
-            tmdbStatusLabel.setText(GeniusConfig.configured()
-                    ? "Search by song title or artist"
-                    : "Song search is not set up yet (missing API key).");
-            showEmptyState(GeniusConfig.configured()
-                    ? "Type a song title or artist name to search."
-                    : "Add the song search key to .env (or set the environment variable).");
-        } else if (celebrity) {
-            tmdbStatusLabel.setText("Search Wikidata for a name and poster");
-            showEmptyState("Type a celebrity name to search Wikidata.");
-        }
     }
 
     @FXML
@@ -783,34 +782,28 @@ public class AddAssetDialogController {
         boolean movieSearch = AssetTypes.MOVIE.equals(type);
         boolean songSearch = AssetTypes.SONG.equals(type);
         boolean celebritySearch = AssetTypes.CELEBRITY.equals(type);
+        errorLabel.setText("");
         if (query.isEmpty()) {
-            String message = movieSearch
+            errorLabel.setText(movieSearch
                     ? "Type a movie title first."
                     : songSearch ? "Type a song title or artist first."
-                    : "Type a celebrity name first.";
-            tmdbStatusLabel.setText(message);
-            showEmptyState(message);
+                    : "Type a celebrity name first.");
             return;
         }
         if (movieSearch && !TmdbConfig.configured()) {
-            String message = "Movie search is not set up yet (missing API key). "
-                    + "Fill the fields manually.";
-            tmdbStatusLabel.setText(message);
-            showEmptyState(message);
+            errorLabel.setText("Movie search is not set up yet (missing API key). "
+                    + "Fill the fields manually.");
             return;
         }
         if (songSearch && !GeniusConfig.configured()) {
-            String message = "Song search is not set up yet (missing API key). "
-                    + "Add the song search key to .env or set the environment variable.";
-            tmdbStatusLabel.setText(message);
-            showEmptyState(message);
+            errorLabel.setText("Song search is not set up yet (missing API key). "
+                    + "Add the song search key to .env or set the environment variable.");
             return;
         }
         if (!movieSearch && !songSearch && !celebritySearch) {
             return;
         }
 
-        tmdbStatusLabel.setText("Searching…");
         tmdbSearchButton.setDisable(true);
         int token = ++searchRequest;
         startTmdbLoading();
@@ -833,10 +826,6 @@ public class AddAssetDialogController {
                 boolean found = !movies.isEmpty();
                 tmdbResults.setVisible(found);
                 tmdbResults.setManaged(found);
-                tmdbStatusLabel.setText(found
-                        ? movies.size() + " result(s) — pick the movie"
-                        : "No match. Fill the fields below manually.");
-                showEmptyState(found ? null : "No match. Fill the fields below manually.");
             });
             task.setOnFailed(event -> handleSearchFailure(token, task.getException()));
             Thread thread = new Thread(task, "tmdb-search");
@@ -860,11 +849,6 @@ public class AddAssetDialogController {
                 boolean found = !tracks.isEmpty();
                 tmdbResults.setVisible(found);
                 tmdbResults.setManaged(found);
-                tmdbStatusLabel.setText(found
-                        ? tracks.size() + " result(s) - pick the song"
-                        : "No match. Try another song or artist, or fill the fields manually.");
-                showEmptyState(found ? null
-                        : "No match. Try another song or artist, or fill the fields manually.");
             });
             task.setOnFailed(event -> handleSearchFailure(token, task.getException()));
             Thread thread = new Thread(task, "genius-search");
@@ -888,11 +872,6 @@ public class AddAssetDialogController {
                 boolean found = !people.isEmpty();
                 tmdbResults.setVisible(found);
                 tmdbResults.setManaged(found);
-                tmdbStatusLabel.setText(found
-                        ? people.size() + " result(s) - pick the celebrity"
-                        : "No match. Fill the fields below and upload a poster manually.");
-                showEmptyState(found ? null
-                        : "No match. Try another name or fill the fields manually.");
             });
             task.setOnFailed(event -> handleSearchFailure(token, task.getException()));
             Thread thread = new Thread(task, "wikidata-search");
@@ -908,56 +887,25 @@ public class AddAssetDialogController {
         }
         tmdbSearchButton.setDisable(false);
         stopTmdbLoading();
-        String error = message(exception);
-        tmdbStatusLabel.setText(error);
-        showEmptyState(error);
+        errorLabel.setText(message(exception));
     }
 
-    /** Skeleton rows with a shine sweeping left to right while the search runs. */
+    /** Shows only the "Searching..." label while a search is running. */
     private void startTmdbLoading() {
         tmdbResults.setVisible(false);
         tmdbResults.setManaged(false);
-        showEmptyState(null);
-        if (tmdbLoading == null || skeletonShine == null) {
+        if (tmdbLoading == null) {
             return;
         }
         tmdbLoading.setVisible(true);
         tmdbLoading.setManaged(true);
-
-        Rectangle clip = new Rectangle();
-        clip.widthProperty().bind(tmdbLoading.widthProperty());
-        clip.heightProperty().bind(tmdbLoading.heightProperty());
-        tmdbLoading.setClip(clip);
-
-        skeletonShine.setTranslateX(-160);
-        shimmer = new TranslateTransition(Duration.millis(1100), skeletonShine);
-        shimmer.setFromX(-160);
-        shimmer.setToX(1000);
-        shimmer.setInterpolator(Interpolator.LINEAR);
-        shimmer.setCycleCount(Animation.INDEFINITE);
-        shimmer.play();
     }
 
     private void stopTmdbLoading() {
-        if (shimmer != null) {
-            shimmer.stop();
-            shimmer = null;
-        }
         if (tmdbLoading != null) {
             tmdbLoading.setVisible(false);
             tmdbLoading.setManaged(false);
         }
-    }
-
-    /** Inline message under the search bar when there is nothing to list. */
-    private void showEmptyState(String message) {
-        if (tmdbEmptyLabel == null) {
-            return;
-        }
-        boolean show = message != null && !message.isBlank();
-        tmdbEmptyLabel.setText(show ? message : "");
-        tmdbEmptyLabel.setVisible(show);
-        tmdbEmptyLabel.setManaged(show);
     }
 
     private void pickTmdbMovie(TmdbMovie movie) {
@@ -967,7 +915,6 @@ public class AddAssetDialogController {
         showSelection(movie);
         tmdbResults.setVisible(false);
         tmdbResults.setManaged(false);
-        tmdbStatusLabel.setText("Loading details…");
 
         Task<TmdbMovie> task = new Task<>() {
             @Override
@@ -980,10 +927,10 @@ public class AddAssetDialogController {
             selectedMovie = full;
             applyTmdbToForm(full);
             showSelection(full);
-            tmdbStatusLabel.setText("Filled from the match — check the fields below.");
         });
-        task.setOnFailed(event -> tmdbStatusLabel.setText(
-                "Filled from the result; extra details unavailable."));
+        task.setOnFailed(event -> {
+            // The search result already filled the form.
+        });
 
         Thread thread = new Thread(task, "tmdb-details");
         thread.setDaemon(true);
@@ -1003,8 +950,6 @@ public class AddAssetDialogController {
         // Fill a genre immediately so the tag is visible while details load;
         // the background lookup replaces it with the real genre when known.
         applyGeniusToForm(track, "Music");
-        tmdbStatusLabel.setText("Loading song details and genre…");
-        showEmptyState(null);
 
         Task<GeniusPick> task = new Task<>() {
             @Override
@@ -1036,14 +981,12 @@ public class AddAssetDialogController {
             selectedTrack = full;
             applyGeniusToForm(full, picked.genre());
             showTrackSelection(full);
-            tmdbStatusLabel.setText("Filled from the song match — genre: " + picked.genre() + ". Check the fields below.");
         });
         task.setOnFailed(event -> {
             if (selectedTrack == null || selectedTrack.id() != track.id()) {
                 return;
             }
             applyGeniusToForm(track, "Music");
-            tmdbStatusLabel.setText("Filled from the song match — genre: Music. Check the fields below.");
         });
         Thread thread = new Thread(task, "genius-details");
         thread.setDaemon(true);
@@ -1065,10 +1008,6 @@ public class AddAssetDialogController {
         tmdbResults.getSelectionModel().clearSelection();
         showCelebritySelection(celebrity);
         renderCelebrityPoster();
-        tmdbStatusLabel.setText(celebrity.hasPoster()
-                ? "Filled from Wikidata - check the name and poster below."
-                : "Name filled from Wikidata, but no poster was found - upload one manually.");
-        showEmptyState(null);
     }
 
     private void showCelebritySelection(WikidataCelebrity celebrity) {
@@ -1252,11 +1191,9 @@ public class AddAssetDialogController {
             if (AssetTypes.CELEBRITY.equals(selectedType())) {
                 tmdbSelection.setVisible(false);
                 tmdbSelection.setManaged(false);
-                tmdbStatusLabel.setText("Selection cleared — showing the saved poster.");
                 renderCelebrityPoster();
             } else {
                 // Put the saved poster and metadata back instead of an empty card.
-                tmdbStatusLabel.setText("Showing the saved poster again — search to replace it.");
                 showStoredPoster(editData);
             }
             return;
@@ -1266,9 +1203,6 @@ public class AddAssetDialogController {
         showPosterPlaceholder();
         if (AssetTypes.CELEBRITY.equals(selectedType())) {
             renderCelebrityPoster();
-            tmdbStatusLabel.setText("Selection cleared — enter a name and choose a poster.");
-        } else {
-            tmdbStatusLabel.setText("Selection cleared — the fields are yours to edit.");
         }
     }
 
@@ -1328,10 +1262,15 @@ public class AddAssetDialogController {
         }
         selectedGenres.add(text);
         genreInput.clear();
-        renderGenreTags();
+        renderGenreTags(true);
     }
 
     private void renderGenreTags() {
+        renderGenreTags(false);
+    }
+
+    private void renderGenreTags(boolean revealLast) {
+        double previousScroll = genreScroll.getVvalue();
         genreTags.getChildren().clear();
         for (String genre : selectedGenres) {
             Label name = new Label(genre);
@@ -1353,6 +1292,7 @@ public class AddAssetDialogController {
             empty.getStyleClass().add("genre-tags-empty");
             genreTags.getChildren().add(empty);
         }
+        Platform.runLater(() -> genreScroll.setVvalue(revealLast ? 1 : previousScroll));
     }
 
     private static void setDifficultyLabel(Label label, int level) {
@@ -1441,7 +1381,6 @@ public class AddAssetDialogController {
         show(lookupBlock, hasLookup);
         show(celebrityPosterBlock, showPosterUpload);
         show(categoryGenreGrid, game);
-        show(hintsBlock, game);
         show(scenesBlock, hasScenes);
 
         if (posterBlockTitleLabel != null && posterBlockHintLabel != null) {
@@ -1463,11 +1402,25 @@ public class AddAssetDialogController {
         show(scene1CardWrap, hasScenes);
         show(scene2CardWrap, movie);
         show(scene3CardWrap, movie);
-        show(scene1DifficultyLabel, game);
-        show(scene2DifficultyLabel, movie);
-        show(scene3DifficultyLabel, movie);
-        show(hint2Field, movie);
-        show(hint3Field, movie);
+        show(scene1DifficultyLabel, false);
+        show(scene2DifficultyLabel, false);
+        show(scene3DifficultyLabel, false);
+
+        boolean scene1HasHint = movie || song;
+        show(scene1HintButton, scene1HasHint);
+        show(scene2HintButton, movie);
+        show(scene3HintButton, movie);
+        setHintAvailable(0, scene1HasHint);
+        setHintAvailable(1, movie);
+        setHintAvailable(2, movie);
+        for (int i = 0; i < 3; i++) {
+            TextField hintField = hintFields()[i];
+            if (hintField != null) {
+                hintField.setPromptText(movie
+                        ? "Hint for scene " + (i + 1) + " (optional)"
+                        : "Hint for this song (optional)");
+            }
+        }
 
         if (movie) {
             setDifficultyLabel(scene1DifficultyLabel, 3);
@@ -1475,16 +1428,12 @@ public class AddAssetDialogController {
             setDifficultyLabel(scene3DifficultyLabel, 1);
             scenesTitleLabel.setText("Scenes");
             scenesHintLabel.setText("Choose three clips — difficulty follows file order (3 → 1).");
-            hintsHintLabel.setText("Shown to the player from easiest to hardest. Leave a hint blank to skip it.");
-            hint1Field.setPromptText("Hint 1 (easiest)");
             dialogSubtitleLabel.setText("Add a movie with three scenes");
             titleField.setPromptText("e.g. The Lord of the Rings");
         } else if (song) {
             setDifficultyLabel(scene1DifficultyLabel, 1);
             scenesTitleLabel.setText("Audio file");
             scenesHintLabel.setText("Choose one song — duration is read from the file.");
-            hintsHintLabel.setText("One hint for the song. Leave it blank to skip it.");
-            hint1Field.setPromptText("Hint");
             dialogSubtitleLabel.setText("Add a song with one audio file");
             titleField.setPromptText("e.g. Blinding Lights");
         } else if (esterEgg) {
@@ -1726,6 +1675,188 @@ public class AddAssetDialogController {
         Label placeholder = new Label("🖼");
         placeholder.getStyleClass().add("poster-placeholder");
         celebrityPosterPreview.getChildren().add(placeholder);
+    }
+
+    // ------------------------------------------------------------------
+    // Per-scene hint inputs
+    // ------------------------------------------------------------------
+
+    private TextField[] hintFields() {
+        return new TextField[] {scene1HintField, scene2HintField, scene3HintField};
+    }
+
+    private VBox[] hintPanes() {
+        return new VBox[] {scene1HintPane, scene2HintPane, scene3HintPane};
+    }
+
+    private Button[] hintButtons() {
+        return new Button[] {scene1HintButton, scene2HintButton, scene3HintButton};
+    }
+
+    private void configureHintPanes() {
+        for (int i = 0; i < 3; i++) {
+            VBox pane = hintPanes()[i];
+            if (pane == null) {
+                continue;
+            }
+            Rectangle clip = new Rectangle();
+            clip.widthProperty().bind(pane.widthProperty());
+            clip.heightProperty().bind(pane.heightProperty());
+            pane.setClip(clip);
+            collapseHintPane(pane);
+            pane.setVisible(false);
+            pane.setManaged(false);
+        }
+    }
+
+    private void collapseHintPane(VBox pane) {
+        pane.setMinHeight(0);
+        pane.setPrefHeight(0);
+        pane.setMaxHeight(0);
+        pane.setOpacity(0);
+        pane.setTranslateY(-6);
+    }
+
+    private void setHintAvailable(int index, boolean available) {
+        Button button = hintButtons()[index];
+        VBox pane = hintPanes()[index];
+        if (button != null) {
+            button.setVisible(available);
+            button.setManaged(available);
+        }
+        if (!available && pane != null) {
+            if (hintAnimations[index] != null) {
+                hintAnimations[index].stop();
+                hintAnimations[index] = null;
+            }
+            hintOpen[index] = false;
+            pane.setVisible(false);
+            pane.setManaged(false);
+            collapseHintPane(pane);
+            updateHintButtonState(index, false);
+        }
+    }
+
+    @FXML
+    private void onToggleHint1() {
+        toggleHint(0);
+    }
+
+    @FXML
+    private void onToggleHint2() {
+        toggleHint(1);
+    }
+
+    @FXML
+    private void onToggleHint3() {
+        toggleHint(2);
+    }
+
+    private void toggleHint(int index) {
+        VBox pane = hintPanes()[index];
+        if (pane == null) {
+            return;
+        }
+        boolean open = !hintOpen[index];
+        hintOpen[index] = open;
+        animateHint(index, open);
+    }
+
+    private void animateHint(int index, boolean open) {
+        VBox pane = hintPanes()[index];
+        TextField field = hintFields()[index];
+        if (pane == null || field == null) {
+            return;
+        }
+        if (hintAnimations[index] != null) {
+            hintAnimations[index].stop();
+        }
+        double targetHeight = open ? measuredHintHeight(index) : 0;
+        double startHeight = pane.isVisible()
+                ? (pane.getHeight() > 0 ? pane.getHeight() : targetHeight)
+                : 0;
+        if (!open && !pane.isVisible()) {
+            return;
+        }
+        double startOpacity = pane.isVisible() ? pane.getOpacity() : 0;
+        double startTranslate = pane.isVisible() ? pane.getTranslateY() : -6;
+
+        pane.setMinHeight(0);
+        pane.setPrefHeight(startHeight);
+        pane.setMaxHeight(startHeight);
+        pane.setOpacity(startOpacity);
+        pane.setTranslateY(startTranslate);
+        pane.setVisible(true);
+        pane.setManaged(true);
+        updateHintButtonState(index, open);
+
+        Timeline timeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(pane.prefHeightProperty(), startHeight, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.maxHeightProperty(), startHeight, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.opacityProperty(), startOpacity, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.translateYProperty(), startTranslate, Interpolator.EASE_BOTH)),
+                new KeyFrame(Duration.millis(180),
+                        new KeyValue(pane.prefHeightProperty(), targetHeight, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.maxHeightProperty(), targetHeight, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.opacityProperty(), open ? 1 : 0, Interpolator.EASE_BOTH),
+                        new KeyValue(pane.translateYProperty(), open ? 0 : -6, Interpolator.EASE_BOTH)));
+        timeline.setOnFinished(event -> {
+            hintAnimations[index] = null;
+            if (open) {
+                pane.setPrefHeight(targetHeight);
+                pane.setMaxHeight(targetHeight);
+                field.requestFocus();
+            } else {
+                pane.setVisible(false);
+                pane.setManaged(false);
+                collapseHintPane(pane);
+            }
+        });
+        hintAnimations[index] = timeline;
+        timeline.play();
+    }
+
+    private double measuredHintHeight(int index) {
+        VBox pane = hintPanes()[index];
+        TextField field = hintFields()[index];
+        if (pane == null || field == null) {
+            return 0;
+        }
+        double width = pane.getWidth() > 0 ? pane.getWidth() : 360;
+        // 10px top padding from the .scene-hint-pane style.
+        return Math.max(1, field.prefHeight(width) + 10);
+    }
+
+    private void showHintPaneImmediately(int index) {
+        VBox pane = hintPanes()[index];
+        if (pane == null) {
+            return;
+        }
+        if (hintAnimations[index] != null) {
+            hintAnimations[index].stop();
+            hintAnimations[index] = null;
+        }
+        hintOpen[index] = true;
+        pane.setMinHeight(0);
+        pane.setPrefHeight(Region.USE_COMPUTED_SIZE);
+        pane.setMaxHeight(Region.USE_COMPUTED_SIZE);
+        pane.setOpacity(1);
+        pane.setTranslateY(0);
+        pane.setVisible(true);
+        pane.setManaged(true);
+        updateHintButtonState(index, true);
+    }
+
+    private void updateHintButtonState(int index, boolean open) {
+        Button button = hintButtons()[index];
+        if (button == null) {
+            return;
+        }
+        button.getStyleClass().remove("hint-toggle-button-open");
+        if (open) {
+            button.getStyleClass().add("hint-toggle-button-open");
+        }
     }
 
     // ------------------------------------------------------------------
@@ -2020,10 +2151,10 @@ public class AddAssetDialogController {
 
         List<String> hints = new ArrayList<>();
         if (AssetTypes.isGameType(type)) {
-            addHint(hints, hint1Field);
-            if (movie) {
-                addHint(hints, hint2Field);
-                addHint(hints, hint3Field);
+            int hintCount = movie ? 3 : 1;
+            TextField[] hintFields = hintFields();
+            for (int i = 0; i < hintCount; i++) {
+                addHint(hints, hintFields[i]);
             }
         }
 

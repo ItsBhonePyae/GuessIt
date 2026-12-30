@@ -244,6 +244,8 @@ public class MoviePlay implements PageLifecycle {
     private Timeline countdownTimeline;
     private boolean countdownActive;
     private boolean countdownHold;
+    /** In the how-to-play tour the clock loops instead of ending the demo round. */
+    private boolean tutorialTimer;
     private final List<Animation> transientAnimations = new ArrayList<>();
     private EventHandler<KeyEvent> escapeFilter;
     private EventHandler<KeyEvent> spaceFilter;
@@ -890,6 +892,11 @@ public class MoviePlay implements PageLifecycle {
         if (countdownActive) {
             finishCountdown();
         }
+    }
+
+    /** Lets the how-to-play timer tick from 1:00 and loop instead of ending the demo. */
+    public void setTutorialTimer(boolean tutorial) {
+        this.tutorialTimer = tutorial;
     }
 
     /** Pauses playback without locking the round (used by the how-to-play tour). */
@@ -1884,6 +1891,10 @@ public class MoviePlay implements PageLifecycle {
 
     private void onSecond() {
         secondsLeft--;
+        if (secondsLeft <= 0 && tutorialTimer) {
+            secondsLeft = secondsPerRound;
+            lblTimer.getStyleClass().remove("timer-urgent");
+        }
         updateTimerLabel();
         if (secondsLeft <= 10 && secondsLeft > 0) {
             if (!lblTimer.getStyleClass().contains("timer-urgent")) lblTimer.getStyleClass().add("timer-urgent");

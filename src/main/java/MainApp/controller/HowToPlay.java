@@ -223,10 +223,11 @@ final class HowToPlay {
                     tour.exit();
                 }
             });
+            play.setTutorialTimer(true);
             // roundId 0: this demo never touches the database.
             play.startRound(new MoviePlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
                     scenes, movie.hints(), options, List.of(),
-                    movie.contentId(), 0L, 300, 0, "movie", movie.posterFile(), validator));
+                    movie.contentId(), 0L, 60, 0, "movie", movie.posterFile(), validator));
             // The tour is about the buttons, not the 3-2-1 intro.
             play.skipCountdown();
 
@@ -295,7 +296,8 @@ final class HowToPlay {
                     HowToPlay.class.getResource("/fxml/MainApp/PlayCelebrity.fxml"));
             Parent root = loader.load();
             CelebrityPlay play = loader.getController();
-            HowToPlay tour = new HowToPlay(root, play::pauseRound, play::dispose,
+            // No video in celebrity rounds: let the timer keep ticking during the tour.
+            HowToPlay tour = new HowToPlay(root, () -> { }, play::dispose,
                     "celebrity", CELEBRITY_STEPS, "celebrity");
 
             play.setListener(new CelebrityPlay.RoundListener() {
@@ -305,10 +307,11 @@ final class HowToPlay {
                 }
             });
             play.setGuessImage(PosterStore.load(celebrity.posterFile(), 900));
+            play.setTutorialTimer(true);
             // roundId 0: this demo never touches the database.
             play.startRound(new CelebrityPlay.RoundConfig(0, 1, 1, GameDao.MODE_CHOICE,
                     celebrity.hints(), options, List.of(),
-                    celebrity.contentId(), 0L, 300, 0, validator));
+                    celebrity.contentId(), 0L, 60, 0, validator));
             play.skipCountdown();
 
             Navigator.hideFlowerLoader();
