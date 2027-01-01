@@ -26,11 +26,26 @@ public final class SyncJobDao {
     /** Enqueues a job, reusing an already pending/processing identical job. */
     public static long enqueue(Integer contentId, String provider, String jobType)
             throws SQLException {
+        return enqueue(contentId, provider, jobType, true);
+    }
+
+    /**
+     * Enqueues a fresh-pending job. An already pending identical job is reused,
+     * but a job currently processing does not swallow a newer change: a new
+     * pending row is appended so the latest saved state is processed next.
+     */
+    public static long enqueuePending(Integer contentId, String provider, String jobType)
+            throws SQLException {
+        return enqueue(contentId, provider, jobType, false);
+    }
+
+    private static long enqueue(Integer contentId, String provider, String jobType,
+                                boolean reuseProcessing) throws SQLException {
         String p = normalizeProvider(provider);
         String type = jobType == null || jobType.isBlank() ? "enrich" : jobType.trim();
         try (Connection c = DBUtil.getConnection()) {
             EnrichmentSchema.ensure(c);
-            Long existing = findActive(c, contentId, p, type);
+            Long existing = findActive(c, contentId, p, type, reuseProcessing);
             if (existing != null) {
                 return existing;
             }
@@ -57,13 +72,16 @@ public final class SyncJobDao {
         throw new SQLException("Could not enqueue sync job.");
     }
 
-    private static Long findActive(Connection c, Integer contentId, String provider, String jobType)
+    private static Long findActive(Connection c, Integer contentId, String provider,
+                                   String jobType, boolean reuseProcessing)
             throws SQLException {
+        String statuses = reuseProcessing
+                ? "IN ('pending','processing')" : "= 'pending'";
         String sql = contentId == null
                 ? "SELECT job_id FROM api_sync_job WHERE content_id IS NULL "
-                + "AND provider = ? AND job_type = ? AND job_status IN ('pending','processing') LIMIT 1"
+                + "AND provider = ? AND job_type = ? AND job_status " + statuses + " LIMIT 1"
                 : "SELECT job_id FROM api_sync_job WHERE content_id = ? "
-                + "AND provider = ? AND job_type = ? AND job_status IN ('pending','processing') LIMIT 1";
+                + "AND provider = ? AND job_type = ? AND job_status " + statuses + " LIMIT 1";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             int i = 1;
             if (contentId != null) {

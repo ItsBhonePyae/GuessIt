@@ -1,6 +1,7 @@
 package MainApp.controller;
 
 import atlantafx.base.controls.Popover;
+import MainApp.dao.GCoinDao;
 import MainApp.model.QuestionOption;
 import MainApp.util.AudioWaveform;
 import MainApp.util.PageLifecycle;
@@ -88,7 +89,8 @@ public class MoviePlay implements PageLifecycle {
     private static final int[] TIMELINE_COST     = {1_000, 1_500};   // 3s -> 5s, 5s -> full clip
     private static final long[] TIMELINE_STEP_MS = {3000, 5000}; // the 3s and 5s marks
     private static final int  SCENE_CHANGE_COST  = 1_500;
-    private static final int  HINT_COST          = 1_500;
+    /** G-Coins charged from the player's wallet for each hint. */
+    private static final int  HINT_COIN_COST     = 5;
     private static final int  MAX_CHOICES        = 6;   // 2 columns x 3 rows
     /** true: every new scene starts again at the 3s mark. false: keeps the unlocked length. */
     private static final boolean RESET_TIMELINE_ON_NEW_SCENE = true;
@@ -133,7 +135,19 @@ public class MoviePlay implements PageLifecycle {
             int currentStreak,
             String contentType,
             String posterFile,
-            AnswerValidator validator) {
+            AnswerValidator validator,
+            int userId) {
+
+        /** Keeps non-account callers (e.g. the tutorial) on a guest wallet. */
+        public RoundConfig(long roundId, int roundNumber, int totalRounds, String mode,
+                           List<SceneEntry> scenes, List<String> hints,
+                           List<QuestionOption> options, List<String> suggestions,
+                           int contentId, long cacheId, int seconds, int currentStreak,
+                           String contentType, String posterFile, AnswerValidator validator) {
+            this(roundId, roundNumber, totalRounds, mode, scenes, hints, options,
+                    suggestions, contentId, cacheId, seconds, currentStreak, contentType,
+                    posterFile, validator, 0);
+        }
 
         public boolean isSong() {
             return "song".equalsIgnoreCase(contentType);
@@ -195,6 +209,7 @@ public class MoviePlay implements PageLifecycle {
     private List<String> hints = List.of();
     private int hintIndex;
     private String mode = MODE_SEARCH;
+    private int userId;
     private String revealedAnswerTitle = "";
     private AnswerValidator answerValidator;
     private boolean song;
@@ -795,6 +810,7 @@ public class MoviePlay implements PageLifecycle {
         scenes = List.copyOf(cfg.scenes());
         hints = List.copyOf(cfg.hints());
         hintIndex = 0;
+        userId = cfg.userId();
         mode = MODE_CHOICE.equals(cfg.mode()) ? MODE_CHOICE : MODE_SEARCH;
         revealedAnswerTitle = "";
         answerValidator = cfg.validator();
@@ -1387,13 +1403,34 @@ public class MoviePlay implements PageLifecycle {
     @FXML
     private void clickHint() {
         if (roundLocked || answered || hintIndex >= hints.size()) return;
+        if (!payHintCost()) return;
         String hint = hints.get(hintIndex++);
-        applyPenalty(HINT_COST);
         lblHint.setText("Hint " + hintIndex + ": " + hint);
         lblHint.setVisible(true);
         lblHint.setOpacity(0);
         fadeTo(lblHint, 1, 200, null);
         updateHintButton();
+    }
+
+    /**
+     * Charges one hint from the player's existing G-Coin wallet. Round points
+     * and any match reward are deliberately untouched; if payment fails the
+     * hint is not revealed or consumed.
+     */
+    private boolean payHintCost() {
+        boolean paid;
+        try {
+            paid = GCoinDao.spendCoins(userId, HINT_COIN_COST);
+        } catch (Exception e) {
+            showToast("Could not use hint. Try again.");
+            return false;
+        }
+        if (!paid) {
+            showToast("Not enough G-Coins");
+            return false;
+        }
+        showToast("-" + HINT_COIN_COST + " G-Coin");
+        return true;
     }
 
     @FXML
@@ -1779,7 +1816,7 @@ public class MoviePlay implements PageLifecycle {
         } else if (exhausted) {
             hintButton.setText("Hints used");
         } else {
-            hintButton.setText("Hint (-" + String.format(Locale.US, "%,d", HINT_COST) + ")");
+            hintButton.setText("Hint (-" + HINT_COIN_COST + " G-Coin)");
         }
         hintButton.setDisable(exhausted || roundLocked || answered);
     }

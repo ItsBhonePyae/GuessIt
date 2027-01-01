@@ -535,7 +535,7 @@ public final class GameHost {
         play.startRound(new MoviePlay.RoundConfig(roundId, roundNumber, totalRounds,
                 mode, scenes, movie.hints(), prepared.publicOptions, suggestions,
                 movie.contentId(), prepared.cacheId, secondsPerRound, streak, roundType,
-                movie.posterFile(), prepared.validator));
+                movie.posterFile(), prepared.validator, userId));
         currentRound = play;
         persistResume();
         Navigator.show(root, "play", play);

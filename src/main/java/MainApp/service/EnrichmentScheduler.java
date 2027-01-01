@@ -139,6 +139,8 @@ public final class EnrichmentScheduler {
                     ContentImportService.backfillEnrichContent(contentId, job.provider());
             case ContentImportService.JOB_BUILD_QUESTION_CACHE ->
                     ContentImportService.buildQuestionCacheContent(contentId);
+            case ContentImportService.JOB_REFRESH_CONTENT ->
+                    ContentImportService.refreshContentAfterEdit(contentId, job.provider());
             default -> throw new IllegalArgumentException(
                     "Unknown sync job type: " + job.jobType());
         }

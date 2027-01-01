@@ -323,7 +323,7 @@
                               <Insets right="10.0" />
                            </padding>
                            <children>
-                              <Button fx:id="hintButton" mnemonicParsing="false" onAction="#clickHint" styleClass="rect-button" text="Hint (-1,500)" />
+                              <Button fx:id="hintButton" mnemonicParsing="false" onAction="#clickHint" styleClass="rect-button" text="Hint (-5 G-Coin)" />
                               <Button fx:id="chooseAnswerButton" mnemonicParsing="false" onAction="#clickChooseAnswer" styleClass="accent-button" text="Choose Answer" />
                               <Button fx:id="skipTextButton" contentDisplay="RIGHT" mnemonicParsing="false" onAction="#clickSkip" styleClass="skip-text-button" text="Skip">
                                  <graphic>

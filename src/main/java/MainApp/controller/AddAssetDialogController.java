@@ -2292,17 +2292,32 @@ public class AddAssetDialogController {
                                         capturedDurations[i]));
                             }
                         }
+                        Object selection = movieChoice != null ? movieChoice
+                                : trackChoice != null ? trackChoice : celebrityChoice;
+                        String normalizedCategory = category.toLowerCase(Locale.ROOT);
+                        AssetAdminDao.EditChanges changes = AssetAdminDao.detectChanges(
+                                editData, title, normalizedCategory, finalGenres, active,
+                                hints, levels, newPoster, newTmdbId, newYear, newOverview,
+                                finalManualDistractors, replacements, selection != null);
+                        if (!changes.contentChanged() && !changes.activeChanged()) {
+                            // Saving an untouched form performs no write, cache,
+                            // tag or provider work.
+                            return editingId;
+                        }
                         AssetAdminDao.update(editingId, AdminSession.id(), title,
-                                category.toLowerCase(Locale.ROOT), finalGenres, active, hints, levels,
+                                normalizedCategory, finalGenres, active, hints, levels,
                                 newPoster, newTmdbId, newYear, newOverview,
                                 finalManualDistractors, replacements);
                         if (replacement != null) {
                             replacement.commit();
                         }
-                        Object selection = movieChoice != null ? movieChoice
-                                : trackChoice != null ? trackChoice : celebrityChoice;
-                        MainApp.service.ContentImportService.afterAssetSaved(
-                                editingId, type, selection);
+                        if (changes.contentChanged()) {
+                            MainApp.service.ContentImportService.afterAssetEdited(
+                                    editingId, type, selection);
+                        } else if (changes.activeChanged() && active) {
+                            MainApp.service.ContentImportService
+                                    .ensureQuestionCacheForContent(editingId);
+                        }
                         return editingId;
                     } catch (Exception ex) {
                         if (replacement != null) {

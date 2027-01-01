@@ -54,13 +54,13 @@ final class HowToPlay {
                     "Shows a different scene from the same movie for 1,500 points. "
                             + "The timeline restarts at 3 seconds on the new scene.",
                     "#changeSceneButton"),
-            new Step("Hint  (-1,500)",
-                    "Each hint costs 1,500 points and describes the movie a little better. "
-                            + "They get more specific as you use them.",
+            new Step("Hint  (-5 G-Coin)",
+                    "Each hint costs 5 G-Coins from your wallet and describes the movie a "
+                            + "little better. They get more specific as you use them.",
                     "#hintButton"),
             new Step("Choose Answer",
                     "Type the title or pick one of the choices. A correct answer keeps "
-                            + "up to 10,000 points - every hint, extra scene or timeline slice "
+                            + "up to 10,000 points - every extra scene or timeline slice "
                             + "you used is already deducted.",
                     "#chooseAnswerButton"),
             new Step("Skip",

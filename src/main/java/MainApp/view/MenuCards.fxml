@@ -157,7 +157,7 @@
                                                         <Label styleClass="menu-title" text="Movie" />
                                                         <Label styleClass="menu-tagline" text="Name that film" />
                                                         <Label maxWidth="430.0" styleClass="menu-copy" text="Watch a short clip and guess the movie." wrapText="true" />
-                                                        <Label maxWidth="560.0" styleClass="menu-details" text="Choose your rounds, timer and answer mode. Start with a 3-second clip - reveal more footage, hints or scenes for fewer points. 10,000 points per round." wrapText="true" />
+                                                        <Label maxWidth="560.0" styleClass="menu-details" text="Choose your rounds, timer and answer mode. Start with a 3-second clip - reveal more footage or scenes for fewer points. 10,000 points per round." wrapText="true" />
                                                     </children>
                                                 </VBox>
                                             </children>
@@ -182,7 +182,7 @@
                                                         <Label styleClass="menu-title" text="Song" />
                                                         <Label styleClass="menu-tagline" text="Name that track" />
                                                         <Label maxWidth="430.0" styleClass="menu-copy" text="Listen to a short clip and guess the song." wrapText="true" />
-                                                        <Label maxWidth="560.0" styleClass="menu-details" text="Choose your rounds, timer and answer mode. Start with a short audio clip and reveal more of the track, hints or another song for fewer points. 10,000 points per round." wrapText="true" />
+                                                        <Label maxWidth="560.0" styleClass="menu-details" text="Choose your rounds, timer and answer mode. Start with a short audio clip and reveal more of the track or another song for fewer points. 10,000 points per round." wrapText="true" />
                                                     </children>
                                                 </VBox>
                                             </children>

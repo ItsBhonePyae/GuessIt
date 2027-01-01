@@ -78,6 +78,32 @@ public final class GCoinDao {
     }
 
     /**
+     * Spends G-Coins already stored in the player's wallet. Returns false
+     * without changing the wallet when the player cannot afford the amount
+     * (guests and unknown users always have a zero balance).
+     *
+     * <p>Only the stored wallet balance is checked and updated. Match points
+     * and any G-Coins a finished match may award later are never touched, so
+     * coins earned by an in-progress round cannot pay for a purchase.</p>
+     */
+    public static boolean spendCoins(int userId, int coins) throws SQLException {
+        if (userId <= 0 || coins <= 0) {
+            return false;
+        }
+        try (Connection c = DBUtil.getConnection()) {
+            ensure(c);
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE user_stats SET g_coins = g_coins - ? "
+                            + "WHERE user_id = ? AND g_coins >= ?")) {
+                ps.setInt(1, coins);
+                ps.setInt(2, userId);
+                ps.setInt(3, coins);
+                return ps.executeUpdate() == 1;
+            }
+        }
+    }
+
+    /**
      * Adds the G-Coins earned by a non-daily-challenge match and returns the
      * number of coins added. Scores below 1,000 points add nothing.
      */

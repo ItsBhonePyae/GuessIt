@@ -60,6 +60,7 @@ public final class ContentImportService {
     public static final String JOB_ENRICH = "enrich";
     public static final String JOB_BACKFILL_ENRICH = "backfill_enrich";
     public static final String JOB_BUILD_QUESTION_CACHE = "build_question_cache";
+    public static final String JOB_REFRESH_CONTENT = "refresh_content";
 
     private static final String RELATION_RELATED = "related_to";
 
@@ -213,22 +214,7 @@ public final class ContentImportService {
         if (!gameContent) {
             return;
         }
-        boolean registered = false;
-        try {
-            if (selection instanceof TmdbMovie movie && AssetTypes.MOVIE.equals(type)) {
-                registerMovieSelection(contentId, movie);
-                registered = true;
-            } else if (selection instanceof GeniusSong song && AssetTypes.SONG.equals(type)) {
-                registerSongSelection(contentId, song);
-                registered = true;
-            } else if (selection instanceof WikidataCelebrity celebrity
-                    && AssetTypes.CELEBRITY.equals(type)) {
-                registerCelebritySelection(contentId, celebrity);
-                registered = true;
-            }
-        } catch (Exception ignored) {
-            // Provider identity link is best effort; eligibility below checks it.
-        }
+        boolean registered = registerProviderSelection(contentId, type, selection);
         boolean manual = false;
         try {
             manual = QuestionCacheDao.hasManualDistractors(contentId);
@@ -267,6 +253,71 @@ public final class ContentImportService {
         } catch (Exception ignored) {
             // Background queue is best effort.
         }
+    }
+
+    /**
+     * Called after an admin edits an existing asset that really changed.
+     * Registers a newly picked provider identity, recalculates eligibility and
+     * queues one explicit refresh job. The refresh job re-runs provider
+     * enrichment/tag regeneration first and then replaces the stored question
+     * cache for the same content row. Bound rounds keep their old cache row.
+     */
+    public static void afterAssetEdited(int contentId, String contentType, Object selection) {
+        if (contentId <= 0) {
+            return;
+        }
+        String type = AssetTypes.normalize(contentType);
+        if (!isGameType(type)) {
+            return;
+        }
+        boolean registered = registerProviderSelection(contentId, type, selection);
+        boolean manual = false;
+        try {
+            manual = QuestionCacheDao.hasManualDistractors(contentId);
+        } catch (SQLException ignored) {
+            // Fall back to provider eligibility when the manual lookup fails.
+        }
+        boolean eligible = manual || registered;
+        if (!eligible) {
+            try {
+                eligible = hasConfirmedProvider(contentId, type);
+            } catch (SQLException ignored) {
+                eligible = true;
+            }
+        }
+        try {
+            EnrichmentContentDao.setQuestionEligible(contentId, eligible);
+        } catch (SQLException ignored) {
+            // Best effort; refresh resolves/link eligibility again.
+        }
+        try {
+            SyncJobDao.enqueuePending(contentId, providerForType(type),
+                    JOB_REFRESH_CONTENT);
+        } catch (Exception ignored) {
+            // Background queue is best effort.
+        }
+    }
+
+    private static boolean registerProviderSelection(int contentId, String type,
+                                                      Object selection) {
+        try {
+            if (selection instanceof TmdbMovie movie && AssetTypes.MOVIE.equals(type)) {
+                registerMovieSelection(contentId, movie);
+                return true;
+            }
+            if (selection instanceof GeniusSong song && AssetTypes.SONG.equals(type)) {
+                registerSongSelection(contentId, song);
+                return true;
+            }
+            if (selection instanceof WikidataCelebrity celebrity
+                    && AssetTypes.CELEBRITY.equals(type)) {
+                registerCelebritySelection(contentId, celebrity);
+                return true;
+            }
+        } catch (Exception ignored) {
+            // Provider identity link is best effort; eligibility below checks it.
+        }
+        return false;
     }
 
     /**
@@ -333,6 +384,11 @@ public final class ContentImportService {
         }
         try {
             SyncJobDao.resetInterruptedJobs(JOB_BUILD_QUESTION_CACHE);
+        } catch (Exception ignored) {
+            // Normal stale-job reset remains as a fallback.
+        }
+        try {
+            SyncJobDao.resetInterruptedJobs(JOB_REFRESH_CONTENT);
         } catch (Exception ignored) {
             // Normal stale-job reset remains as a fallback.
         }
@@ -496,7 +552,7 @@ public final class ContentImportService {
      */
     public static void enrichContent(int contentId, String provider)
             throws IOException, SQLException {
-        enrichContentInternal(contentId, provider, false);
+        enrichContentInternal(contentId, provider, false, true);
     }
 
     /**
@@ -506,11 +562,71 @@ public final class ContentImportService {
      */
     public static void backfillEnrichContent(int contentId, String provider)
             throws IOException, SQLException {
-        enrichContentInternal(contentId, provider, true);
+        enrichContentInternal(contentId, provider, true, true);
+    }
+
+    /**
+     * Explicit edit refresh job handler: re-runs provider enrichment/tag
+     * regeneration (resolving an identity from the edited title when none is
+     * linked yet) and then rebuilds and replaces the stored question cache for
+     * this content row even when an active cache row already exists.
+     */
+    public static void refreshContentAfterEdit(int contentId, String provider)
+            throws Exception {
+        ContentInfo info = EnrichmentContentDao.findInfo(contentId);
+        if (info == null) {
+            return;
+        }
+        String type = AssetTypes.normalize(info.contentType());
+        if (!isGameType(type)) {
+            return;
+        }
+        boolean manual = QuestionCacheDao.hasManualDistractors(contentId);
+        if (manual) {
+            // Manual question mode never depends on provider availability. A
+            // linked provider is refreshed best effort, then the manual cache
+            // is always rebuilt from the edited title and distractors.
+            if (hasConfirmedProvider(contentId, type)) {
+                try {
+                    enrichContentInternal(contentId, provider, false, false);
+                } catch (Exception ignored) {
+                    // Keep manual gameplay fresh even while the provider is down.
+                }
+            }
+            ContentInfo refreshed = EnrichmentContentDao.findInfo(contentId);
+            if (refreshed != null && !refreshed.questionEligible()) {
+                EnrichmentContentDao.setQuestionEligible(contentId, true);
+            }
+            QuestionService.generateManualForContent(contentId);
+            return;
+        }
+        boolean hasProvider = hasConfirmedProvider(contentId, type);
+        if (hasProvider) {
+            enrichContentInternal(contentId, provider, false, false);
+        } else {
+            // Try to recover a missing provider identity from the edited title.
+            enrichContentInternal(contentId, provider, true, false);
+        }
+        ContentInfo refreshed = EnrichmentContentDao.findInfo(contentId);
+        if (refreshed == null) {
+            return;
+        }
+        if (hasConfirmedProvider(contentId, type)) {
+            if (!refreshed.questionEligible()) {
+                EnrichmentContentDao.setQuestionEligible(contentId, true);
+            }
+            QuestionService.generateForContent(contentId);
+        } else if (QuestionCacheDao.hasManualDistractors(contentId)) {
+            if (!refreshed.questionEligible()) {
+                EnrichmentContentDao.setQuestionEligible(contentId, true);
+            }
+            QuestionService.generateManualForContent(contentId);
+        }
     }
 
     private static void enrichContentInternal(int contentId, String provider,
-                                              boolean allowResolve)
+                                              boolean allowResolve,
+                                              boolean queueCacheIfMissing)
             throws IOException, SQLException {
         ContentInfo info = EnrichmentContentDao.findInfo(contentId);
         if (info == null) {
@@ -524,7 +640,9 @@ public final class ContentImportService {
             if (!info.questionEligible()) {
                 EnrichmentContentDao.setQuestionEligible(contentId, true);
             }
-            enqueueQuestionCacheIfMissing(contentId, type);
+            if (queueCacheIfMissing) {
+                enqueueQuestionCacheIfMissing(contentId, type);
+            }
             return;
         }
         switch (type) {
@@ -539,10 +657,14 @@ public final class ContentImportService {
         // question cache exists for this enabled, eligible asset.
         if (manual) {
             EnrichmentContentDao.setQuestionEligible(contentId, true);
-            enqueueQuestionCacheIfMissing(contentId, type);
+            if (queueCacheIfMissing) {
+                enqueueQuestionCacheIfMissing(contentId, type);
+            }
         } else if (hasConfirmedProvider(contentId, type)) {
             EnrichmentContentDao.setQuestionEligible(contentId, true);
-            enqueueQuestionCacheIfMissing(contentId, type);
+            if (queueCacheIfMissing) {
+                enqueueQuestionCacheIfMissing(contentId, type);
+            }
         }
     }
 

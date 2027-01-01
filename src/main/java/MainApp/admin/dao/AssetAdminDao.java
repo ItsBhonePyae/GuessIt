@@ -17,7 +17,11 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 /** Asset (content) browsing, activation and deletion for the admin console. */
 public final class AssetAdminDao {
@@ -287,6 +291,129 @@ public final class AssetAdminDao {
     /** A replacement media file for one scene in the edit form. */
     public record SceneReplacement(int sceneId, String filePath, Double durationSeconds) { }
 
+    /** Outcome of comparing an edit form submission with its original row. */
+    public record EditChanges(boolean contentChanged, boolean activeChanged) {
+        public boolean refreshNeeded() {
+            return contentChanged;
+        }
+    }
+
+    /**
+     * Compares the edit form values with the asset as it was loaded. Only
+     * meaningful content changes require provider/tag/cache refresh; toggling
+     * active state is handled separately as a cache lifecycle change.
+     */
+    public static EditChanges detectChanges(EditData original, String title, String category,
+                                            List<String> genres, boolean active,
+                                            List<String> hints, List<Integer> difficulties,
+                                            String posterFile, int tmdbId, int releaseYear,
+                                            String overview, List<String> manualDistractors,
+                                            List<SceneReplacement> replacements,
+                                            boolean providerSelected) {
+        if (original == null) {
+            return new EditChanges(true, false);
+        }
+        boolean contentChanged = providerSelected;
+        if (!text(original.title()).equals(text(title))) {
+            contentChanged = true;
+        }
+        if (!text(original.category()).equalsIgnoreCase(text(category))) {
+            contentChanged = true;
+        }
+        if (!normalizedGenres(original.genres()).equals(normalizedGenres(genres))) {
+            contentChanged = true;
+        }
+        if (!cleanedList(original.hints()).equals(cleanedList(hints))) {
+            contentChanged = true;
+        }
+        if (!cleanedList(original.manualDistractors())
+                .equals(cleanedList(manualDistractors))) {
+            contentChanged = true;
+        }
+        if (difficultiesChanged(original.scenes(), difficulties)) {
+            contentChanged = true;
+        }
+        if (replacements != null && !replacements.isEmpty()) {
+            contentChanged = true;
+        }
+        if (posterFile != null) {
+            if (!text(original.posterFile()).equals(text(posterFile))) {
+                contentChanged = true;
+            }
+            if (original.tmdbId() != Math.max(0, tmdbId)) {
+                contentChanged = true;
+            }
+            if (original.releaseYear() != Math.max(0, releaseYear)) {
+                contentChanged = true;
+            }
+            if (!Objects.equals(blankToNull(original.overview()),
+                    blankToNull(overview))) {
+                contentChanged = true;
+            }
+        }
+        boolean activeChanged = original.active() != active;
+        return new EditChanges(contentChanged, activeChanged);
+    }
+
+    private static boolean difficultiesChanged(List<SceneMedia> scenes,
+                                               List<Integer> difficulties) {
+        if (difficulties == null || difficulties.isEmpty()) {
+            return false;
+        }
+        if (scenes == null || scenes.size() != difficulties.size()) {
+            return true;
+        }
+        for (int i = 0; i < scenes.size(); i++) {
+            int oldLevel = clampDifficulty(scenes.get(i).difficulty());
+            int newLevel = clampDifficulty(difficulties.get(i));
+            if (oldLevel != newLevel) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int clampDifficulty(Integer level) {
+        return level == null || level < 1 ? 1 : Math.min(level, 5);
+    }
+
+    private static Set<String> normalizedGenres(List<String> genres) {
+        Set<String> out = new LinkedHashSet<>();
+        if (genres == null) {
+            return out;
+        }
+        for (String genre : genres) {
+            String value = text(genre);
+            if (!value.isEmpty()) {
+                out.add(value.toLowerCase(Locale.ROOT));
+            }
+        }
+        return out;
+    }
+
+    private static List<String> cleanedList(List<String> values) {
+        List<String> out = new ArrayList<>();
+        if (values == null) {
+            return out;
+        }
+        for (String value : values) {
+            String cleaned = text(value);
+            if (!cleaned.isEmpty()) {
+                out.add(cleaned);
+            }
+        }
+        return out;
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static String blankToNull(String value) {
+        String cleaned = text(value);
+        return cleaned.isEmpty() ? null : cleaned;
+    }
+
     /** Everything the edit form shows for one asset. */
     public record EditData(int id, String type, String title, String category,
                            List<String> genres, boolean active, List<String> hints,
@@ -385,8 +512,9 @@ public final class AssetAdminDao {
             c.setAutoCommit(false);
             try {
                 String type;
+                boolean wasActive;
                 try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT content_type FROM content WHERE content_id = ? "
+                        "SELECT content_type, is_active FROM content WHERE content_id = ? "
                                 + "AND deleted_at IS NULL AND cleared_at IS NULL")) {
                     ps.setInt(1, contentId);
                     try (ResultSet rs = ps.executeQuery()) {
@@ -394,6 +522,7 @@ public final class AssetAdminDao {
                             throw new SQLException("This asset is no longer available for editing.");
                         }
                         type = rs.getString(1);
+                        wasActive = rs.getInt(2) == 1;
                     }
                 }
 
@@ -448,10 +577,18 @@ public final class AssetAdminDao {
 
                 replaceGenres(c, contentId, type, genres);
                 replaceHints(c, contentId, hints);
-                QuestionCacheDao.replaceManualDistractors(c, contentId, manualDistractors);
+                List<String> previousDistractors =
+                        QuestionCacheDao.findManualDistractors(c, contentId);
+                List<String> nextDistractors = manualDistractors == null
+                        ? List.of() : manualDistractors;
+                if (!previousDistractors.equals(nextDistractors)) {
+                    QuestionCacheDao.replaceManualDistractors(c, contentId, nextDistractors);
+                }
                 updateDifficulties(c, contentId, difficulties);
                 updateSceneMedia(c, contentId, replacements);
-                QuestionCacheDao.setEnabledForContent(c, contentId, active);
+                if (wasActive != active) {
+                    QuestionCacheDao.setEnabledForContent(c, contentId, active);
+                }
                 LogDao.insert(adminId, "asset_updated", "asset",
                         "Updated asset #" + contentId + " (" + title + ")");
                 c.commit();
